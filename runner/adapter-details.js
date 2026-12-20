@@ -400,7 +400,7 @@
     return { text: t('details_notice_gone'), blocked: [] };
   }
 
-  /** When an export source last reached each destination, said plainly (as the export page says it). */
+  /** When an export source last reached each destination, said plainly (as Settings says it). */
   function lastText(last) {
     const parts = [];
     if (last.ilconto) parts.push(t('details_last_ilconto', { day: last.ilconto.slice(0, 10) }));
@@ -451,7 +451,7 @@
     // Where "Works for me" opens for this adapter, or null (ADR-1184).
     let worksFor = null;
     let runs;
-    const ui = activityUi.createActivityUi(doc, $('be-activity-host'), api, { adapter: id, prefix: 'be-activity', empty: t('details_not_run'), listen: false, details: false, activity });
+    const ui = activityUi.createActivityUi(doc, $('be-activity-host'), api, { adapter: id, prefix: 'be-activity', empty: t('details_not_run'), listen: false, details: false, say: (text) => tell(text), activity });
 
     const ask = async (message) => {
       const answer = await api.runtime.sendMessage(message);
@@ -462,9 +462,15 @@
       throw error;
     };
 
-    /** The page's state line; `back` shows the link to the adapters page. */
+    /** The page's one status region says `text` (what the person's last step did, also said beside it). */
+    const tell = (text) => {
+      $('be-status').textContent = text;
+    };
+
+    /** The page's state line, said in the status region too; `back` shows the link to the adapters page. */
     function state(text, back) {
       $('be-state').textContent = text;
+      tell(text);
       $('be-state').hidden = text === '';
       $('be-back').hidden = !back;
     }
@@ -579,9 +585,11 @@
         await clipboard.writeText(shown.code.text);
       } catch {
         $('be-code-status').textContent = t('details_copy_failed');
+        tell(t('details_copy_failed'));
         return false;
       }
       $('be-code-status').textContent = t('details_copied', { label: shown.code.label });
+      tell($('be-code-status').textContent);
       return true;
     }
 
@@ -631,6 +639,7 @@
       } catch (error) {
         $('be-export-status').textContent = t('details_not_done', { reason: t.word(error) });
       }
+      tell($('be-export-status').textContent);
       return renderSources();
     }
 

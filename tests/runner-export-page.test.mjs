@@ -1,8 +1,10 @@
-// The sources page (runner/export-page.js), in the export page and the side
-// panel: connecting to Il Conto, the sources in the shared rows (ADR-1041),
-// "Export all" followed to its end in the shared progress view, each
-// source's end and what the person may do next, and "Save files", on a
-// small fake DOM.
+// The sources' engine (runner/export-page.js), under the Settings page and
+// the side panel (the redesign of 2026-12-19, step 5): connecting to Il
+// Conto, the sources with their own actions, Add sources, where Export all
+// sends, "Export all" followed to its end (its lines drawn here in the shared
+// progress view, as the panel's screens draw them), each source's end and
+// what the person may do next, and "Save files", on a small fake DOM that
+// has both pages' parts.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,10 +32,12 @@ async function eventually(fn) {
 }
 const server = load('runner/ilconto.js');
 
-const IDS = ['be-ic', 'be-ic-foot', 'be-ic-foot-text', 'be-ic-state', 'be-ic-connect', 'be-ic-url', 'be-ic-will', 'be-ic-go', 'be-ic-pending', 'be-ic-code', 'be-ic-open', 'be-ic-cancel', 'be-ic-disconnect',
-  'be-src-empty', 'be-src-list', 'be-add', 'be-add-none', 'be-add-box', 'be-add-list', 'be-add-search', 'be-add-country', 'be-add-type', 'be-add-shown', 'be-add-clear', 'be-add-start', 'be-add-from-box', 'be-src-from', 'be-src-add', 'be-src-bulk', 'be-src-remove-picked', 'be-to-ilconto', 'be-to-files', 'be-to-ilconto-label', 'be-to-ilconto-hint', 'be-to-files-label', 'be-to-files-hint', 'be-ex-ask', 'be-export-all', 'be-ex-stop', 'be-ex-state', 'be-results', 'be-ex-status', 'be-network-host',
-  'be-again', 'be-again-text', 'be-again-yes', 'be-again-no', 'be-stale', 'be-stale-text', 'be-stale-reload', 'be-src-status',
-  'be-pinned', 'be-pinned-text', 'be-pinned-now', 'be-pinned-counts', 'be-pinned-waits', 'be-pinned-unwell', 'be-pinned-see', 'be-pinned-dismiss', 'be-src-busy'];
+/** The Settings page's parts (Your Il Conto, Sources, Updating), the side panel's (Export all), the one status region, and the test's progress view. */
+const SETTINGS = ['be-ic', 'be-ic-state', 'be-ic-name', 'be-ic-connect', 'be-ic-url', 'be-ic-will', 'be-ic-go', 'be-ic-pending', 'be-ic-code', 'be-ic-open', 'be-ic-cancel', 'be-ic-disconnect',
+  'be-src-empty', 'be-src-list', 'be-add', 'be-add-none', 'be-add-box', 'be-add-list', 'be-add-search', 'be-add-country', 'be-add-type', 'be-add-shown', 'be-add-clear', 'be-add-start', 'be-add-from-box', 'be-src-from', 'be-src-add', 'be-src-bulk', 'be-src-remove-picked',
+  'be-to-ilconto', 'be-to-files', 'be-to-ilconto-label', 'be-to-ilconto-hint', 'be-to-files-label', 'be-to-files-hint', 'be-again', 'be-again-text', 'be-again-yes', 'be-again-no'];
+const PANEL = ['be-ex-ask', 'be-export-all', 'be-ex-stop', 'be-ex-goes', 'be-home-add'];
+const IDS = [...SETTINGS, ...PANEL, 'be-status', 'be-results', 'be-stale', 'be-stale-text', 'be-stale-reload'];
 
 /** Just enough DOM: elements by id, children (and their parent), text, events, the body. */
 function dom() {
@@ -80,6 +84,22 @@ function dom() {
   const append = body.appendChild;
   body.appendChild = (kid) => { added.push(kid); return append(kid); };
   return { byId, body, added, focused, doc: { getElementById: (id) => byId[id], createElement: make, body, querySelectorAll: () => [] } };
+}
+
+/**
+ * The engine over `doc`, its export's lines drawn in the shared progress
+ * view in `#be-results` (with what the extension adds under each), as the
+ * side panel's screens draw them.
+ */
+function createPage(doc, api, env) {
+  const p = page.createPage(doc, api, env);
+  const host = doc.getElementById('be-results');
+  if (host) {
+    p.onState((state) => host.replaceChildren(...(state.results.length === 0 ? [] : [
+      pagesUi.progressNode(doc, p.progressOf(state), { prefix: 'be-progress', lang: env.pagesUi.languageOf(), live: false, ilconto: p.url, extra: (line, i) => p.resultExtra(state.results[i]) }),
+    ])));
+  }
+  return p;
 }
 
 /** Every button under `el`, by its text. */
@@ -237,6 +257,11 @@ function fakeEnv() {
     pagesUi,
     // A page not built: no build of its own to compare.
     buildId: async () => null,
+    // Where Export all sends, kept as the pages keep it (in their localStorage).
+    outputs: (() => {
+      let kept = null;
+      return { get: () => kept, set: (o) => { kept = o; } };
+    })(),
     /** Runs the timers set so far, in order. */
     async run() {
       const due = timers.splice(0);
@@ -267,7 +292,7 @@ test('connect: the browser asked for the instance first, the code shown, its pag
   const { byId, doc } = dom();
   const api = fakeApi();
   const env = fakeEnv();
-  const p = page.createPage(doc, api, env);
+  const p = createPage(doc, api, env);
   await p.show();
   assert.match(byId['be-ic-state'].textContent, /^Not connected/);
   assert.deepEqual([byId['be-ic-connect'].hidden, byId['be-ic-pending'].hidden, byId['be-ic-disconnect'].hidden, byId['be-to-ilconto'].disabled], [false, true, true, true]);
@@ -286,6 +311,14 @@ test('connect: the browser asked for the instance first, the code shown, its pag
   await env.run();
   assert.match(byId['be-ic-state'].textContent, /^Connected to https:\/\/money\.example\./);
   assert.deepEqual([byId['be-ic-connect'].hidden, byId['be-ic-disconnect'].hidden, byId['be-to-ilconto'].disabled, byId['be-to-ilconto'].checked], [true, false, false, true]);
+  // Said in the page's one status region; where Export all sends, said under it on the panel.
+  assert.equal(byId['be-status'].textContent, 'Connected to https://money.example.');
+  assert.equal(byId['be-ex-goes'].textContent, 'It goes to Il Conto and to files.');
+  // This browser's name there, once Il Conto says it.
+  assert.equal(byId['be-ic-name'].hidden, true);
+  api.serverState = { connected: true, url: 'https://money.example', pending: null, installation_name: 'Firefox on Linux' };
+  await p.loadServer();
+  assert.deepEqual([byId['be-ic-name'].hidden, byId['be-ic-name'].textContent], [false, 'This browser is named “Firefox on Linux” in Il Conto.']);
   assert.deepEqual(env.timers, []);
   // The approval page again, from its button.
   api.serverState = { connected: false, url: 'https://money.example', pending: { user_code: 'X', verification_uri_complete: 'https://money.example/oauth/device?user_code=X', interval: 5 } };
@@ -304,7 +337,7 @@ test('connect: a bare host taken as https, the address it will use shown under t
   const { byId, doc } = dom();
   const api = fakeApi();
   const env = fakeEnv();
-  const p = page.createPage(doc, api, env);
+  const p = createPage(doc, api, env);
   await p.show();
   assert.deepEqual([byId['be-ic-will'].hidden, byId['be-ic-will'].textContent], [true, '']);
   const type = (value) => { byId['be-ic-url'].value = value; for (const fn of byId['be-ic-url'].listeners.input) fn(); return [byId['be-ic-will'].hidden, byId['be-ic-will'].textContent]; };
@@ -326,32 +359,32 @@ test('connect: a bad address, a permission refused, a refusal while waiting, a c
   const { byId, doc } = dom();
   const api = fakeApi({ granted: false });
   const env = fakeEnv();
-  const p = page.createPage(doc, api, env);
+  const p = createPage(doc, api, env);
   await p.show();
   byId['be-ic-url'].value = 'http://money.example';
   await byId['be-ic-go'].click();
-  assert.equal(byId['be-ex-status'].textContent, 'Il Conto must be on https (or http on this computer)');
-  assert.equal(byId['be-ex-status'].className, 'be-status error');
+  assert.equal(byId['be-status'].textContent, 'Il Conto must be on https (or http on this computer)');
+  assert.equal(byId['be-status'].className, 'be-status error');
   byId['be-ic-url'].value = 'https://money.example';
   await byId['be-ic-go'].click();
-  assert.equal(byId['be-ex-status'].textContent, 'the extension needs your permission to reach https://money.example');
+  assert.equal(byId['be-status'].textContent, 'the extension needs your permission to reach https://money.example');
   // Refused on the instance while the page waits.
   const refusing = fakeApi();
   refusing.answers['ilconto-poll'] = () => { throw new Error('the extension was refused on your Il Conto'); };
   const second = dom();
   const env2 = fakeEnv();
-  const p2 = page.createPage(second.doc, refusing, env2);
+  const p2 = createPage(second.doc, refusing, env2);
   await p2.show();
   second.byId['be-ic-url'].value = 'https://money.example';
   await second.byId['be-ic-go'].click();
   await env2.run();
-  assert.equal(second.byId['be-ex-status'].textContent, 'the extension was refused on your Il Conto');
+  assert.equal(second.byId['be-status'].textContent, 'the extension was refused on your Il Conto');
   assert.deepEqual(env2.timers, []);
   // Cancelled before it was approved: no more asking.
   const third = dom();
   const env3 = fakeEnv();
   const cancelling = fakeApi({ pending: { user_code: 'WAIT-CODE', verification_uri_complete: 'https://money.example/oauth/device?user_code=WAIT-CODE', interval: 5 } });
-  const p3 = page.createPage(third.doc, cancelling, env3);
+  const p3 = createPage(third.doc, cancelling, env3);
   await p3.show();
   assert.equal(third.byId['be-ic-code'].textContent, 'WAIT-CODE');
   assert.deepEqual(env3.timers.map((t) => t.ms), [5000], 'a sign-in waiting when the page opened is followed');
@@ -363,30 +396,21 @@ test('connect: a bad address, a permission refused, a refusal while waiting, a c
   // A background that doesn't answer.
   const silent = fakeApi();
   silent.runtime.sendMessage = async () => undefined;
-  await assert.rejects(page.createPage(dom().doc, silent, fakeEnv()).show(), /the extension didn't answer/);
+  await assert.rejects(createPage(dom().doc, silent, fakeEnv()).show(), /the extension didn't answer/);
 });
 
 /** The lines a node shows of the shared pages' (its `data-line` elements' texts). */
 const lines = (node) => pagesUi.linesOf(node);
-/** Source `name`'s Remove, in its row's "..." menu (the shared word, destructive). */
-function removeOf(list, name) {
-  let found;
-  const walk = (node) => {
-    if (node.tag === 'button' && node.className === 'be-more-item be-destructive' && node.attrs['aria-label'].endsWith(`: ${name}`)) found = node;
-    for (const kid of node.children || []) walk(kid);
-  };
-  walk(list);
-  return found;
+/** Source `name`'s "Remove <name> from your sources", on its row in Settings, in `lang`. */
+function removeOf(list, name, lang = 'en') {
+  return buttons(list)[I18n.say(lang, 'screen_remove', { name })];
 }
 
-/** How the page has the shared model draw its rows: compact, Details and Remove in "...". */
-const COMPACT = { hide: ['kind', 'places', 'countries'], menu: true, removable: true };
-
-test("sources: added from the choices with their page, listed in the shared rows, run alone, their Details and sign-in, exported everything again, removed", async () => {
+test("sources: added from the choices with their page, listed with their own actions, exported everything again, removed", async () => {
   const { byId, doc, focused } = dom();
   const api = fakeApi({ connected: true });
   const env = fakeEnv();
-  const p = page.createPage(doc, api, env);
+  const p = createPage(doc, api, env);
   await p.show();
   assert.equal(byId['be-src-empty'].hidden, false);
   // No source yet: "Add sources" opens by itself (ADR-1350); nothing ticked here, so Add is off.
@@ -403,55 +427,18 @@ test("sources: added from the choices with their page, listed in the shared rows
   assert.deepEqual(api.sent.find((m) => m.action === 'export-source-add'), { action: 'export-source-add', adapter: { kind: 'bundled', id: 'example.example-store' }, url: 'https://www.store.example/orders', from: '2026-10-01' });
   assert.equal(byId['be-src-from'].value, '');
   assert.equal(byId['be-src-empty'].hidden, true);
+  assert.equal(byId['be-status'].textContent, 'Added 1 source: Export all exports it next time.');
   assert.equal(byId['be-src-list'].children.length, 1);
-  // Its row: the shared one (the same lines as Il Conto's Sources page), then the extension's own.
+  // Its row: its name with Select, its start page, its last exports, then its own actions (no Run: the panel runs them).
   const [item] = byId['be-src-list'].children;
-  assert.deepEqual(lines(item), pagesUi.linesOf(pagesUi.rowNode(doc, pages.sourceRow('en', { ...api.sources[0].row, ...COMPACT }, pagesUi.timeZone()))));
-  // No "Sign in" before a run that ended signed out (finding #22): it would only open a site the person is signed in to.
-  assert.deepEqual(lines(item), ['EX', 'example.example-store', 'Reads receipts', 'Not run yet', 'Run', 'Details', 'Remove']);
-  assert.match(item.textContent, /https:\/\/www\.store\.example\/orders · Not exported yet/);
-  const b = buttons(item);
-  // Run opens its menu: where this run sends, chosen before it runs (Design D); Export all's boxes don't choose it.
-  byId['be-to-ilconto'].checked = true;
-  const menu = item.children.find((c) => c.className === 'be-run-menu');
-  assert.deepEqual([menu.hidden, menu.attrs.role, menu.attrs['aria-label'], b.Run.attrs['aria-expanded'], b.Run.attrs['aria-controls']], [true, 'group', 'Run example.example-store: where it sends', 'false', menu.attrs.id]);
-  assert.equal(menu.attrs.id, 'be-run-bundled-example-example-store');
-  await b.Run.click();
-  assert.deepEqual([menu.hidden, b.Run.attrs['aria-expanded'], focused.at], [false, 'true', b['To Il Conto']]);
-  assert.equal(api.sent.some((m) => m.action === 'export-all'), false, 'nothing runs until a destination is chosen');
-  // Run again closes it; Escape too, the focus back on Run.
-  await b.Run.click();
-  assert.deepEqual([menu.hidden, b.Run.attrs['aria-expanded']], [true, 'false']);
-  await b.Run.click();
-  for (const fn of menu.listeners.keydown) fn({ key: 'Tab' });
-  assert.equal(menu.hidden, false, 'another key leaves it open');
-  for (const fn of menu.listeners.keydown) fn({ key: 'Escape' });
-  assert.deepEqual([menu.hidden, b.Run.attrs['aria-expanded'], focused.at], [true, 'false', b.Run]);
-  await b.Run.click();
-  await b['To Il Conto'].click();
-  assert.deepEqual(api.sent.find((m) => m.action === 'export-all'), { action: 'export-all', ilconto: true, files: false, keys: ['bundled:example.example-store'] });
-  assert.equal(menu.hidden, true, 'closed once chosen');
-  await buttons(byId['be-src-list'].children[0])['Save files'].click();
-  assert.deepEqual(api.sent.filter((m) => m.action === 'export-all').at(-1), { action: 'export-all', ilconto: false, files: true, keys: ['bundled:example.example-store'] });
-  await b.Details.click();
-  assert.deepEqual(api.sent.at(-1), ['tab', { url: 'chrome-extension://ext/runner/adapter-details.html?id=example.example-store' }]);
-  assert.equal(b['Sign in'], undefined);
-  // Its last run ended signed out: "Sign in" now, which opens its sign-in page.
-  api.sources[0].row.last_run = { at: '2026-11-20T14:05:00Z', outcome: 'signed_out', reason: 'auth_required' };
-  await p.loadSources();
-  const out = buttons(byId['be-src-list'].children[0]);
-  await out['Sign in'].click();
-  assert.deepEqual(api.sent.at(-1), { action: 'export-sign-in', key: 'bundled:example.example-store' });
-  // A source whose adapter is gone: its Details are the adapters page.
-  api.sources[0].adapter_id = null;
-  await p.loadSources();
-  await buttons(byId['be-src-list'].children[0]).Details.click();
-  assert.deepEqual(api.sent.at(-1), ['tab', { url: 'chrome-extension://ext/runner/adapters.html' }]);
-  api.sources[0].adapter_id = 'example.example-store';
+  assert.deepEqual([item.className, item.attrs['data-key']], ['be-adapter-item be-manage-item', 'bundled:example.example-store']);
+  assert.equal(item.textContent, 'example.example-store  Select Starts at https://www.store.example/orders Not exported yet Export everything again from example.example-store Remove example.example-store from your sources');
+  assert.deepEqual(Object.keys(buttons(item)), ['Export everything again from example.example-store', 'Remove example.example-store from your sources']);
   // "Export everything again": asked first, Cancel forgets nothing; confirmed, the source's last exports go.
   api.sources[0].last = { ilconto: '2026-11-24T10:00:00Z', files: null };
   api.sources[0].from = '2026-10-01';
   await p.loadSources();
+  assert.match(byId['be-src-list'].children[0].textContent, / Last sent to Il Conto 2026-11-24 /);
   await buttons(byId['be-src-list'])['Export everything again from example.example-store'].click();
   assert.equal(byId['be-again'].hidden, false);
   assert.equal(focused.at, byId['be-again-yes']);
@@ -464,15 +451,21 @@ test("sources: added from the choices with their page, listed in the shared rows
   await byId['be-again-yes'].click();
   assert.deepEqual(api.sent.filter((m) => m.action === 'export-source-again'), [{ action: 'export-source-again', key: 'bundled:example.example-store' }]);
   assert.equal(byId['be-again'].hidden, true);
-  assert.equal(byId['be-ex-state'].textContent, "example.example-store's next export sends its whole history.");
-  assert.match(byId['be-src-list'].children[0].textContent, / · Not exported yet/);
+  assert.equal(byId['be-status'].textContent, "example.example-store's next export sends its whole history.");
+  assert.match(byId['be-src-list'].children[0].textContent, / Not exported yet /);
   // Refused (an export going on): said.
   api.answers['export-source-again'] = () => { throw new Error('an export is going on: wait for it to end'); };
   p.askAgain(api.sources[0]);
   await byId['be-again-yes'].click();
-  assert.equal(byId['be-ex-status'].textContent, 'an export is going on: wait for it to end');
-  await buttons(byId['be-src-list']).Remove.click();
+  assert.equal(byId['be-status'].textContent, 'an export is going on: wait for it to end');
+  assert.equal(byId['be-status'].className, 'be-status error');
+  await removeOf(byId['be-src-list'], 'example.example-store').click();
   assert.equal(byId['be-src-list'].children.length, 0);
+  // Its Details, for the panel's screens: its adapter's page, else the adapters page.
+  await p.openDetails({ adapter_id: 'example.example-store' });
+  assert.deepEqual(api.sent.at(-1), ['tab', { url: 'chrome-extension://ext/runner/adapter-details.html?id=example.example-store' }]);
+  await p.openDetails({ adapter_id: null });
+  assert.deepEqual(api.sent.at(-1), ['tab', { url: 'chrome-extension://ext/runner/adapters.html' }]);
   // No choices left: nothing to add, said.
   api.answers['export-choices'] = () => [];
   await p.loadSources();
@@ -490,7 +483,7 @@ test('Export all: followed to its end in the shared progress view, each source s
   const { byId, doc, added } = dom();
   const api = fakeApi({ connected: true });
   const env = fakeEnv();
-  const p = page.createPage(doc, api, env);
+  const p = createPage(doc, api, env);
   await p.show();
   assert.deepEqual(byId['be-results'].children, []);
   await byId['be-export-all'].click();
@@ -538,14 +531,14 @@ test('Export all: followed to its end in the shared progress view, each source s
   assert.equal(added.length, 3, 'not saved again');
   // Another page, opened once they were saved: not saved again either.
   const other = dom();
-  await page.createPage(other.doc, api, fakeEnv()).renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: true }, results: RESULTS.map((r) => ({ ...r, saved: true })) });
+  await createPage(other.doc, api, fakeEnv()).renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: true }, results: RESULTS.map((r) => ({ ...r, saved: true })) });
   assert.equal(other.added.length, 0);
   // Files the background no longer has: said, and not told saved.
   const gone = fakeApi();
   gone.answers['export-files'] = () => { throw new Error('export it first'); };
   const third = dom();
-  await page.createPage(third.doc, gone, fakeEnv()).renderState({ running: false, started_at: 's', destinations: { ilconto: false, files: true }, results: [RESULTS[1]] });
-  assert.equal(third.byId['be-ex-status'].textContent, 'export it first');
+  await createPage(third.doc, gone, fakeEnv()).renderState({ running: false, started_at: 's', destinations: { ilconto: false, files: true }, results: [RESULTS[1]] });
+  assert.equal(third.byId['be-status'].textContent, 'export it first');
   assert.equal(gone.sent.filter((m) => m.action === 'export-files-saved').length, 0);
   // What the person may do next, per source.
   const bb = buttons(bank);
@@ -570,7 +563,7 @@ test('Export all: followed to its end in the shared progress view, each source s
   // A refusal of the background's is said.
   api.answers['export-all'] = () => { throw new Error('connect the extension to your Il Conto first'); };
   await byId['be-export-all'].click();
-  assert.equal(byId['be-ex-status'].textContent, 'connect the extension to your Il Conto first');
+  assert.equal(byId['be-status'].textContent, 'connect the extension to your Il Conto first');
 });
 
 test('in its page the file shows everything, with the browser\'s own blobs and timers', async () => {
@@ -594,15 +587,11 @@ test('in its page the file shows everything, with the browser\'s own blobs and t
   assert.deepEqual(plain(api.sent[0]), { action: 'ilconto-state' });
   assert.equal(typeof ctx.IlContoExportPage.saveFiles, 'function');
   assert.equal(await ctx.IlContoExportPage.saveFiles('bundled:example.example-store'), 1);
-  // The ended export dismissed from the pinned bar is kept in the extension's own storage, for its other pages.
-  await ctx.IlContoExportPage.renderState({ running: false, started_at: 'kept', destinations: { ilconto: true, files: false }, results: [{ ...RESULTS[1] }] });
-  assert.equal(byId['be-pinned'].hidden, false);
-  ctx.IlContoExportPage.dismiss();
-  assert.deepEqual([stored['ilconto.pinned.dismissed'], byId['be-pinned'].hidden], ['kept', true]);
   // Where Export all sends, kept in the extension's own storage: the other page's change shown at once.
+  byId['be-to-ilconto'].checked = true;
   byId['be-to-files'].checked = false;
   for (const fn of byId['be-to-files'].listeners.change) fn();
-  assert.deepEqual(JSON.parse(stored[page.OUTPUTS_KEY]), { ilconto: byId['be-to-ilconto'].checked, files: false });
+  assert.deepEqual(JSON.parse(stored[page.OUTPUTS_KEY]), { ilconto: true, files: false });
   stored[page.OUTPUTS_KEY] = JSON.stringify({ ilconto: false, files: true });
   const storage = windowListeners.filter(([type]) => type === 'storage').map(([, fn]) => fn);
   for (const fn of storage) fn({ key: 'another' });
@@ -610,78 +599,9 @@ test('in its page the file shows everything, with the browser\'s own blobs and t
   for (const fn of storage) fn({ key: page.OUTPUTS_KEY });
   assert.deepEqual([byId['be-to-ilconto'].checked, byId['be-to-files'].checked], [false, true]);
   assert.equal(created.length, 1);
-  // Network, under the log: the export's runs (none of the fake's kept).
-  assert.equal(byId['be-network-host'].children[0].children[0].textContent, 'Network');
   // The object URL is let go a little later, once the download has it.
   await new Promise((r) => setTimeout(r, 10));
   assert.deepEqual(revoked, []);
-});
-
-test('while an export is followed, only the sources whose line changed are drawn again: the others keep their focus', async () => {
-  const { byId, doc } = dom();
-  const api = fakeApi({ connected: true });
-  const p = page.createPage(doc, api, fakeEnv());
-  const running = (results) => ({ running: true, started_at: 's', destinations: { ilconto: true, files: false }, results });
-  const bank = { ...RESULTS[0] };
-  const broker = { ...RESULTS[1], status: 'running', read: false, files: 0, sent_line: null, notice: null };
-  await p.renderState(running([bank, broker]));
-  const { section, items: [bankLine, brokerLine] } = progressOf(byId);
-  const signIn = buttons(bankLine)['Sign in to Example Bank'];
-  // Polled again, the broker still running (its progress moved): nothing drawn again.
-  await p.renderState(running([{ ...bank }, { ...broker, progress: { step: 'next' } }]));
-  assert.equal(progressOf(byId).section, section);
-  assert.equal(progressOf(byId).items[0], bankLine);
-  assert.equal(progressOf(byId).items[1], brokerLine);
-  // The broker ended: its line alone is new; the bank's "Sign in" is the same button; the count and the end follow.
-  await p.renderState({ ...running([{ ...bank }, { ...broker, status: 'partial', detail: 'Done, except: Visa (SYNTHETIC): open the card first, then run again.' }]), running: false });
-  assert.equal(progressOf(byId).section, section);
-  assert.equal(progressOf(byId).items[0], bankLine);
-  assert.equal(buttons(progressOf(byId).items[0])['Sign in to Example Bank'], signIn);
-  assert.notEqual(progressOf(byId).items[1], brokerLine);
-  // A partial run says in sight which account it didn't read and what to do (the user's retest of 2026-12-19).
-  assert.match(progressOf(byId).items[1].textContent, /^Example Broker partial Done, except: Visa \(SYNTHETIC\): open the card first, then run again\. Export Example Broker again$/, 'what to do in sight, nothing left under Details');
-  assert.equal(brokerLine.parent, undefined, 'the old line is gone');
-  assert.deepEqual([section.children[1].textContent, section.children.at(-1).textContent], ['2 of 2 done', 'Done: 1 signed out, 1 partial']);
-  // The same sources exported again: the end goes until they end again.
-  await p.renderState(running([{ ...bank, status: 'waiting' }, { ...broker }]));
-  assert.equal(progressOf(byId).section, section);
-  assert.equal(section.children.length, 3);
-  assert.equal(section.children[1].textContent, '0 of 2 done');
-  // Another export, of other sources: the view drawn again.
-  await p.renderState(running([{ ...RESULTS[2] }]));
-  assert.notEqual(progressOf(byId).section, section);
-  assert.equal(progressOf(byId).items.length, 1);
-  assert.match(progressOf(byId).items[0].textContent, /^Example Store/);
-  await p.renderState(running([{ ...RESULTS[1] }]));
-  assert.match(progressOf(byId).items[0].textContent, /^Example Broker/);
-});
-
-test("Network: the runs of the export's adapters from its start, one part each when several ran; before any, the page's own", async () => {
-  const { doc } = dom();
-  const api = fakeApi({ connected: true });
-  const asked = [];
-  const network = { select: (fn, empty) => asked.push({ fn, empty }) };
-  const runsOf = (kept, ids, since) => ({ kept, ids, since });
-  const p = page.createPage(doc, api, { ...fakeEnv(), network, runsOf });
-  await p.renderState({ running: false, started_at: null, destinations: null, results: [] });
-  assert.equal(asked[0].empty, I18n.say('en', page.NO_EXPORT));
-  assert.deepEqual(asked[0].fn('K'), { kept: 'K', ids: [], since: null });
-  await p.renderState({ running: true, started_at: '2026-11-25T10:00:00.000Z', destinations: { ilconto: false, files: false }, results: [{ ...RESULTS[0], status: 'waiting' }, { ...RESULTS[1], key: 'recipe:example.recipe', status: 'running' }] });
-  assert.equal(asked[1].empty, I18n.say('en', page.NOT_RUN));
-  assert.deepEqual(asked[1].fn('K'), { kept: 'K', ids: ['example.example-bank', 'example.recipe'], since: '2026-11-25T10:00:00.000Z' });
-  assert.equal(p.exported, true, 'while one goes on');
-  // The side panel's own unless an export goes on or was asked for there: the active tab's site's (its `idle`).
-  let idle = 0;
-  p.setIdle(() => { idle += 1; });
-  await p.renderState({ running: false, started_at: 's', destinations: { ilconto: false, files: true }, results: [RESULTS[1]] });
-  assert.deepEqual([idle, p.exported, asked.length], [1, false, 2], "another page's last export: the panel's own");
-  await p.exportThese(undefined);
-  assert.deepEqual([idle, p.exported], [1, true], 'asked for here: its runs');
-  assert.equal(asked.length, 3);
-  // Without a Network section (a page that has none), nothing to show it in.
-  const bare = page.createPage(dom().doc, fakeApi({ connected: true }), fakeEnv());
-  await bare.renderState({ running: false, started_at: null, destinations: null, results: [] });
-  assert.equal(asked.length, 3);
 });
 
 /** A source of the background's, as `export-sources` lists it. */
@@ -693,6 +613,32 @@ const listedSource = (id) => {
   };
 };
 
+test('connected, or a source added, on another page (Settings): the panel shows it at once; another key or area, nothing asked', async () => {
+  const { doc } = dom();
+  const api = fakeApi();
+  const listeners = [];
+  api.storage.onChanged = { addListener: (fn) => listeners.push(fn) };
+  const p = createPage(doc, api, fakeEnv());
+  await p.show();
+  assert.deepEqual([p.connected, p.sources.length], [false, 0]);
+  const asked = (action) => api.sent.filter((m) => m.action === action).length;
+  const before = [asked('ilconto-state'), asked('export-sources')];
+  const fire = (changes, area) => { for (const fn of listeners) fn(changes, area); };
+  fire({ other: { newValue: 1 } }, 'local');
+  fire({ 'ilconto.server': { newValue: {} } }, 'sync');
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual([asked('ilconto-state'), asked('export-sources')], before);
+  // Connected in Settings: the connection read again.
+  await api.runtime.sendMessage({ action: 'ilconto-poll' });
+  await api.runtime.sendMessage({ action: 'ilconto-poll' });
+  fire({ 'ilconto.server': { newValue: {} } }, 'local');
+  await eventually(() => p.connected === true);
+  // A source added there: the sources read again.
+  await api.runtime.sendMessage({ action: 'export-source-add', adapter: { kind: 'bundled', id: 'example.example-bank' }, url: 'https://bank.example/' });
+  fire({ 'ilconto.sources': { newValue: [] } }, 'local');
+  await eventually(() => p.sources.length === 1);
+});
+
 test('an export started elsewhere (the popup, another window\'s panel): the background\'s word in the session storage, and the page follows it', async () => {
   const { byId, doc } = dom();
   const api = fakeApi({ connected: true });
@@ -703,12 +649,12 @@ test('an export started elsewhere (the popup, another window\'s panel): the back
   const states = [{ running: false, destinations: null, results: [] }, running, running];
   api.answers['export-state'] = () => states.shift() || { running: false, started_at: 's2', destinations: { ilconto: false, files: true }, results: [{ ...RESULTS[0] }, { ...RESULTS[1], saved: false }] };
   const env = fakeEnv();
-  const p = page.createPage(doc, api, env);
+  const p = createPage(doc, api, env);
   await p.show();
   const asked = () => api.sent.filter((m) => m.action === 'export-state').length;
   const before = asked();
-  const row = (i) => byId['be-src-list'].children[i];
-  assert.equal(lines(row(0)).includes('Running now'), false);
+  const going = () => Boolean(p.state && p.state.running);
+  assert.equal(going(), false);
   // Another key, or the local area: nothing asked.
   for (const fn of listeners) fn({ other: { newValue: 1 } }, 'session');
   for (const fn of listeners) fn({ [live.EXPORT_KEY]: { newValue: { started_at: 's2', running: true } } }, 'local');
@@ -716,7 +662,7 @@ test('an export started elsewhere (the popup, another window\'s panel): the back
   assert.equal(asked(), before);
   // Started elsewhere: followed from then on.
   for (const fn of listeners) fn({ [live.EXPORT_KEY]: { newValue: { started_at: 's2', running: true } } }, 'session');
-  await eventually(() => lines(row(0)).includes('Running now'));
+  await eventually(going);
   const following = asked();
   // Said again while followed: nothing asked twice.
   for (const fn of listeners) fn({ [live.EXPORT_KEY]: { newValue: { started_at: 's2', running: true } } }, 'session');
@@ -729,7 +675,7 @@ test('an export started elsewhere (the popup, another window\'s panel): the back
   const asking = suggested();
   await env.run();
   await env.run();
-  assert.equal(lines(byId['be-src-list']).includes('Running now'), false);
+  assert.equal(going(), false);
   assert.equal(suggested(), asking);
   // Its files are not saved from here: the person started it in another view (a sidebar elsewhere would download them unasked).
   assert.equal(RESULTS[1].files > 0, true);
@@ -749,7 +695,7 @@ test('an export started elsewhere (the popup, another window\'s panel): the back
 });
 
 test('said to have started while the page was still asking (its answer from before the start): it asks again, and follows', async () => {
-  const { byId, doc } = dom();
+  const { doc } = dom();
   const api = fakeApi({ connected: true });
   api.sources.push(listedSource('example.example-bank'), listedSource('example.example-broker'));
   const listeners = [];
@@ -759,7 +705,7 @@ test('said to have started while the page was still asking (its answer from befo
   const running = { running: true, started_at: 's3', destinations: { ilconto: false, files: true }, results: [{ ...RESULTS[0], status: 'running', reason: null }, { ...RESULTS[1], status: 'waiting', read: false, files: 0 }] };
   const states = [{ running: false, destinations: null, results: [] }, before, running];
   api.answers['export-state'] = () => states.shift() || running;
-  const p = page.createPage(doc, api, fakeEnv());
+  const p = createPage(doc, api, fakeEnv());
   await p.show();
   const said = (n) => { for (const fn of listeners) fn({ [live.EXPORT_KEY]: { newValue: { started_at: 's3', running: n } } }, 'session'); };
   // The first word: an ask goes out (its answer comes late); the second, while it is out, waits for it.
@@ -768,43 +714,7 @@ test('said to have started while the page was still asking (its answer from befo
   said(true);
   answer({ running: false, destinations: null, results: [] });
   await eventually(() => p.state && p.state.started_at === 's3');
-  assert.equal(lines(byId['be-src-list'].children[0]).includes('Running now'), true);
-});
-
-test("while an export goes on, the source it runs says so in its row and no row's Run can be pressed; opened mid-export too", async () => {
-  const { byId, doc } = dom();
-  const api = fakeApi({ connected: true });
-  api.sources.push(listedSource('example.example-bank'), listedSource('example.example-broker'));
-  const brokerRunning = { running: true, started_at: 's', destinations: { ilconto: false, files: true }, results: [{ ...RESULTS[0] }, { ...RESULTS[1], status: 'running', read: false, files: 0 }] };
-  const states = [
-    { running: true, started_at: 's', destinations: { ilconto: false, files: true }, results: [{ ...RESULTS[0], status: 'running', reason: null }, { ...RESULTS[1], status: 'waiting', read: false, files: 0 }] },
-    brokerRunning,
-  ];
-  api.answers['export-state'] = () => states.shift() || { running: false, started_at: 's', destinations: { ilconto: false, files: true }, results: [{ ...RESULTS[0] }, { ...RESULTS[1], files: 0 }] };
-  const env = fakeEnv();
-  const p = page.createPage(doc, api, env);
-  // Opened while the export runs the bank.
-  await p.show();
-  const row = (i) => byId['be-src-list'].children[i];
-  const runOf = (i) => buttons(row(i)).Run;
-  assert.deepEqual(lines(row(0)).slice(0, 3), ['EX', 'example.example-bank', 'Running now']);
-  assert.equal(lines(row(1)).includes('Running now'), false);
-  assert.deepEqual([runOf(0).attrs.disabled, runOf(1).attrs.disabled], ['', ''], 'one export at a time: every Run off');
-  const brokerRow = row(1);
-  // Followed: the broker runs now; its row says so, the bank's no longer.
-  await env.run();
-  assert.equal(lines(row(0)).includes('Running now'), false);
-  assert.deepEqual(lines(row(1)).slice(0, 3), ['EX', 'example.example-broker', 'Running now']);
-  assert.notEqual(row(1), brokerRow);
-  assert.deepEqual([runOf(0).attrs.disabled, runOf(1).attrs.disabled], ['', '']);
-  // A poll with nothing new draws no row again.
-  const bankRow = row(0);
-  await p.renderState(brokerRunning);
-  assert.equal(row(0), bankRow);
-  // Ended: no badge, every Run on.
-  await env.run();
-  assert.equal(lines(byId['be-src-list']).includes('Running now'), false);
-  assert.deepEqual([runOf(0).attrs.disabled, runOf(1).attrs.disabled], [undefined, undefined]);
+  assert.equal(p.state.running, true);
 });
 
 test('sign-ins (ADR-1351): how many may ask said before Export all; a source waiting for the person says so with Go to its tab and Skip this one, one running with Go to its tab; Stop while it goes on', async () => {
@@ -821,7 +731,7 @@ test('sign-ins (ADR-1351): how many may ask said before Export all; a source wai
   api.answers['export-skip'] = () => going;
   api.answers['export-stop'] = () => going;
   const env = fakeEnv();
-  const p = page.createPage(doc, api, env);
+  const p = createPage(doc, api, env);
   await p.show();
   assert.deepEqual([byId['be-ex-ask'].hidden, byId['be-ex-ask'].textContent], [false, '1 of 2 may ask you to sign in: it goes first, so you sign in at the start and can then leave it.']);
   assert.equal(byId['be-ex-stop'].hidden, true);
@@ -840,113 +750,59 @@ test('sign-ins (ADR-1351): how many may ask said before Export all; a source wai
   assert.deepEqual(api.sent.at(-1), { action: 'export-skip', key: 'bundled:example.example-bank' });
   // Stop: said until the export ends.
   await byId['be-ex-stop'].listeners.click[0]();
-  assert.equal(byId['be-ex-state'].textContent, 'Stopping: what runs now ends first, then nothing more starts.');
+  assert.equal(byId['be-status'].textContent, 'Stopping: what runs now ends first, then nothing more starts.');
   await env.run();
   await env.run();
-  assert.deepEqual([byId['be-ex-state'].textContent, byId['be-ex-stop'].hidden], ['', true]);
+  assert.deepEqual([byId['be-status'].textContent, byId['be-ex-stop'].hidden], ['', true]);
   // A background that can't tell, or none likely to ask: nothing said.
   delete api.answers['export-sign-ins'];
   await p.loadSources();
   assert.deepEqual([byId['be-ex-ask'].hidden, byId['be-ex-ask'].textContent], [true, '']);
 });
 
-test('the pinned bar (usability review of 2026-12-11): the source running, one waiting with its tab and its skip, done, failed, skipped and to go, Stop; once ended how it ended, See results and Dismiss; the rows\' live states', async () => {
-  const { byId, doc, focused } = dom();
+test("while an export goes on (S13 of 2026-12-17): a source that ended has its sources read again, once; each line says one thing, its details folded, an error and a partial run's missing account in sight", async () => {
+  const { byId, doc } = dom();
   const api = fakeApi({ connected: true });
   api.sources.push(listedSource('example.example-bank'), listedSource('example.example-broker'), listedSource('example.example-store'));
-  const env = fakeEnv();
-  const p = page.createPage(doc, api, env);
+  const p = createPage(doc, api, fakeEnv());
   await p.show();
-  assert.equal(byId['be-pinned'].hidden, true, 'no export: no bar');
   const going = (at, results) => ({ running: true, started_at: at, destinations: { ilconto: true, files: false }, results });
   const waiting = { ...RESULTS[0], status: 'waiting', reason: 'needs_you', detail: { word: 'run_waiting_sign_in', params: { name: 'Example Bank', position: 1, total: 3 } }, tab_id: 101, waiting: true };
   const broker = { ...RESULTS[1], status: 'running', read: false, files: 0, sent_line: null, notice: null, tab_id: 55 };
   const store = { ...RESULTS[2], status: 'waiting', reason: null, read: false, files: 0, send_error: null };
-  api.answers['export-front'] = (m) => { api.sent.push(['front', m.key]); return null; };
+  const reads = () => api.sent.filter((m) => m.action === 'export-sources').length;
   await p.renderState(going('s', [waiting, broker, store]));
-  assert.equal(byId['be-pinned'].hidden, false);
-  assert.deepEqual([byId['be-pinned-text'].textContent, byId['be-pinned-counts'].textContent, byId['be-pinned-counts'].hidden], ['Exporting 2 of 3: Example Broker', '0 done · 3 to go', false]);
-  assert.deepEqual([byId['be-ex-stop'].hidden, byId['be-pinned-see'].hidden, byId['be-pinned-dismiss'].hidden], [false, true, true]);
-  const [wait] = byId['be-pinned-waits'].children;
-  assert.match(wait.children[0].textContent, /^Waiting for you to sign in to Example Bank \(1 of 3\)\./);
-  const b = buttons(wait);
-  assert.deepEqual([b['Go to its tab'].attrs['aria-label'], b['Skip this one'].attrs['aria-label']], ['Go to its tab: Example Bank', 'Skip this one: Example Bank']);
-  await b['Go to its tab'].click();
-  assert.deepEqual(api.sent.at(-1), ['front', 'bundled:example.example-bank']);
-  // Each row says where it stands: waiting for you, running (the shared badge), up next; its Run off, saying why.
-  const row = (i) => byId['be-src-list'].children[i];
-  const tag = (i) => row(i).children[0].children.find((c) => /be-live/.test(c.className));
-  assert.deepEqual([tag(0).textContent, tag(1), tag(2).textContent], ['Waiting for you to sign in', undefined, 'Up next']);
-  assert.equal(tag(0).className, 'be-tag be-live be-live-sign-in');
-  const run = buttons(row(2)).Run;
-  assert.deepEqual([run.attrs.title, run.attrs['aria-label']], ['Export all is running', 'Run: example.example-store (Export all is running)']);
-  // Its Run off, said once above the rows too.
-  assert.equal(byId['be-src-busy'].hidden, false);
-  // The bank skipped, the broker done, the store running: counted as they end. An ended source's row
-  // is read again, its last run the one that just ended, with no tag beside it (S13 of 2026-12-17).
+  const before = reads();
+  // The bank skipped, the broker done: the sources read again, its last run the one that just ended.
   const skipped = { ...waiting, status: 'skipped', reason: null, detail: { word: 'run_stopped_by_you', params: {} }, tab_id: null, waiting: false };
   const done = { ...RESULTS[1], tab_id: null };
-  api.sources[1].row.last_run = { at: '2026-12-17T08:00:00.000Z', outcome: 'complete', reason: null };
-  const reads = () => api.sent.filter((m) => m.action === 'export-sources').length;
-  const before = reads();
+  api.sources[1].last = { ilconto: '2026-12-17T08:00:00.000Z', files: null };
   await p.renderState(going('s', [skipped, done, { ...store, status: 'running' }]));
-  assert.deepEqual([byId['be-pinned-text'].textContent, byId['be-pinned-counts'].textContent, byId['be-pinned-waits'].children.length], ['Exporting 3 of 3: Example Store', '1 done · 1 skipped · 1 to go', 0]);
-  assert.deepEqual([tag(0), tag(1), tag(2)], [undefined, undefined, undefined]);
   assert.equal(reads(), before + 1);
-  const said = (node) => [node.textContent || '', ...(node.children || []).map(said)].join(' ');
-  assert.match(said(row(1)), /Last run .*complete/);
-  assert.doesNotMatch(said(row(1)), /Not run yet/);
+  assert.match(byId['be-src-list'].children[1].textContent, /Last sent to Il Conto 2026-12-17/);
   // Nothing else ended: not read again.
   await p.renderState(going('s', [skipped, done, { ...store, status: 'running' }]));
   assert.equal(reads(), before + 1);
-  // Between two runs, nothing running: how many are done, said once.
-  await p.renderState(going('s', [skipped, done, store]));
-  assert.deepEqual([byId['be-pinned-text'].textContent, byId['be-pinned-counts'].hidden], ['1 done · 1 skipped · 1 to go', true]);
-  // Ended: how it ended in the shared words; See results and Dismiss; no live states left.
-  const failed = { ...RESULTS[2] };
-  const ended = { ...going('s', [skipped, done, failed]), running: false };
-  await p.renderState(ended);
-  assert.deepEqual([byId['be-pinned'].hidden, byId['be-pinned-text'].textContent, byId['be-pinned-counts'].hidden], [false, 'Done: 1 skipped, 1 complete, 1 failed', true]);
-  assert.deepEqual([byId['be-ex-stop'].hidden, byId['be-pinned-see'].hidden, byId['be-pinned-dismiss'].hidden], [true, false, false]);
-  assert.equal(tag(0), undefined);
-  assert.equal(byId['be-src-busy'].hidden, true);
-  // What didn't end well, each named with how (S16 of 2026-12-17).
-  assert.deepEqual([byId['be-pinned-unwell'].hidden, byId['be-pinned-unwell'].children.map((c) => c.textContent)], [false, ['Example Bank: skipped', "Example Store: failed · Il Conto couldn't import it"]]);
-  // A partial run is counted as partial, not done, and named with the accounts it didn't read and what to do
-  // (the user's retest of 2026-12-19 saw "done" and only guessed a card was missing).
-  const partial = { ...done, status: 'partial', detail: { word: 'run_done_except', params: { accounts: { word: 'run_account_problem', params: { account: 'Visa (SYNTHETIC)', why: 'open the card in EasyWeb first, then run again' } } } } };
-  await p.renderState(going('s', [skipped, partial, { ...store, status: 'running' }]));
-  assert.equal(byId['be-pinned-counts'].textContent, '0 done · 1 partial · 1 skipped · 1 to go');
-  await p.renderState({ ...going('s', [skipped, partial, failed]), running: false });
-  assert.deepEqual(byId['be-pinned-unwell'].children.map((c) => c.textContent), ['Example Bank: skipped', 'Example Broker: Done, except: Visa (SYNTHETIC): open the card in EasyWeb first, then run again.', "Example Store: failed · Il Conto couldn't import it"]);
-  await p.renderState(ended);
+  // A partial run says in sight which account it didn't read and what to do (the user's retest of 2026-12-19).
+  const partial = { ...done, status: 'partial', files: 0, sent_line: null, notice: null, detail: 'Done, except: Visa (SYNTHETIC): open the card first, then run again.' };
+  await p.renderState({ ...going('s', [skipped, partial, { ...RESULTS[2] }]), running: false });
+  const [, partialLine] = progressOf(byId).items;
+  assert.match(partialLine.textContent, /^Example Broker partial Done, except: Visa \(SYNTHETIC\): open the card first, then run again\. Export Example Broker again$/, 'what to do in sight, nothing left under Details');
   // One line per result: what to do in sight, an error too; what Il Conto did and the notice under Details.
-  const { section, items: [, brokerLine, storeLine] } = progressOf(byId);
+  await p.renderState({ ...going('s', [skipped, done, { ...RESULTS[2] }]), running: false });
+  const { items: [, brokerLine, storeLine] } = progressOf(byId);
   const more = brokerLine.children.find((c) => c.tag === 'details');
   assert.deepEqual([more.children[0].textContent, more.children[0].attrs['aria-label']], ['Details', 'Details: Example Broker']);
   assert.deepEqual(more.children.slice(1).map((c) => c.textContent), ['Sent to Il Conto: 3 rows.', 'During this run, something on the page tried to reach evil.example. It was blocked.']);
   assert.equal(storeLine.children.find((c) => /be-error/.test(c.className)).textContent, 'Not sent to Il Conto: your Il Conto signed the extension out');
-  // See results: the progress view in sight, its title focused.
-  const [title] = section.children;
-  let scrolled = null;
-  title.scrollIntoView = (o) => { scrolled = o; };
-  await byId['be-pinned-see'].listeners.click[0]();
-  assert.deepEqual([scrolled, focused.at], [{ block: 'start' }, title]);
-  // Dismissed: gone, and it stays gone for that export.
-  byId['be-pinned-dismiss'].listeners.click[0]();
-  assert.equal(byId['be-pinned'].hidden, true);
-  await p.renderState(ended);
-  assert.equal(byId['be-pinned'].hidden, true);
-  // Another export: the bar again.
-  await p.renderState(going('t', [{ ...store, status: 'running' }]));
-  assert.deepEqual([byId['be-pinned'].hidden, byId['be-pinned-text'].textContent], [false, 'Exporting 1 of 1: Example Store']);
-  await p.renderState({ running: false, destinations: null, results: [] });
-  assert.equal(byId['be-pinned'].hidden, true);
+  // Read, and on its way to Il Conto: said, not complete before Il Conto took it.
+  await p.renderState(going('t', [{ ...broker, reading: { sending: true } }]));
+  assert.match(progressOf(byId).items[0].textContent, /Sending to Il Conto/);
 });
 
 test('where it goes, in the shared words and their language: To Il Conto and Save files, each with its hint', async () => {
   const english = dom();
-  page.createPage(english.doc, fakeApi(), fakeEnv());
+  createPage(english.doc, fakeApi(), fakeEnv());
   const said = (byId) => ['be-to-ilconto-label', 'be-to-ilconto-hint', 'be-to-files-label', 'be-to-files-hint'].map((id) => [byId[id].textContent, byId[id].attrs.lang]);
   assert.deepEqual(said(english.byId), [
     ['To Il Conto', 'en'], [pages.say('en', 'outputsChoice.ilcontoHint'), 'en'],
@@ -956,11 +812,13 @@ test('where it goes, in the shared words and their language: To Il Conto and Sav
   const french = dom();
   const api = fakeApi({ connected: true });
   api.sources.push(listedSource('example.example-bank'));
-  const p = page.createPage(french.doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => 'fr' } });
+  const p = createPage(french.doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => 'fr' }, language: () => 'fr' });
   assert.deepEqual(said(french.byId).filter((_, i) => i % 2 === 0), [['Vers Il Conto', 'fr'], ['Enregistrer les fichiers', 'fr']]);
+  await p.loadServer();
   await p.loadSources();
   const [item] = french.byId['be-src-list'].children;
-  assert.equal(buttons(item)['Exécuter'].attrs.lang, 'fr');
+  assert.equal(buttons(item)[I18n.say('fr', 'screen_remove', { name: 'example.example-bank' })].attrs.lang, 'fr');
+  assert.deepEqual([french.byId['be-ex-goes'].textContent, french.byId['be-ex-goes'].attrs.lang], [I18n.say('fr', 'home_goes_files'), 'fr']);
   await p.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [{ ...RESULTS[1], files: 0 }] });
   const { section } = progressOf(french.byId);
   assert.deepEqual([section.children[0].textContent, section.children[0].attrs.lang], ['Toutes les sources : vers Il Conto', 'fr']);
@@ -975,7 +833,7 @@ test('"Reload the extension" when the background runs another build than the pag
     if (answer instanceof Error) api.answers['build-id'] = () => { throw answer; };
     else if (answer !== undefined) api.answers['build-id'] = () => answer;
     const env = { ...fakeEnv(), buildId: async () => mine, pagesUi: { ...pagesUi, languageOf: () => pages.language(lang) }, language: () => I18n.language(lang) };
-    const p = page.createPage(doc, api, env);
+    const p = createPage(doc, api, env);
     await p.show();
     return { byId, api, reload: async () => { await byId['be-stale-reload'].click(); return reloaded; } };
   };
@@ -1000,7 +858,7 @@ test('"Reload the extension" when the background runs another build than the pag
     if (m.action === 'build-id') throw new Error('Could not establish connection. Receiving end does not exist.');
     return ask(m);
   };
-  await page.createPage(doc, api, { ...fakeEnv(), buildId: async () => 'aaaa000011112222' }).show();
+  await createPage(doc, api, { ...fakeEnv(), buildId: async () => 'aaaa000011112222' }).show();
   assert.equal(byId['be-stale'].hidden, false);
   // In French where the browser speaks it.
   const fr = await at({ mine: 'aaaa000011112222', answer: 'bbbb000011112222', lang: 'fr-FR' });
@@ -1038,7 +896,7 @@ test('"Export now" from the side panel\'s "On this site": asked of the backgroun
   const api = fakeApi({ connected: true });
   api.answers['export-here'] = () => ({ running: true });
   const env = fakeEnv();
-  const p = page.createPage(doc, api, env);
+  const p = createPage(doc, api, env);
   await p.show();
   assert.equal(p.connected, true);
   const ends = [];
@@ -1050,23 +908,23 @@ test('"Export now" from the side panel\'s "On this site": asked of the backgroun
   assert.deepEqual(ends, [false]);
   // The page's status line and its asks, for the block.
   p.said('x');
-  assert.equal(byId['be-ex-status'].textContent, 'x');
+  assert.equal(byId['be-status'].textContent, 'x');
   assert.deepEqual(await p.ask({ action: 'export-sources' }), []);
   // A refusal is said, not thrown.
   api.answers['export-here'] = () => { throw new Error('choose where it goes: your Il Conto, files, or both'); };
   await p.exportHere({ tabId: 7, adapter: { kind: 'bundled', id: 'example.example-bank' }, ilconto: false, files: false });
-  assert.equal(byId['be-ex-status'].textContent, 'choose where it goes: your Il Conto, files, or both');
-  const offline = page.createPage(dom().doc, fakeApi(), fakeEnv());
+  assert.equal(byId['be-status'].textContent, 'choose where it goes: your Il Conto, files, or both');
+  const offline = createPage(dom().doc, fakeApi(), fakeEnv());
   await offline.show();
   assert.equal(offline.connected, false);
 });
 
-test("the side panel's page (the redesign of 2026-12-19): no rows, progress view or pinned bar of its own; the export and the sources told to its screens, with the page's helpers", async () => {
+test("the side panel's page (the redesign of 2026-12-19, step 5): none of Settings' parts; the export and the sources told to its screens, with the page's helpers, its one status region routed to the screen shown", async () => {
   const { byId, doc } = dom();
-  for (const id of ['be-src-list', 'be-src-busy', 'be-src-bulk', 'be-src-remove-picked', 'be-results', 'be-network-host', 'be-pinned', 'be-pinned-text', 'be-pinned-now', 'be-pinned-counts', 'be-pinned-waits', 'be-pinned-unwell', 'be-pinned-see', 'be-pinned-dismiss']) byId[id] = null;
+  for (const id of [...SETTINGS, 'be-results', 'be-status']) byId[id] = null;
   const api = fakeApi({ connected: true });
   const env = fakeEnv();
-  const p = page.createPage(doc, api, env);
+  const p = createPage(doc, api, env);
   const told = { sources: [], state: [] };
   p.onSources((list) => told.sources.push(list.map((s) => s.name)));
   p.onState((state) => told.state.push(state.running));
@@ -1084,12 +942,52 @@ test("the side panel's page (the redesign of 2026-12-19): no rows, progress view
   assert.equal(p.resultFrom(first), p.resultFrom({ ...first }));
   assert.match(p.lastText({ ilconto: null, files: null }), /\S/);
   assert.match(p.stepText({ step: { message: 'Reading activity' }, since: null, rows: 0 })[0], /Reading activity/);
+  // A step counted, not named: which of how many; past the last, finishing.
+  assert.equal(p.stepText({ step: { message: null, done: 1, total: 3 }, since: null, rows: 0 })[0], I18n.say('en', 'pinned_now', { what: I18n.say('en', 'pinned_step', { n: 2, total: 3 }) }));
+  assert.equal(p.stepText({ step: { message: null, done: 3, total: 3 }, since: null, rows: 0 })[0], I18n.say('en', 'pinned_now', { what: I18n.say('en', 'pinned_step_finishing') }));
   assert.match(p.elapsed({ started_at: new Date(Date.now() - 80_000).toISOString() }), /1 min/);
   assert.equal(p.goButton({ ...first, tab_id: 4 }).tag, 'button');
+  // Its one status region, the screen's: what the page says goes there (with its language, whether it failed, its Undo).
+  const routed = [];
+  p.setStatus((said) => routed.push(said));
+  p.said('x');
+  p.tell('y', { lang: 'fr' });
+  assert.deepEqual(routed, [{ text: 'x', lang: 'en', error: true, action: null }, { text: 'y', lang: 'fr', error: false, action: null }]);
   // Not connected: no address.
-  const offline = page.createPage(dom().doc, fakeApi(), fakeEnv());
+  const offline = createPage(dom().doc, fakeApi(), fakeEnv());
   await offline.show();
   assert.equal(offline.url, null);
+});
+
+test("the Settings page: no export of its own (none followed, no Export all); an export's end elsewhere reads its sources again; its status region, with no page around it, says nothing", async () => {
+  const { byId, doc } = dom();
+  for (const id of [...PANEL, 'be-results']) byId[id] = null;
+  const api = fakeApi({ connected: true });
+  api.sources.push(listedSource('example.example-bank'));
+  const listeners = [];
+  api.storage.onChanged = { addListener: (fn) => listeners.push(fn) };
+  const p = createPage(doc, api, fakeEnv());
+  assert.equal(await p.show(), null, 'nothing followed');
+  assert.equal(api.sent.some((m) => m.action === 'export-state' || m.action === 'export-sign-ins'), false);
+  const reads = () => api.sent.filter((m) => m.action === 'export-sources').length;
+  const before = reads();
+  // Started elsewhere: nothing read; ended: its sources read again (their last exports moved), "Add sources" as it is.
+  for (const fn of listeners) fn({ [live.EXPORT_KEY]: { newValue: { started_at: 's', running: true } } }, 'session');
+  await tick();
+  assert.equal(reads(), before);
+  byId['be-add'].open = true;
+  const asked = api.sent.filter((m) => m.action === 'export-choices').length;
+  for (const fn of listeners) fn({ [live.EXPORT_KEY]: { newValue: { started_at: 's', running: false } } }, 'session');
+  await eventually(() => reads() === before + 1);
+  assert.equal(api.sent.filter((m) => m.action === 'export-choices').length, asked);
+  // The primary action: Add sources once connected (no Export all here).
+  api.sources.splice(0);
+  await p.loadSources();
+  assert.equal(byId['be-src-add'].className, 'be-action-btn primary');
+  // A page with no status region at all: nothing said, nothing thrown.
+  const bare = dom();
+  bare.byId['be-status'] = null;
+  createPage(bare.doc, fakeApi(), fakeEnv()).said('x');
 });
 
 test("the background's errors are worded by the page, in its language, from their code (runner/i18n.js); plain ones as they are", async () => {
@@ -1097,10 +995,10 @@ test("the background's errors are worded by the page, in its language, from thei
     const { byId, doc } = dom();
     const api = fakeApi({ connected: true });
     api.answers['export-here'] = () => { throw I18n.fail('busy', 'error_busy'); };
-    const p = page.createPage(doc, api, { ...fakeEnv(), language: () => lang });
+    const p = createPage(doc, api, { ...fakeEnv(), language: () => lang });
     await p.show();
     await p.exportHere({ tabId: 7, adapter: { kind: 'bundled', id: 'example.example-bank' }, ilconto: false, files: true });
-    assert.equal(byId['be-ex-status'].textContent, I18n.say(lang, 'error_busy'));
+    assert.equal(byId['be-status'].textContent, I18n.say(lang, 'error_busy'));
   }
   assert.notEqual(I18n.say('fr', 'error_busy'), I18n.say('en', 'error_busy'));
 });
@@ -1109,7 +1007,7 @@ test('what to do next (the usability assessment of 2026-11-29): To Il Conto off 
   for (const lang of ['en', 'fr']) {
     const { byId, doc } = dom();
     const api = fakeApi();
-    const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
+    const p = createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
     await p.show();
     assert.deepEqual([byId['be-to-ilconto'].disabled, byId['be-to-ilconto-hint'].textContent, byId['be-to-ilconto-hint'].attrs.lang], [true, I18n.say(lang, 'sources_connect_first'), lang]);
     api.serverState = { connected: false, url: 'https://money.example', pending: { user_code: 'X', verification_uri_complete: 'https://money.example/oauth/device?user_code=X', interval: 5 } };
@@ -1130,7 +1028,7 @@ test('Il Conto not answering says what to check and what to press; a site that c
     const { byId, doc } = dom();
     const api = fakeApi({ connected: true });
     api.sources.push(listedSource('example.example-bank'));
-    const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
+    const p = createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
     await p.show();
     await p.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [unreachable, changed] });
     const [store, bank] = progressOf(byId).items;
@@ -1145,14 +1043,14 @@ test('Il Conto not answering says what to check and what to press; a site that c
   // A source no longer listed: its Details by its key.
   const { byId, doc } = dom();
   const api = fakeApi({ connected: true });
-  const p = page.createPage(doc, api, fakeEnv());
+  const p = createPage(doc, api, fakeEnv());
   await p.show();
   await p.renderState({ running: false, started_at: 's', destinations: { ilconto: false, files: true }, results: [{ ...changed, key: 'bundled:example.example-gone', name: 'Gone' }] });
   await buttons(progressOf(byId).items[0])['Details of Gone'].click();
   assert.deepEqual(api.sent.at(-1), ['tab', { url: 'chrome-extension://ext/runner/adapter-details.html?id=example.example-gone' }]);
   // Without a connection's address, "Il Conto".
   const none = dom();
-  const quiet = page.createPage(none.doc, fakeApi(), fakeEnv());
+  const quiet = createPage(none.doc, fakeApi(), fakeEnv());
   await quiet.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [unreachable] });
   assert.ok(progressOf(none.byId).items[0].textContent.includes(wordsOf('en').unreachable('Il Conto', 'Example Store')));
 });
@@ -1171,7 +1069,7 @@ test('a site that changed (the usability review of 2026-12-17, S11): what change
     const api = fakeApi({ connected: true });
     api.sources.push(listedSource('example.example-bank'));
     api.answers['export-site-changed'] = (m) => ({ origin: 'bundled', version: '1.0.0', report: `https://github.com/o/r/issues/new?title=${m.id}`, repository: null, repair: false });
-    const p = page.createPage(doc, api, fakeEnv());
+    const p = createPage(doc, api, fakeEnv());
     await p.show();
     await p.renderState(ended(changed));
     await settle();
@@ -1201,7 +1099,7 @@ test('a site that changed (the usability review of 2026-12-17, S11): what change
       tabs += 1;
       return { id: 40 + tabs };
     };
-    const p = page.createPage(doc, api, fakeEnv());
+    const p = createPage(doc, api, fakeEnv());
     await p.show();
     await p.renderState(ended(changed));
     await settle();
@@ -1227,7 +1125,7 @@ test('a site that changed (the usability review of 2026-12-17, S11): what change
   // No answer from the background, a source no longer listed: what changed, and its Details only.
   {
     const { byId, doc } = dom();
-    const p = page.createPage(doc, fakeApi({ connected: true }), fakeEnv());
+    const p = createPage(doc, fakeApi({ connected: true }), fakeEnv());
     await p.show();
     await p.renderState(ended({ ...changed, key: 'bundled:example.example-gone', name: 'Gone' }));
     await settle();
@@ -1258,7 +1156,7 @@ test("a run the extension stopped (the operator's report of 2026-12-19): what ha
     asked.push([m.id, m.code, m.field]);
     return address;
   };
-  const p = page.createPage(doc, api, fakeEnv());
+  const p = createPage(doc, api, fakeEnv());
   await p.show();
   await p.renderState(ended(stopped));
   await settle();
@@ -1281,13 +1179,13 @@ test("a run the extension stopped (the operator's report of 2026-12-19): what ha
   const other = dom();
   const quiet = fakeApi({ connected: true });
   quiet.answers['export-site-changed'] = () => ({ origin: 'local', version: '1.0.0', report: null, repository: null, repair: false });
-  const q = page.createPage(other.doc, quiet, fakeEnv());
+  const q = createPage(other.doc, quiet, fakeEnv());
   await q.show();
   await q.renderState(ended({ ...stopped, stopped: 'host_not_declared', field: null, detail: [I18n.coded('run_stopped_host', { name: 'Example Bank' })] }));
   await settle();
   assert.equal(Object.keys(buttons(progressOf(other.byId).items[0])).includes('Report it'), false);
   const third = dom();
-  const p3 = page.createPage(third.doc, api, fakeEnv());
+  const p3 = createPage(third.doc, api, fakeEnv());
   await p3.show();
   address = 'https://x.example/';
   await p3.renderState(ended({ ...stopped, stopped: 'host_not_declared', field: null }));
@@ -1306,7 +1204,7 @@ test("the background's coded lines (a run's detail, what Il Conto did, why it wa
   };
   for (const lang of ['en', 'fr']) {
     const { byId, doc } = dom();
-    const p = page.createPage(doc, fakeApi({ connected: true }), { ...fakeEnv(), language: () => lang });
+    const p = createPage(doc, fakeApi({ connected: true }), { ...fakeEnv(), language: () => lang });
     await p.show();
     await p.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [coded] });
     const line = progressOf(byId).items[0].textContent;
@@ -1325,7 +1223,7 @@ test('receipts waiting in the Inbox: a way to the Inbox on the Il Conto they wen
   for (const lang of ['en', 'fr']) {
     const { byId, doc } = dom();
     const api = fakeApi({ connected: true });
-    const p = page.createPage(doc, api, { ...fakeEnv(), language: () => lang });
+    const p = createPage(doc, api, { ...fakeEnv(), language: () => lang });
     await p.show();
     await p.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [sentWith(2)] });
     const open = buttons(progressOf(byId).items[0])[I18n.say(lang, 'sources_open_inbox')];
@@ -1336,14 +1234,14 @@ test('receipts waiting in the Inbox: a way to the Inbox on the Il Conto they wen
   // None waiting, or a result with nothing sent: no way there.
   for (const result of [sentWith(0), { ...sentWith(0), sent: null }, { ...sentWith(0), sent: { records: null, receipts: null } }]) {
     const { byId, doc } = dom();
-    const p = page.createPage(doc, fakeApi({ connected: true }), fakeEnv());
+    const p = createPage(doc, fakeApi({ connected: true }), fakeEnv());
     await p.show();
     await p.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [result] });
     assert.equal(buttons(progressOf(byId).items[0])['Open your Inbox'], undefined);
   }
   // No Il Conto connected any more: no address to go to.
   const { byId, doc } = dom();
-  const p = page.createPage(doc, fakeApi(), fakeEnv());
+  const p = createPage(doc, fakeApi(), fakeEnv());
   await p.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [sentWith(2)] });
   assert.equal(buttons(progressOf(byId).items[0])['Open your Inbox'], undefined);
 });
@@ -1356,7 +1254,7 @@ test("a finished run's line: \"Review in Il Conto\", where that Il Conto shows i
   for (const lang of ['en', 'fr']) {
     const { byId, doc } = dom();
     const api = fakeApi({ connected: true });
-    const p = page.createPage(doc, api, { ...fakeEnv(), language: () => lang });
+    const p = createPage(doc, api, { ...fakeEnv(), language: () => lang });
     await p.show();
     await p.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [finished('failed', 'https://other.example/imports?run=sr-1')] });
     const review = buttons(progressOf(byId).items[0])[I18n.say(lang, 'sources_review_in_ilconto')];
@@ -1369,7 +1267,7 @@ test("a finished run's line: \"Review in Il Conto\", where that Il Conto shows i
   // Still running or waiting for a sign-in, or nowhere to go: none.
   for (const result of [finished('running', 'https://money.example/import?run=r'), finished('waiting', 'https://money.example/import?run=r'), finished('complete', null), { ...finished('complete', null), review_url: undefined }]) {
     const { byId, doc } = dom();
-    const p = page.createPage(doc, fakeApi({ connected: true }), fakeEnv());
+    const p = createPage(doc, fakeApi({ connected: true }), fakeEnv());
     await p.show();
     await p.renderState({ running: result.status === 'running', started_at: 's', destinations: { ilconto: true, files: false }, results: [result] });
     assert.equal(buttons(progressOf(byId).items[0])['Review in Il Conto'], undefined, result.status);
@@ -1395,7 +1293,7 @@ test('"Add sources" (Il Conto\'s ADR-1352): an account in Il Conto ticks its row
       { kind: 'bundled', id: 'example.example-bank', name: 'Example Bank', url: 'https://bank.example/', ...(m.suggest ? { why: 'account', from: '2026-12-01' } : {}) },
       { kind: 'bundled', id: 'example.example-broker', name: 'Example Broker', url: 'https://broker.example/', ...(m.suggest ? { why: 'account', from: null } : {}) },
     ].filter((c) => !api.sources.some((x) => x.key === `${c.kind}:${c.id}`));
-    const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
+    const p = createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
     await p.show();
     const bank = choiceOf(byId, 'bundled:example.example-bank');
     const broker = choiceOf(byId, 'bundled:example.example-broker');
@@ -1415,7 +1313,7 @@ test('"Add sources" (Il Conto\'s ADR-1352): an account in Il Conto ticks its row
   const { byId, doc } = dom();
   const api = fakeApi({ connected: true });
   api.answers['export-choices'] = (m) => [{ kind: 'bundled', id: 'example.example-bank', name: 'Example Bank', url: 'https://bank.example/', ...(m.suggest ? { why: 'account', from: '2026-12-01' } : {}) }];
-  const p = page.createPage(doc, api, fakeEnv());
+  const p = createPage(doc, api, fakeEnv());
   await p.show();
   byId['be-src-from'].value = '2026-01-01';
   await byId['be-src-add'].click();
@@ -1433,7 +1331,7 @@ test('"Add sources" (Il Conto\'s ADR-1353): yours first, ticked, with the last d
     ];
     api.answers['export-adapter-stop'] = (m) => { stopped.add(m.id); return { adapter_id: m.id }; };
     api.answers['export-adapter-again'] = (m) => { stopped.delete(m.id); return null; };
-    const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
+    const p = createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
     await p.show();
     const bank = choiceOf(byId, 'bundled:example.example-bank');
     assert.deepEqual([bank.box.checked, bank.why.textContent], [true, I18n.say(lang, 'sources_add_why_yours', { day: '2026-12-01' })]);
@@ -1443,20 +1341,20 @@ test('"Add sources" (Il Conto\'s ADR-1353): yours first, ticked, with the last d
     assert.deepEqual(api.sent.filter((m) => m.action === 'export-adapter-stop'), [{ action: 'export-adapter-stop', id: 'example.example-bank' }]);
     // Said, with an Undo focused; no longer ticked, listed with the stopped.
     const undoWords = I18n.say(lang, 'sources_add_stop_undo', { name: 'Example Bank' });
-    assert.equal(byId['be-src-status'].textContent, `${I18n.say(lang, 'sources_add_stopped_done', { name: 'Example Bank' })}  ${undoWords}`);
-    const undo = buttons(byId['be-src-status'])[undoWords];
+    assert.equal(byId['be-status'].textContent, `${I18n.say(lang, 'sources_add_stopped_done', { name: 'Example Bank' })}  ${undoWords}`);
+    const undo = buttons(byId['be-status'])[undoWords];
     assert.deepEqual([focused.at, undo.attrs.lang], [undo, lang]);
     assert.equal(choiceOf(byId, 'bundled:example.example-bank').box.checked, false);
     assert.equal(byId['be-src-add'].disabled, true);
     // Undo: Il Conto's way back, the bank yours again, ticked; nothing said.
     await undo.click();
     assert.deepEqual(api.sent.filter((m) => m.action === 'export-adapter-again'), [{ action: 'export-adapter-again', id: 'example.example-bank' }]);
-    assert.equal(byId['be-src-status'].children.length, 0);
+    assert.equal(byId['be-status'].children.length, 0);
     assert.equal(choiceOf(byId, 'bundled:example.example-bank').box.checked, true);
     // "Suggest again" from "Stopped suggesting (1)": said.
     const again = buttons(byId['be-add-list'])[I18n.say(lang, 'sources_add_again')];
     await again.click();
-    assert.equal(byId['be-src-status'].textContent, I18n.say(lang, 'sources_add_again_done', { name: 'Example Broker' }));
+    assert.equal(byId['be-status'].textContent, I18n.say(lang, 'sources_add_again_done', { name: 'Example Broker' }));
     assert.equal(byId['be-src-add'].textContent, I18n.plural(lang, 'sources_add_n', 2));
     // Refused (an export going on): said, nothing changed.
     api.answers['export-adapter-stop'] = () => { throw Object.assign(new Error('busy'), { code: 'busy' }); };
@@ -1478,7 +1376,7 @@ test('"Add sources" (ADR-1350): those suggested first and ticked, saying why; Ad
       { kind: 'community', id: 'local.my-bank', name: 'My Bank (local)', url: 'https://bank.example/', ...(m.suggest ? { why: 'ran' } : {}) },
     ].filter((c) => !api.sources.some((x) => x.key === `${c.kind}:${c.id}`));
     api.sources.push(listedSource('example.other'));
-    const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
+    const p = createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
     await p.show();
     // A source already: folded, and Il Conto not asked why.
     assert.equal(byId['be-add'].open, false);
@@ -1516,7 +1414,7 @@ test('"Add sources" (ADR-1350): those suggested first and ticked, saying why; Ad
       { action: 'export-source-add', adapter: { kind: 'bundled', id: 'example.example-broker' }, url: 'https://broker.example/portfolio', from: '' },
       { action: 'export-source-add', adapter: { kind: 'bundled', id: 'example.example-store' }, url: 'https://www.store.example/', from: '' },
     ]);
-    assert.equal(byId['be-src-status'].textContent, I18n.plural(lang, 'sources_added_n', 2));
+    assert.equal(byId['be-status'].textContent, I18n.plural(lang, 'sources_added_n', 2));
     assert.equal(byId['be-src-list'].children.length, 3);
     // One refused: those before it stay added, the refusal said.
     api.answers['export-source-add'] = ((add) => (m) => {
@@ -1529,16 +1427,15 @@ test('"Add sources" (ADR-1350): those suggested first and ticked, saying why; Ad
     tickChoice(left()['community:local.my-bank'], true);
     tickChoice(left()['bundled:example.example-bank'], true);
     await byId['be-src-add'].click();
-    assert.equal(byId['be-ex-status'].textContent, 'the page must be on bank.example');
+    // Those added said, then the refusal, in the page's one status region.
     assert.equal(api.sources.at(-1).key, 'community:local.my-bank');
-    assert.equal(byId['be-src-status'].textContent, I18n.plural(lang, 'sources_added_n', 1));
-    // The first refused: nothing added, nothing said, the day kept.
-    byId['be-src-status'].replaceChildren();
+    assert.deepEqual([byId['be-status'].textContent, byId['be-status'].className], [`${I18n.plural(lang, 'sources_added_n', 1)} the page must be on bank.example`, 'be-status error']);
+    // The first refused: nothing added, the refusal said, the day kept.
     const adds = api.sent.filter((m) => m.action === 'export-source-add').length;
     byId['be-src-from'].value = '2026-10-01';
     await byId['be-src-add'].click();
     assert.equal(api.sent.filter((m) => m.action === 'export-source-add').length, adds + 1);
-    assert.deepEqual([byId['be-src-status'].children.length, byId['be-src-from'].value], [0, '2026-10-01']);
+    assert.deepEqual([byId['be-status'].textContent, byId['be-src-from'].value], ['the page must be on bank.example', '2026-10-01']);
     // Folded: asked again without the window.
     byId['be-add'].open = false;
     await Promise.all(byId['be-add'].listeners.toggle.map((fn) => fn()));
@@ -1548,7 +1445,7 @@ test('"Add sources" (ADR-1350): those suggested first and ticked, saying why; Ad
   // Where the browser has no windows: none said.
   const { byId, doc } = dom();
   const api = fakeApi({ connected: true });
-  const p = page.createPage(doc, api, fakeEnv());
+  const p = createPage(doc, api, fakeEnv());
   await p.show();
   assert.equal(byId['be-add'].open, true);
   assert.deepEqual(api.sent.filter((m) => m.action === 'export-choices').at(-1), { action: 'export-choices', suggest: true, windowId: undefined });
@@ -1565,7 +1462,7 @@ test('Remove N sources (ADR-1350): ticked in the list, removed at once in its or
       return api.sources.at(-1);
     };
     for (const id of ['a.one', 'b.two', 'c.three']) api.sources.push(listedSource(id));
-    const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
+    const p = createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
     await p.show();
     assert.equal(byId['be-src-bulk'].hidden, true);
     const [one, two, three] = byId['be-src-list'].children.map(pickOf);
@@ -1587,18 +1484,18 @@ test('Remove N sources (ADR-1350): ticked in the list, removed at once in its or
     assert.deepEqual(api.sources.map((s) => s.key), ['bundled:b.two']);
     assert.equal(byId['be-src-bulk'].hidden, true, 'nothing ticked now');
     const undoWords = I18n.plural(lang, 'sources_undo_n', 2);
-    assert.equal(byId['be-src-status'].textContent, `${I18n.plural(lang, 'sources_removed_n', 2)}  ${undoWords}`);
-    const undo = buttons(byId['be-src-status'])[undoWords];
+    assert.equal(byId['be-status'].textContent, `${I18n.plural(lang, 'sources_removed_n', 2)}  ${undoWords}`);
+    const undo = buttons(byId['be-status'])[undoWords];
     assert.equal(focused.at, undo);
     await undo.click();
     // The last removed back first, so each takes its own place.
     assert.deepEqual(restored, ['bundled:c.three', 'bundled:a.one']);
-    assert.equal(byId['be-src-status'].children.length, 0);
+    assert.equal(byId['be-status'].children.length, 0);
     // A ticked source removed by its own Remove leaves the count.
     const box = pickOf(byId['be-src-list'].children[0]);
     box.checked = true;
     for (const fn of box.listeners.change) fn();
-    await removeOf(byId['be-src-list'], 'b.two').click();
+    await removeOf(byId['be-src-list'], 'b.two', lang).click();
     assert.equal(byId['be-src-bulk'].hidden, true);
     // Ticked, then gone from the list another way: no longer counted.
     const next = pickOf(byId['be-src-list'].children[0]);
@@ -1621,32 +1518,33 @@ test('Remove says so with an Undo that puts the source back as it was; Export al
       return api.sources.at(-1);
     };
     api.sources.push(listedSource('example.example-bank'));
-    const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
+    const p = createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
     await p.show();
     const name = api.sources[0].name;
-    await removeOf(byId['be-src-list'], name).click();
+    await removeOf(byId['be-src-list'], name, lang).click();
     assert.deepEqual(byId['be-src-list'].children, []);
     const words = wordsOf(lang);
-    assert.equal(byId['be-src-status'].textContent, `${words.removed(name)}  ${words.undo(name)}`);
-    const undo = buttons(byId['be-src-status'])[words.undo(name)];
+    assert.equal(byId['be-status'].textContent, `${words.removed(name)}  ${words.undo(name)}`);
+    const undo = buttons(byId['be-status'])[words.undo(name)];
     assert.equal(focused.at, undo, 'the focus on Undo');
     assert.equal(undo.attrs.lang, lang);
     await undo.click();
     assert.equal(restored, 'bundled:example.example-bank');
     assert.equal(byId['be-src-list'].children.length, 1);
-    assert.equal(byId['be-src-status'].children.length, 0);
+    assert.equal(byId['be-status'].children.length, 0);
   }
   // Nothing listed: Export all says where sources come from; a source's own Run never does.
   for (const lang of ['en', 'fr']) {
     const { byId, doc } = dom();
     const api = fakeApi({ connected: true });
     api.answers['export-state'] = () => ({ running: false, destinations: null, results: [] });
-    const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
+    const p = createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
     await p.show();
     await byId['be-export-all'].click();
-    assert.deepEqual([byId['be-ex-state'].textContent, byId['be-ex-state'].attrs.lang], [I18n.say(lang, 'sources_no_sources'), lang]);
+    assert.deepEqual([byId['be-status'].textContent, byId['be-status'].children[0].lang], [I18n.say(lang, 'sources_no_sources'), lang]);
+    p.said('');
     await p.exportThese(['bundled:example.example-bank']);
-    assert.deepEqual([byId['be-ex-state'].textContent, byId['be-ex-state'].attrs.lang], ['', lang]);
+    assert.equal(byId['be-status'].textContent, '');
   }
 });
 
@@ -1654,7 +1552,7 @@ test('the list is drawn again only when it changed: a button keeps its node (and
   const { byId, doc } = dom();
   const api = fakeApi({ connected: true });
   api.sources.push(listedSource('example.example-bank'));
-  const p = page.createPage(doc, api, fakeEnv());
+  const p = createPage(doc, api, fakeEnv());
   await p.show();
   const [item] = byId['be-src-list'].children;
   const [row] = itemsOf(byId);
@@ -1673,54 +1571,34 @@ test('the list is drawn again only when it changed: a button keeps its node (and
   assert.equal(choiceOf(byId, 'bundled:example.example-bank').url.value, 'https://bank.example/typed');
 });
 
-test('in the order of use (Design D): Your Il Conto shown until connected, then folded into one line with Disconnect; a row\'s Run menu says To Il Conto is off, and why, until then', async () => {
+test("Your Il Conto, in the page's words: not connected, then connected to its address with Disconnect; the sources' rows not drawn again when only the connection changed", async () => {
   for (const lang of ['en', 'fr']) {
-    const { byId, doc, focused } = dom();
+    const { byId, doc } = dom();
     const api = fakeApi();
     api.sources.push(listedSource('example.example-bank'));
-    const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
+    const p = createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
     await p.show();
-    assert.deepEqual([byId['be-ic'].hidden, byId['be-ic-foot'].hidden, byId['be-ic-foot-text'].textContent], [false, true, '']);
-    assert.equal(byId['be-ic-state'].textContent, I18n.say(lang, 'sources_not_connected'));
-    const row = () => byId['be-src-list'].children[0];
-    const menuOf = () => row().children.find((c) => c.className === 'be-run-menu');
-    const choices = () => buttons(menuOf());
-    const toIlconto = pages.say(lang, 'outputsChoice.ilconto');
-    const toFiles = pages.say(lang, 'outputsChoice.files');
-    assert.equal(choices()[toIlconto].disabled, true);
-    const why = menuOf().children[2];
-    assert.deepEqual([why.textContent, why.attrs.id, choices()[toIlconto].attrs['aria-describedby'], why.attrs.lang], [I18n.say(lang, 'sources_connect_first'), `${menuOf().attrs.id}-off`, `${menuOf().attrs.id}-off`, lang]);
-    // Opened, the focus on the first choice that can be pressed: Save files.
-    const actions = row().children.find((c) => c.className === 'be-source-actions');
-    await actions.children.find((c) => c.className.includes('be-source-run')).click();
-    assert.equal(focused.at, choices()[toFiles]);
-    // Connected: the section folds into the foot's line, and the row's menu is drawn again with To Il Conto on.
-    const drawn = row();
+    assert.deepEqual([byId['be-ic-state'].textContent, byId['be-ic-state'].attrs.lang, byId['be-ic-connect'].hidden, byId['be-ic-disconnect'].hidden], [I18n.say(lang, 'sources_not_connected'), lang, false, true]);
+    const row = byId['be-src-list'].children[0];
     api.serverState = { connected: true, url: 'https://money.example', pending: null };
     await p.loadServer();
-    assert.deepEqual([byId['be-ic'].hidden, byId['be-ic-foot'].hidden, byId['be-ic-foot-text'].textContent, byId['be-ic-foot-text'].attrs.lang], [true, false, I18n.say(lang, 'sources_connected_short', { url: 'https://money.example' }), lang]);
-    assert.notEqual(row(), drawn, 'the row drawn again');
-    assert.equal(choices()[toIlconto].disabled, false);
-    assert.equal(menuOf().children.length, 2, 'no reason said');
+    assert.deepEqual([byId['be-ic-state'].textContent, byId['be-ic-connect'].hidden, byId['be-ic-disconnect'].hidden], [I18n.say(lang, 'sources_connected', { url: 'https://money.example' }), true, false]);
+    assert.equal(byId['be-src-list'].children[0], row, 'the row as it was');
     // Its last exports, in the page's words.
     assert.equal(page.lastText({ ilconto: '2026-11-24T10:00:00Z', files: '2026-11-25T10:00:00Z' }, I18n.words(lang)), I18n.say(lang, 'sources_last_both', { ilconto: '2026-11-24', files: '2026-11-25' }));
     assert.equal(page.lastText({ ilconto: null, files: '2026-11-25T10:00:00Z' }), 'Last saved as files 2026-11-25');
     assert.equal(page.lastText({ ilconto: '2026-11-24T10:00:00Z', files: null }), 'Last sent to Il Conto 2026-11-24');
-    // Nothing redrawn when nothing changed.
-    const again = row();
-    await p.loadServer();
-    assert.equal(row(), again);
   }
 });
 
 test('the page asks for the browser\'s permission first: refused, said in its words; a background that says nothing, in its words', async () => {
   const { byId, doc } = dom();
   const api = fakeApi({ granted: false });
-  const p = page.createPage(doc, api, { ...fakeEnv(), language: () => 'fr' });
+  const p = createPage(doc, api, { ...fakeEnv(), language: () => 'fr' });
   await p.show();
   byId['be-ic-url'].value = 'https://money.example';
   await byId['be-ic-go'].click();
-  assert.equal(byId['be-ex-status'].textContent, I18n.say('fr', 'sources_permission', { origin: 'https://money.example' }));
+  assert.equal(byId['be-status'].textContent, I18n.say('fr', 'sources_permission', { origin: 'https://money.example' }));
   api.runtime.sendMessage = async () => undefined;
   await assert.rejects(p.loadServer(), (e) => e.code === 'no_answer' && e.word === 'sources_no_answer');
 });
@@ -1735,7 +1613,7 @@ test('getting started (the usability review of 2026-12-11): connect, add, update
     byId[`be-setup-${step}`].appendChild(go);
   }
   const api = fakeApi();
-  const p = page.createPage(doc, api, fakeEnv());
+  const p = createPage(doc, api, fakeEnv());
   const seen = [];
   p.onSteps((now) => seen.push(now));
   await p.show();
@@ -1761,7 +1639,7 @@ test('getting started (the usability review of 2026-12-11): connect, add, update
   assert.deepEqual([primary(), byId['be-setup'].hidden], [['be-export-all'], false]);
   // The sources page has no card: it still ranks its buttons.
   const bare = dom();
-  const other = page.createPage(bare.doc, fakeApi(), fakeEnv());
+  const other = createPage(bare.doc, fakeApi(), fakeEnv());
   await other.show();
   assert.equal(bare.byId['be-ic-go'].className, 'be-action-btn primary');
   assert.deepEqual(other.renderSteps(), { connect: false, add: false, update: false, sources: 0 });
@@ -1772,7 +1650,7 @@ test("Export all's choice of where it sends: one for the panel and the sources p
   const api = fakeApi({ connected: true });
   let kept = { ilconto: true, files: false };
   const changed = [];
-  const p = page.createPage(doc, api, { ...fakeEnv(), outputs: { get: () => kept, set: (o) => { kept = o; }, onChange: (fn) => changed.push(fn) } });
+  const p = createPage(doc, api, { ...fakeEnv(), outputs: { get: () => kept, set: (o) => { kept = o; }, onChange: (fn) => changed.push(fn) } });
   await p.loadServer();
   assert.deepEqual([byId['be-to-ilconto'].checked, byId['be-to-files'].checked], [true, false], 'as last chosen');
   // Chosen here: kept for the other page.
@@ -1783,129 +1661,18 @@ test("Export all's choice of where it sends: one for the panel and the sources p
   kept = { ilconto: false, files: true };
   changed[0]();
   assert.deepEqual([byId['be-to-ilconto'].checked, byId['be-to-files'].checked], [false, true]);
-  // Not connected: To Il Conto off, whatever was kept.
+  // Not connected: To Il Conto off, whatever was kept, and files then (nothing else).
   api.serverState = { connected: false, url: null, pending: null };
   kept = { ilconto: true, files: false };
   await p.loadServer();
-  assert.deepEqual([byId['be-to-ilconto'].checked, byId['be-to-files'].checked], [false, false]);
+  assert.deepEqual([byId['be-to-ilconto'].checked, byId['be-to-files'].checked, byId['be-ex-goes'].textContent], [false, true, 'It goes to files on this computer.']);
+  assert.deepEqual(page.outputsOf(null, true), page.DEFAULT_OUTPUTS);
+  assert.deepEqual(page.outputsOf({ ilconto: true, files: false }, true), { ilconto: true, files: false });
   // Nothing kept yet: Save files, as before.
   const fresh = dom();
-  const q = page.createPage(fresh.doc, fakeApi({ connected: true }), fakeEnv());
+  const q = createPage(fresh.doc, fakeApi({ connected: true }), fakeEnv());
   await q.loadServer();
   assert.deepEqual([fresh.byId['be-to-ilconto'].checked, fresh.byId['be-to-files'].checked], [false, true]);
-});
-
-test('the pinned bar of the source running (the retest of 2026-12-19): what it reads now and from which day, the rows read so far, how long it has been running, Go to its tab; that it waits for the person, or that nothing new came; said once, nothing redrawn', async () => {
-  const { byId, doc } = dom();
-  const api = fakeApi({ connected: true });
-  api.sources.push(listedSource('example.example-bank'), listedSource('example.example-broker'));
-  api.answers['export-front'] = (m) => { api.sent.push(['front', m.key]); return null; };
-  let clock = Date.parse('2026-11-24T10:01:05Z');
-  const env = { ...fakeEnv(), now: () => clock };
-  const p = page.createPage(doc, api, env);
-  await p.show();
-  // How often the status region's words and the lines under it are set.
-  const sets = new Map();
-  const counted = (node, name) => {
-    let text = node.textContent;
-    Object.defineProperty(node, 'textContent', { get: () => text, set: (v) => { text = String(v); sets.set(name, (sets.get(name) || 0) + 1); } });
-  };
-  counted(byId['be-pinned-text'], 'text');
-  const reading = (over = {}) => ({ step: { message: 'Account 3 of 7', done: 2, total: 7, needs_you: null }, since: '2026-11-17', rows: 4, news_at: '2026-11-24T10:01:00.000Z', ...over });
-  const broker = (over = {}) => ({ ...RESULTS[1], status: 'running', read: false, files: 0, sent_line: null, notice: null, tab_id: 55, started_at: '2026-11-24T10:00:00.000Z', reading: reading(), ...over });
-  const bank = { ...RESULTS[0], status: 'complete', reason: null };
-  const going = (r) => ({ running: true, started_at: 's', destinations: { ilconto: true, files: false }, results: [bank, r] });
-  const now = () => byId['be-pinned-now'];
-  const lines = () => now().children.map((c) => c.textContent);
-
-  await p.renderState(going(broker()));
-  assert.equal(byId['be-pinned-text'].textContent, 'Exporting 2 of 2: Example Broker');
-  assert.equal(now().hidden, false);
-  assert.deepEqual(lines(), ['Now: Account 3 of 7 (since 2026-11-17)', '4 rows read so far · running for 1 min 5 s', 'Go to its tab']);
-  assert.deepEqual(now().children.slice(0, 2).map((c) => c.attrs.lang), ['en', 'en']);
-  const [step, read, go] = now().children;
-  assert.equal(buttons(go)['Go to its tab'].attrs['aria-label'], 'Go to its tab: Example Broker');
-  await buttons(go)['Go to its tab'].click();
-  assert.deepEqual(api.sent.at(-1), ['front', 'bundled:example.example-broker']);
-
-  // A poll later, nothing new but the time: the same nodes, the status region not set again.
-  const before = sets.get('text');
-  clock += 2000;
-  await p.renderState(going(broker()));
-  assert.deepEqual(now().children, [step, read, go], 'kept, not redrawn');
-  assert.equal(read.textContent, '4 rows read so far · running for 1 min 7 s');
-  assert.equal(sets.get('text'), before, 'the status region said it once');
-
-  // What it reads, said as the adapter gives it: its steps, its start and its end, without a day.
-  const stepSaid = async (over) => {
-    await p.renderState(going(broker({ reading: reading(over) })));
-    return lines().slice(0, 2);
-  };
-  assert.deepEqual(await stepSaid({ step: { message: null, done: 1, total: 5, needs_you: null } }), ['Now: step 2 of 5 (since 2026-11-17)', '4 rows read so far · running for 1 min 7 s']);
-  assert.deepEqual(await stepSaid({ step: { message: null, done: 5, total: 5, needs_you: null }, since: null }), ['Now: finishing', '4 rows read so far · running for 1 min 7 s']);
-  assert.deepEqual(await stepSaid({ step: null, rows: 0 }), ['Now: opening the site (since 2026-11-17)', 'Nothing read yet · running for 1 min 7 s']);
-  assert.deepEqual(await stepSaid({ step: { message: null, done: null, total: null, needs_you: null }, rows: 1 }), ['Now: opening the site (since 2026-11-17)', '1 row read so far · running for 1 min 7 s']);
-
-  // It waits for the person in its tab, as its adapter says: said in the status region, Go to its tab beside it.
-  const waits = async (needs) => {
-    await p.renderState(going(broker({ reading: reading({ step: { message: 'Robot check', done: null, total: null, needs_you: needs } }) })));
-    return byId['be-pinned-text'].textContent;
-  };
-  assert.equal(await waits('sign_in'), 'Exporting 2 of 2: Example Broker. It waits for you to sign in, in its tab.');
-  assert.equal(await waits('check'), 'Exporting 2 of 2: Example Broker. It waits for you to answer the check the site shows, in its tab.');
-  assert.equal(await waits('you'), 'Exporting 2 of 2: Example Broker. It waits for you, in its tab.');
-  assert.equal(await waits('odd'), 'Exporting 2 of 2: Example Broker. It waits for you, in its tab.');
-  assert.equal(lines().at(-1), 'Go to its tab');
-
-  // No news for a minute: it may need the person there.
-  await p.renderState(going(broker({ reading: reading({ news_at: '2026-11-24T10:00:07.000Z' }) })));
-  assert.equal(byId['be-pinned-text'].textContent, 'Exporting 2 of 2: Example Broker. Nothing new for a minute: if its tab shows a sign-in or a check, answer it there.');
-  await p.renderState(going(broker({ reading: reading({ news_at: '2026-11-24T10:00:08.000Z' }) })));
-  assert.equal(byId['be-pinned-text'].textContent, 'Exporting 2 of 2: Example Broker');
-
-  // Read, and sending to Il Conto (145 receipts took it two minutes, 2026-12-19): said so, on the bar and its line,
-  // never "complete" meanwhile, and no "nothing new" while Il Conto imports.
-  await p.renderState(going(broker({ read: true, reading: reading({ sending: true, news_at: '2026-11-24T10:00:07.000Z' }) })));
-  assert.equal(byId['be-pinned-text'].textContent, 'Exporting 2 of 2: Example Broker');
-  assert.deepEqual(lines().slice(0, 1), ['Now: sending what it read to Il Conto']);
-  const sendingLine = progressOf(byId).items[1];
-  assert.match(sendingLine.textContent, /Sending to Il Conto…/);
-  assert.doesNotMatch(sendingLine.textContent, /complete/);
-  await p.renderState(going(broker()));
-  assert.doesNotMatch(progressOf(byId).items[1].textContent, /Sending to Il Conto/);
-
-  // Its run without a tab yet: no Go to its tab, until it has one; seconds only under a minute.
-  clock = Date.parse('2026-11-24T10:00:09Z');
-  await p.renderState(going(broker({ tab_id: null })));
-  assert.deepEqual(lines(), ['Now: Account 3 of 7 (since 2026-11-17)', '4 rows read so far · running for 9 s']);
-  await p.renderState(going(broker()));
-  assert.equal(lines().at(-1), 'Go to its tab');
-  // A clock behind its start says no time gone, not less.
-  clock = Date.parse('2026-11-24T09:59:00Z');
-  await p.renderState(going(broker()));
-  assert.equal(lines()[1], '4 rows read so far · running for 0 s');
-
-  // Before its run began (an older background: no start, nothing read), and once none runs: hidden.
-  await p.renderState(going(broker({ reading: undefined, started_at: undefined })));
-  assert.deepEqual([now().hidden, now().children.length], [true, 0]);
-  await p.renderState(going(broker()));
-  await p.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [bank, { ...broker(), status: 'complete' }] });
-  assert.deepEqual([now().hidden, now().children.length], [true, 0]);
-  await p.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [bank, { ...broker(), status: 'complete' }] });
-  assert.equal(now().hidden, true);
-});
-
-test('the pinned bar of the source running, in another language: its words, and their language', async () => {
-  const { byId, doc } = dom();
-  const api = fakeApi({ connected: true });
-  const clock = Date.parse('2026-11-24T10:02:00Z');
-  const p = page.createPage(doc, api, { ...fakeEnv(), now: () => clock, pagesUi: { ...pagesUi, languageOf: () => 'fr' }, language: () => 'fr' });
-  const r = { ...RESULTS[1], status: 'running', read: false, files: 0, sent_line: null, notice: null, tab_id: 5, started_at: '2026-11-24T10:00:00.000Z', reading: { step: { message: null, done: 0, total: 3, needs_you: 'sign_in' }, since: '2026-11-17', rows: 2, news_at: '2026-11-24T10:01:59.000Z' } };
-  await p.renderState({ running: true, started_at: 's', destinations: { ilconto: true, files: false }, results: [r] });
-  assert.equal(byId['be-pinned-text'].textContent, 'Export de 1 sur 1 : Example Broker. Il attend que vous vous connectiez, dans son onglet.');
-  assert.equal(byId['be-pinned-text'].attrs.lang, 'fr');
-  assert.deepEqual(byId['be-pinned-now'].children.map((c) => c.textContent), ['En cours : étape 1 sur 3 (depuis le 2026-11-17)', '2 lignes lues jusqu’ici · en cours depuis 2 min 0 s', 'Aller à son onglet']);
-  assert.equal(byId['be-pinned-now'].children[0].attrs.lang, 'fr');
 });
 
 test('a run whose sending failed (the operator\'s finding of 2026-12-19): kept in this browser, said on its line and its row, with Send again; a store says where its first export starts', async () => {
@@ -1917,17 +1684,18 @@ test('a run whose sending failed (the operator\'s finding of 2026-12-19): kept i
     api.sources.push({ ...listedSource('example.example-store'), name: 'Example Store', unsent, start: null }, { ...listedSource('example.example-bank'), name: 'Example Bank', start: { day: '2026-11-27', basis: 'imported' } });
     api.answers['export-send-again'] = () => ({ running: true });
     const env = fakeEnv();
-    const p = page.createPage(doc, api, { ...env, now: () => Date.parse('2026-12-19T12:00:00Z'), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
+    const p = createPage(doc, api, { ...env, now: () => Date.parse('2026-12-19T12:00:00Z'), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
     await p.show();
     const [store, bank] = byId['be-src-list'].children;
     const day = I18n.words(lang)('sources_unsent', { day: lang === 'en' ? 'Dec 19' : '19 déc.' });
-    // Its row: what waits, and Send again.
+    // Its row in Settings: what waits (Send again is on the panel's screen, where exports run).
     assert.ok(store.textContent.includes(day), store.textContent);
     assert.ok(bank.textContent.includes(I18n.say(lang, 'sources_start_store_imported', { day: lang === 'en' ? 'Nov 27' : '27 nov.', store: 'Example Bank' })), bank.textContent);
-    const again = buttons(store)[I18n.say(lang, 'sources_send_again', { name: 'Example Store' })];
-    assert.equal(again.attrs.lang, lang);
+    const again = p.sendAgainButton({ key: 'bundled:example.example-store', name: 'Example Store' });
+    assert.deepEqual([again.textContent, again.attrs.lang], [I18n.say(lang, 'sources_send_again', { name: 'Example Store' }), lang]);
     await again.click();
     assert.deepEqual(plain(api.sent.find((m) => m.action === 'export-send-again')), { action: 'export-send-again', key: 'bundled:example.example-store' });
+    assert.equal(p.unsentNote(unsent).textContent, day);
     // Its line: Il Conto didn't answer, press Send again; what waits; Send again before Export again.
     await p.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [failed, { ...failed, key: 'bundled:example.example-bank', name: 'Example Bank', send_code: 'failed', send_error: 'Il Conto answered 500' }] });
     const [line, other] = progressOf(byId).items;
@@ -1939,15 +1707,7 @@ test('a run whose sending failed (the operator\'s finding of 2026-12-19): kept i
     await buttons(other)[I18n.say(lang, 'sources_send_again', { name: 'Example Bank' })].click();
     assert.deepEqual(plain(api.sent.filter((m) => m.action === 'export-send-again').at(-1)), { action: 'export-send-again', key: 'bundled:example.example-bank' });
   }
-  // While an export goes on, its row has no Send again (one export at a time).
-  const { byId, doc } = dom();
-  const api = fakeApi({ connected: true });
-  api.sources.push({ ...listedSource('example.example-store'), unsent });
-  api.answers['export-state'] = () => ({ running: true, started_at: 's', destinations: { ilconto: true, files: false }, results: [{ ...RESULTS[1], status: 'running' }] });
-  const p = page.createPage(doc, api, { ...fakeEnv(), now: () => Date.parse('2026-12-19T12:00:00Z') });
-  await p.show();
-  await p.loadSources();
-  assert.equal(Object.keys(buttons(byId['be-src-list'].children[0])).some((b) => b.startsWith('Send ')), false);
+  const p = createPage(dom().doc, fakeApi({ connected: true }), { ...fakeEnv(), now: () => Date.parse('2026-12-19T12:00:00Z'), outputs: undefined });
   // What it gives "On this site": where a store's first export starts, and Export all's choice.
   assert.deepEqual(p.startText({ day: '2026-11-27', basis: 'order' }, 'Amazon.ca'), ['From Nov 27, a week before your newest Amazon.ca order in Il Conto', 'sources_start_store']);
   assert.equal(p.outputs.get(), null);

@@ -1,6 +1,7 @@
-// Il Conto extension: the build line at the bottom of the popup, the side
-// panel and an adapter's Details page (ADR-1002, decision 16; the user's
-// request of 2026-11-25).
+// Il Conto extension: the build line of Settings' For developers and of the
+// developer pages (ADR-1002, decision 16; the user's request of 2026-11-25;
+// moved there from the popup and the side panel by the redesign of
+// 2026-12-19, step 5).
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // "Build <version>.<build> · <commit> · <date>", from the build-info.json

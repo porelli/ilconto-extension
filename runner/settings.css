@@ -1,4 +1,4 @@
-/* Il Conto extension: the export page. SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Il Conto extension: Settings (runner/settings.html, the redesign of 2026-12-19, step 5). SPDX-License-Identifier: AGPL-3.0-or-later */
 .be-code { font-size: 22px; font-weight: 700; letter-spacing: 2px; margin: 6px 0 10px; }
 #be-ic-url, #be-src-from, .be-add-page input { display: block; width: 100%; box-sizing: border-box; margin: 0 0 10px; padding: 6px 8px; font-size: 13px; }
 #be-ic-will { margin: -6px 0 10px; font-size: 12px; overflow-wrap: anywhere; }
@@ -11,8 +11,6 @@
 /* A box 20 px square, its label 6 px off: with the spacing, a 24 px target (WCAG 2.5.8). */
 .be-output input[type="checkbox"] { width: 20px; height: 20px; margin: 0; align-self: center; }
 .be-output .be-note { grid-column: 2; margin: 0; font-size: 12px; color: var(--muted); }
-/* Under the last source's buttons, a gap: each box keeps its 24 px target's spacing (WCAG 2.5.8). */
-#be-here .be-outputs { margin-top: 10px; }
 /* "Add sources" (ADR-1350): each adapter a row, its box and name on one line, why it is ticked and its start page under them. */
 .be-add-box { border: 0; margin: 0; padding: 0; }
 .be-add-box legend { padding: 0; margin: 0 0 6px; font-size: 12px; color: var(--muted); }
@@ -46,4 +44,36 @@
 .be-add-stopped-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 /* A source's "Select" box, beside its other actions: 24 px tall (WCAG 2.5.8). */
 .be-section label.be-source-pick { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; margin: 0; font-size: 12px; }
-.be-ex-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Its parts' links under the title, each 24 px tall (WCAG 2.5.8). */
+.be-settings-nav { display: flex; flex-wrap: wrap; gap: 2px 12px; width: 100%; }
+.be-settings-nav a { display: inline-flex; align-items: center; min-height: 24px; font-size: 13px; }
+/* The page's one status region, between the header and the scrolled sections: in sight wherever the page is.
+   Always shown (a live region the browser keeps), empty it takes no room. */
+.be-settings-page > #be-status { display: block; flex-shrink: 0; max-width: 720px; width: calc(100% - 24px); margin: 8px auto 0; overflow-wrap: anywhere; }
+.be-settings-page > #be-status:not(.error) { background: var(--accent-soft); color: var(--text); }
+.be-settings-page > #be-status:empty { padding: 0; margin: 0 auto; }
+#be-status .be-link { font-size: 12px; }
+/* A section's heading, reached from a link or the panel, takes the focus: outlined only from the keyboard. */
+.be-settings-page h2.be-section-title:focus { outline: none; }
+.be-settings-page h2.be-section-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.be-settings-page .be-section { scroll-margin-top: var(--space-block); }
+/* Its sources: each a row, its actions wrapping under its name. */
+.be-manage-head, .be-manage-actions { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 4px; }
+.be-src-bulk { margin-top: var(--space-stack); }
+/* What is paused, each with Resume; Pause everywhere for how long under them. */
+.be-pauses { list-style: none; margin: 0 0 var(--space-stack); padding: 0; }
+.be-pause-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 0; border-bottom: 1px solid var(--border-soft); }
+.be-settings-page .be-pause-choose { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 var(--space-stack); }
+.be-settings-page .be-pause-choose label { margin: 0; }
+#be-settings-until { min-height: 28px; max-width: 100%; }
+/* The repositories' fields, one under another, full width. */
+#be-repo-name, #be-repo-url, #be-repo-key { display: block; width: 100%; margin: 0 0 10px; padding: 6px 8px; font-size: 13px; }
+.be-settings-more { margin-top: var(--space-stack); }
+/* The theme: each choice a 24 px row, its button 20 px (WCAG 2.5.8). */
+.be-theme-choice label { display: flex; align-items: center; gap: 6px; min-height: 24px; margin: 0; }
+.be-theme-choice input[type="radio"] { width: 20px; height: 20px; margin: 0; }
+/* The developer pages, each with what it is for; the build's id under them. */
+.be-dev-links { list-style: none; margin: 0 0 var(--space-stack); padding: 0; }
+.be-dev-links li { padding: 4px 0; }
+.be-dev-links a { display: inline-flex; align-items: center; min-height: 24px; }
+.be-settings-build { color: var(--faint); font-size: 12px; overflow-wrap: anywhere; }

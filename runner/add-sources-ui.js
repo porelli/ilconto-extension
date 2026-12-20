@@ -1,5 +1,5 @@
 // Il Conto extension: "Add sources", the checklist of every adapter not yet
-// a source (ADR-1350), on the sources page and in the side panel.
+// a source (ADR-1350), in Settings (the panel's "Add sources" opens it).
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // The adapters are grouped by country (each it names; one naming none under

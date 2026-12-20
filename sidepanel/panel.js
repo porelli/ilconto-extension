@@ -3,12 +3,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // The panel's home and each source's screen are runner/panel-sources.js's,
-// over the sources page (runner/export-page.js, loaded first): connecting to
-// Il Conto, adding sources, "Export all" with "To Il Conto" and "Save files",
-// the export's progress as it goes. Around them: the theme, the connection
-// beside the panel's short name (S29), the catalogue updates waiting for
-// approval (runner/waiting-ui.js), and on the screen of the tab's site its
-// pause (runner/pause-ui.js) and its live domains (ADR-1021).
+// over the sources' engine (runner/export-page.js, loaded first): "Export
+// all" and each source's own export, followed as they go. Around them: the
+// theme, the connection beside the panel's short name (S29), Settings (its
+// own page in a tab, runner/settings.html: connecting, adding and removing
+// sources, where Export all sends; step 5 of the redesign), the same panel
+// in a tab, the catalogue updates waiting for approval
+// (runner/waiting-ui.js), and on the screen of the tab's site its pause
+// (runner/pause-ui.js) and its live domains (ADR-1021).
 //
 // The panel follows the window's active tab (never the panel's own, when it
 // is opened in a tab): its source's screen, else the home (until the person
@@ -43,6 +45,10 @@
     applyTheme(next);
     ext.storage.local.set({ theme: next });
   });
+  // Chosen in Settings › Look (or another panel): applied here at once.
+  ext.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.theme) applyTheme(['light', 'dark'].includes(changes.theme.newValue) ? changes.theme.newValue : 'system');
+  });
   PanelTheme.onSystemChange(() => { if (theme === 'system') PanelTheme.apply('system'); });
   applyTheme(PanelTheme.readCache());
   ext.storage.local.get('theme').then((got) => applyTheme(['light', 'dark'].includes(got.theme) ? got.theme : 'system'), () => null);
@@ -50,16 +56,18 @@
   // The catalogue updates waiting for approval, with Review (runner/waiting-ui.js, Design C).
   globalThis.IlContoPanelWaiting = IlContoWaitingUi.mount(globalThis).ui;
   // The pause, on the screen of the tab's site: its controls alone (the screen has the rest).
-  const pause = IlContoPauseUi.mount(globalThis, { embedded: true, bare: true }).ui;
+  const pause = IlContoPauseUi.mount(globalThis, { embedded: true, bare: true, say: (text) => globalThis.IlContoExportPage.tell(text, { error: true }) }).ui;
   globalThis.IlContoPanelPause = pause;
   // The active tab's domains while you browse a supported site, live (ADR-1021): "This tab now".
-  // Its summary and the network's counts are no status: the screen's own says the run's state (one status region).
-  const browsing = IlContoActivityUi.mountTab(globalThis, { announce: false }).ui;
+  // Its summary and the network's counts are no status: the screen's own says the run's state, and what
+  // "Who owns it?" and "Copy log" answered (one status region).
+  const page = globalThis.IlContoExportPage;
+  const say = (text) => page.tell(text);
+  const browsing = IlContoActivityUi.mountTab(globalThis, { say }).ui;
   globalThis.IlContoPanelBrowsing = browsing;
 
-  const page = globalThis.IlContoExportPage;
   // A source's last run's network, on its screen (ADR-1002 decision 17).
-  const network = IlContoActivityUi.createNetworkUi(document, document.getElementById('be-history-network'), ext, { prefix: 'be-network', empty: words('screen_history_none'), announce: false });
+  const network = IlContoActivityUi.createNetworkUi(document, document.getElementById('be-history-network'), ext, { prefix: 'be-network', empty: words('screen_history_none'), say });
   network.refresh().catch(() => null);
   globalThis.IlContoPanelNetwork = network;
   const screens = IlContoPanelSources.createPanelSources(document, {
@@ -84,22 +92,24 @@
   });
   globalThis.IlContoPanelScreens = screens;
 
-  // Getting started's steps: on the home, each to its field or button.
+  /** Settings (runner/settings.html) in a tab, at its part `part` (ilconto, sources, add, updating, ...; none: its top). */
+  const openSettings = (part = null) => ext.tabs.create({ url: ext.runtime.getURL(part === null ? 'runner/settings.html' : `runner/settings.html#${part}`), active: true });
+  // Getting started's steps: connect and add in Settings, Export all here.
   for (const step of document.querySelectorAll('#be-setup [data-go]')) {
     step.addEventListener('click', () => {
       const go = step.getAttribute('data-go');
-      if (go === 'be-add') {
-        const add = document.getElementById('be-add');
-        add.open = true;
-        add.querySelector('summary').focus();
-      } else {
-        const node = document.getElementById(go);
-        node.scrollIntoView({ block: 'center' });
-        node.focus();
-      }
+      if (go.startsWith('settings:')) return openSettings(go.slice('settings:'.length));
+      const node = document.getElementById(go);
+      node.scrollIntoView({ block: 'center' });
+      node.focus();
+      return null;
     });
   }
-  // The connection, one chip beside the panel's name: it opens the home, at Your Il Conto.
+  document.getElementById('be-settings').addEventListener('click', () => openSettings());
+  document.getElementById('be-home-add').addEventListener('click', () => openSettings('add'));
+  document.getElementById('be-ex-change').addEventListener('click', () => openSettings('updating'));
+  document.getElementById('be-screen-manage').addEventListener('click', () => openSettings('sources'));
+  // The connection, one chip beside the panel's name: it opens Settings, at Your Il Conto.
   const chip = document.getElementById('be-ic-chip');
   function renderChip(now) {
     const state = words(now.connect ? 'panel_chip_connected' : 'panel_chip_not_connected');
@@ -109,15 +119,14 @@
     chip.hidden = false;
   }
   page.onSteps(renderChip);
-  chip.addEventListener('click', () => {
-    screens.show(null, { person: true });
-    const target = page.connected ? document.getElementById('be-ic-disconnect') : document.getElementById('be-ic-url');
-    target.scrollIntoView({ block: 'center' });
-    target.focus();
-  });
+  chip.addEventListener('click', () => openSettings('ilconto'));
 
   (async () => {
     const own = ext.tabs.getCurrent ? await ext.tabs.getCurrent() : undefined;
+    // The same panel in a tab, from the side panel or sidebar (none in a tab already).
+    const inTab = document.getElementById('be-panel-tab');
+    inTab.hidden = Boolean(own);
+    inTab.addEventListener('click', () => ext.tabs.create({ url: ext.runtime.getURL('sidepanel/panel.html'), active: true }));
     const windowId = ext.windows ? (await ext.windows.getCurrent()).id : null;
     let followed = null;
     /** The tabs followed or shown, the latest last: where the panel goes back to when the one it follows closes. */

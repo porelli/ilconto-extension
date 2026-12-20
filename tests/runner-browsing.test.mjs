@@ -604,10 +604,10 @@ test("the tab's domains in the popup and the side panel: asked of the background
   await tab.show(4);
   assert.equal(tab.lookups.state('bank.example').phase, 'idle');
   const quiet = fakeDom().doc.createElement('div');
-  const none = ui.createTabUi(doc, quiet, api, { activity, lookups: false, announce: false });
+  const none = ui.createTabUi(doc, quiet, api, { activity, lookups: false, say: () => null });
   await none.show(4);
   assert.equal(none.lookups, null);
-  // Not announced (the side panel's screen has its own status): its summary no status.
+  // The page's one status region (the side panel's screen's): its summary no status.
   const summary = quiet.children[0].children.find((n) => n.getAttribute('id') === 'be-browsing-summary');
   assert.equal(summary.getAttribute('role'), null);
   assert.equal(host.children[0].children.find((n) => n.getAttribute('id') === 'be-browsing-summary').getAttribute('role'), 'status');

@@ -34,10 +34,11 @@
   /**
    * The block in `host` of `doc`, asking through `api`: `adapter` (an id)
    * keeps only that adapter's update (its Details page); `language` the
-   * words' (the browser's by default). `show()` draws it, answering what
-   * waits.
+   * words' (the browser's by default); `onDraw(list)` told what it drew
+   * (Settings says when none waits). `show()` draws it, answering what
+   * waits. Its line is no status region: the page's own is.
    */
-  function createWaiting(doc, host, api, { adapter = null, language = I18n.here() } = {}) {
+  function createWaiting(doc, host, api, { adapter = null, language = I18n.here(), onDraw = () => {} } = {}) {
     const t = I18n.words(I18n.language(language));
     const el = (tag, props = {}, ...kids) => {
       const node = doc.createElement(tag);
@@ -52,6 +53,7 @@
 
     function draw(list) {
       shown = list;
+      onDraw(list);
       host.hidden = list.length === 0;
       if (list.length === 0) {
         host.replaceChildren();
@@ -64,7 +66,7 @@
       const review = el('button', { class: 'be-action-btn primary', type: 'button', id: 'be-waiting-review', 'aria-label': t('updates_review_label', { names }), text: t('updates_review') });
       review.addEventListener('click', () => open(list[0]));
       host.replaceChildren(el('section', { class: 'be-confirm be-waiting', id: 'be-waiting', 'aria-labelledby': 'be-waiting-text', lang: t.langOf('updates_review') },
-        el('p', { class: 'be-note', id: 'be-waiting-text', role: 'status', text }),
+        el('p', { class: 'be-note', id: 'be-waiting-text', text }),
         review));
     }
 

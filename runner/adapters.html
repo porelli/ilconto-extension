@@ -16,16 +16,23 @@
       <div class="be-logo" aria-hidden="true"></div>
       <h1 data-i18n="adapters_title"></h1>
     </div>
-    <a class="be-link" href="catalogue.html" data-i18n="adapters_catalogue"></a>
-    <a class="be-link" href="publish.html" id="be-publish-link" data-i18n="adapters_publish"></a>
+    <!-- The developer pages, grouped (the redesign of 2026-12-19, step 5): Settings' "For developers" and its pages -->
+    <nav class="be-dev-nav" data-i18n-aria-label="dev_nav_label">
+      <a class="be-link" href="settings.html#developers" data-i18n="dev_nav_settings"></a>
+      <a class="be-link" href="adapters.html" data-i18n="dev_nav_scripts" aria-current="page"></a>
+      <a class="be-link" href="catalogue.html" data-i18n="dev_nav_catalogue"></a>
+      <a class="be-link" href="publish.html" data-i18n="dev_nav_publish"></a>
+    </nav>
   </header>
   <main class="be-body">
+    <!-- The page's one status region: what the person's last step did (runner/adapters.js) -->
+    <p class="be-sr-only" id="be-status" role="status" aria-live="polite"></p>
     <section class="be-panel be-section" id="be-update" aria-labelledby="be-update-title" hidden>
       <h2 class="be-section-title"><span id="be-update-title" data-i18n="adapters_update_title"></span></h2>
       <ul id="be-update-lines" aria-labelledby="be-update-title"></ul>
       <details><summary data-i18n="adapters_update_diff"></summary><pre id="be-update-diff"></pre></details>
       <button class="be-action-btn primary" id="be-update-approve" type="button" data-i18n="adapters_approve_update"></button>
-      <div class="be-status" id="be-update-status" role="status" aria-live="polite"></div>
+      <div class="be-status" id="be-update-status"></div>
     </section>
 
     <section class="be-panel be-section" aria-labelledby="be-list-title">
@@ -48,7 +55,7 @@
             <label for="be-filter-all" id="be-filter-all-label"></label>
           </span>
         </div>
-        <p class="be-note" id="be-filter-count" role="status" aria-live="polite"></p>
+        <p class="be-note" id="be-filter-count"></p>
         <button class="be-link" id="be-filter-clear" type="button" data-i18n="adapters_filter_clear" hidden></button>
       </div>
       <ul class="be-adapter-list" id="be-list"></ul>
@@ -64,13 +71,13 @@
         <ul id="be-approve-lines" aria-labelledby="be-approve-title"></ul>
       </div>
       <button class="be-action-btn primary" id="be-add" type="button" data-i18n="adapters_add" disabled></button>
-      <div class="be-status" id="be-add-status" role="status" aria-live="polite"></div>
+      <div class="be-status" id="be-add-status"></div>
     </section>
     <!-- The setup, after the list (the usability review of 2026-12-11): User scripts (what a local adapter needs),
          Your Il Conto's AI -->
     <section class="be-panel be-section" id="be-user-scripts" aria-labelledby="be-us-title">
       <h2 class="be-section-title"><span id="be-us-title" data-i18n="adapters_us_title"></span></h2>
-      <p id="be-us-state" role="status"></p>
+      <p id="be-us-state"></p>
       <ol id="be-us-steps" hidden></ol>
       <div class="be-row">
         <button class="be-action-btn secondary" id="be-us-open" type="button" hidden></button>
@@ -85,14 +92,15 @@
         <label for="be-ai-on" data-i18n="ai_switch"></label>
       </div>
       <p class="be-note" id="be-ai-note" data-i18n="ai_note"></p>
-      <p class="be-note" id="be-ai-state" role="status"></p>
+      <p class="be-note" id="be-ai-state"></p>
       <div class="be-row">
-        <a class="be-action-btn secondary" id="be-ai-connect-page" href="export.html" data-i18n="ai_connect_page" hidden></a>
+        <a class="be-action-btn secondary" id="be-ai-connect-page" href="settings.html#ilconto" data-i18n="ai_connect_page" hidden></a>
         <button class="be-action-btn primary" id="be-ai-connect" type="button" data-i18n="ai_connect_again" hidden></button>
       </div>
-      <p class="be-note" id="be-ai-code" role="status" hidden></p>
+      <p class="be-note" id="be-ai-code" hidden></p>
     </section>
   </main>
+  <footer class="be-build" id="be-build"></footer>
   <script src="locales.js"></script>
   <script src="i18n.js"></script>
   <script src="activity.js"></script>
@@ -100,5 +108,6 @@
   <script src="source-pages-ui.js"></script>
   <script src="activity-ui.js"></script>
   <script src="adapters.js"></script>
+  <script src="build-info.js"></script>
 </body>
 </html>

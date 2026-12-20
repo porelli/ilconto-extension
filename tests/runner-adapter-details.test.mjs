@@ -350,7 +350,7 @@ test("the last run's notice, when it is this adapter's, or why there is none", (
   assert.equal(details.clock('2026-11-25T10:00:00.000Z').length, 8);
 });
 
-const IDS = ['be-title', 'be-state', 'be-back', 'be-details', 'be-who', 'be-sums', 'be-hosts', 'be-institutions', 'be-parties-note', 'be-parties', 'be-s-parties', 'be-known-note', 'be-known', 'be-s-known', 'be-known-writes-note', 'be-known-writes', 'be-s-known-writes', 'be-writes', 'be-writes-blocked', 'be-caps', 'be-outputs',
+const IDS = ['be-title', 'be-status', 'be-state', 'be-back', 'be-details', 'be-who', 'be-sums', 'be-hosts', 'be-institutions', 'be-parties-note', 'be-parties', 'be-s-parties', 'be-known-note', 'be-known', 'be-s-known', 'be-known-writes-note', 'be-known-writes', 'be-s-known-writes', 'be-writes', 'be-writes-blocked', 'be-caps', 'be-outputs',
   'be-code-title', 'be-code-note', 'be-code-copy', 'be-code-status', 'be-code-text', 'be-activity-host', 'be-notice-text', 'be-notice-hosts',
   'be-export', 'be-export-list', 'be-again', 'be-again-text', 'be-again-yes', 'be-again-no', 'be-export-status',
   'be-summary-reads', 'be-summary-sends', 'be-summary-trust', 'be-summary-run', 'be-code-show', 'be-toc-export',
@@ -638,7 +638,7 @@ test("in its page: the adapter of the address's id, read and shown", async () =>
 test('the page loads only its own scripts and styles, nothing from the network, with a heading per section', () => {
   const html = read('runner/adapter-details.html');
   const sources = [...html.matchAll(/(?:src|href)="([^"#][^"]*)"/g)].map((m) => m[1]);
-  assert.deepEqual(sources, ['../sidepanel/theme.js', '../sidepanel/panel.css', 'adapters.css', 'adapters.html', 'adapters.html', 'locales.js', 'i18n.js', 'waiting-ui.js', 'activity.js', '../vendor/ilconto/source-pages.js', 'source-pages-ui.js', 'activity-ui.js', 'adapter-details.js', 'build-info.js']);
+  assert.deepEqual(sources, ['../sidepanel/theme.js', '../sidepanel/panel.css', 'adapters.css', 'settings.html#developers', 'adapters.html', 'catalogue.html', 'publish.html', 'adapters.html', 'locales.js', 'i18n.js', 'waiting-ui.js', 'activity.js', '../vendor/ilconto/source-pages.js', 'source-pages-ui.js', 'activity-ui.js', 'adapter-details.js', 'build-info.js']);
   assert.doesNotMatch(html, /https?:\/\//);
   for (const id of IDS) assert.match(html, new RegExp(`id="${id}"`), id);
   assert.equal([...html.matchAll(/<section /g)].length, 12);

@@ -805,9 +805,6 @@
       }
     }
   },
-  "adapters_catalogue": {
-    "message": "Catalogue"
-  },
   "adapters_check_again": {
     "message": "Check again"
   },
@@ -1032,9 +1029,6 @@
   },
   "adapters_pdf": {
     "message": "It reads the PDF statements this run saved; makes no request."
-  },
-  "adapters_publish": {
-    "message": "Publish your site scripts"
   },
   "adapters_reaches": {
     "message": "$name$ may reach only: $hosts$.",
@@ -1564,9 +1558,6 @@
       }
     }
   },
-  "catalogue_adapters_link": {
-    "message": "Site scripts"
-  },
   "catalogue_add": {
     "message": "Add"
   },
@@ -1833,7 +1824,7 @@
     }
   },
   "catalogue_entries_empty": {
-    "message": "Nothing listed yet: add a repository below, then refresh it."
+    "message": "Nothing listed yet: add a repository in Settings › Catalogue, then refresh it."
   },
   "catalogue_entries_title": {
     "message": "Banks and stores"
@@ -2258,6 +2249,9 @@
   "catalogue_repos_empty": {
     "message": "No repository yet."
   },
+  "catalogue_repos_in_settings": {
+    "message": "Add or remove repositories in Settings › Catalogue"
+  },
   "catalogue_repos_note": {
     "message": "The catalogue lists what signed repositories offer. Each is an https address and its minisign public key: its index must carry that key's signature, or nothing of it is listed."
   },
@@ -2389,9 +2383,6 @@
   },
   "catalogue_write_refresh": {
     "message": "(token refresh)"
-  },
-  "details_adapters_link": {
-    "message": "Site scripts"
   },
   "details_again_all": {
     "message": "The next export of $name$ reads and sends its whole history again, from as far back as the site goes. Il Conto drops the rows it already has; saved files hold all of it.",
@@ -3172,6 +3163,21 @@
   },
   "details_writes_title": {
     "message": "What it may send"
+  },
+  "dev_nav_catalogue": {
+    "message": "Catalogue"
+  },
+  "dev_nav_label": {
+    "message": "Developer pages"
+  },
+  "dev_nav_publish": {
+    "message": "Publish"
+  },
+  "dev_nav_scripts": {
+    "message": "Site scripts"
+  },
+  "dev_nav_settings": {
+    "message": "Settings"
   },
   "error_adapter_running": {
     "message": "a site script is running: wait for it to end"
@@ -4320,6 +4326,21 @@
   "here_replaced": {
     "message": "Replaced by your repair"
   },
+  "home_goes_both": {
+    "message": "It goes to Il Conto and to files."
+  },
+  "home_goes_change": {
+    "message": "Change"
+  },
+  "home_goes_change_label": {
+    "message": "Change where exports go, in Settings"
+  },
+  "home_goes_files": {
+    "message": "It goes to files on this computer."
+  },
+  "home_goes_ilconto": {
+    "message": "It goes to Il Conto."
+  },
   "home_running": {
     "message": "Running · $time$",
     "placeholders": {
@@ -4345,12 +4366,6 @@
   "note_more": {
     "message": "What's this?"
   },
-  "panel_adapters": {
-    "message": "Site scripts"
-  },
-  "panel_catalogue": {
-    "message": "Catalogue"
-  },
   "panel_chip_connected": {
     "message": "Connected"
   },
@@ -4364,6 +4379,12 @@
   },
   "panel_chip_not_connected": {
     "message": "Not connected"
+  },
+  "panel_in_tab": {
+    "message": "The panel, in a tab"
+  },
+  "panel_settings": {
+    "message": "Settings"
   },
   "panel_setup_add": {
     "message": "Add sources"
@@ -4379,9 +4400,6 @@
   },
   "panel_setup_update": {
     "message": "Export all"
-  },
-  "panel_sources_page": {
-    "message": "The sources page, in a tab"
   },
   "panel_theme_dark": {
     "message": "Theme: dark"
@@ -4545,44 +4563,6 @@
       }
     }
   },
-  "pinned_dismiss": {
-    "message": "Dismiss"
-  },
-  "pinned_dismiss_label": {
-    "message": "Dismiss: how the export ended"
-  },
-  "pinned_done_one": {
-    "message": "$n$ done",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      }
-    }
-  },
-  "pinned_done_other": {
-    "message": "$n$ done",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      }
-    }
-  },
-  "pinned_failed_one": {
-    "message": "$n$ failed",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      }
-    }
-  },
-  "pinned_failed_other": {
-    "message": "$n$ failed",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      }
-    }
-  },
   "pinned_for_minutes": {
     "message": "running for $m$ min $s$ s",
     "placeholders": {
@@ -4621,22 +4601,6 @@
       }
     }
   },
-  "pinned_partial_one": {
-    "message": "$n$ partial",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      }
-    }
-  },
-  "pinned_partial_other": {
-    "message": "$n$ partial",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      }
-    }
-  },
   "pinned_read_none": {
     "message": "Nothing read yet"
   },
@@ -4650,95 +4614,6 @@
   },
   "pinned_read_other": {
     "message": "$n$ rows read so far",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      }
-    }
-  },
-  "pinned_running": {
-    "message": "Exporting $n$ of $total$: $name$",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      },
-      "total": {
-        "content": "$2"
-      },
-      "name": {
-        "content": "$3"
-      }
-    }
-  },
-  "pinned_running_needs_check": {
-    "message": "Exporting $n$ of $total$: $name$. It waits for you to answer the check the site shows, in its tab.",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      },
-      "total": {
-        "content": "$2"
-      },
-      "name": {
-        "content": "$3"
-      }
-    }
-  },
-  "pinned_running_needs_sign_in": {
-    "message": "Exporting $n$ of $total$: $name$. It waits for you to sign in, in its tab.",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      },
-      "total": {
-        "content": "$2"
-      },
-      "name": {
-        "content": "$3"
-      }
-    }
-  },
-  "pinned_running_needs_you": {
-    "message": "Exporting $n$ of $total$: $name$. It waits for you, in its tab.",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      },
-      "total": {
-        "content": "$2"
-      },
-      "name": {
-        "content": "$3"
-      }
-    }
-  },
-  "pinned_running_quiet": {
-    "message": "Exporting $n$ of $total$: $name$. Nothing new for a minute: if its tab shows a sign-in or a check, answer it there.",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      },
-      "total": {
-        "content": "$2"
-      },
-      "name": {
-        "content": "$3"
-      }
-    }
-  },
-  "pinned_see": {
-    "message": "See results"
-  },
-  "pinned_skipped_one": {
-    "message": "$n$ skipped",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      }
-    }
-  },
-  "pinned_skipped_other": {
-    "message": "$n$ skipped",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -4765,22 +4640,6 @@
   "pinned_step_starting": {
     "message": "opening the site"
   },
-  "pinned_to_go_one": {
-    "message": "$n$ to go",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      }
-    }
-  },
-  "pinned_to_go_other": {
-    "message": "$n$ to go",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      }
-    }
-  },
   "popup_connect_first": {
     "message": "Connect to your Il Conto first."
   },
@@ -4801,7 +4660,7 @@
     }
   },
   "popup_no_sources": {
-    "message": "No sources yet: add them in the panel."
+    "message": "No sources yet: add them in Settings."
   },
   "popup_nothing_here": {
     "message": "Nothing to do on this page."
@@ -4813,7 +4672,7 @@
     "message": "Set up"
   },
   "popup_set_up_label": {
-    "message": "Set up: connect to your Il Conto in the panel"
+    "message": "Set up: connect to your Il Conto in Settings"
   },
   "popup_sources_one": {
     "message": "Your sources: $n$",
@@ -5659,8 +5518,8 @@
   "screen_last_title": {
     "message": "Last run"
   },
-  "screen_manage": {
-    "message": "Manage this source"
+  "screen_manage_settings": {
+    "message": "Manage your sources in Settings"
   },
   "screen_needs_check": {
     "message": "It waits for you to answer the check the site shows, in its tab."
@@ -5745,6 +5604,104 @@
         "content": "$1"
       }
     }
+  },
+  "settings_browser_name": {
+    "message": "This browser is named “$name$” in Il Conto.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_catalogue_entries": {
+    "message": "What the repositories list (a developer page)"
+  },
+  "settings_catalogue_title": {
+    "message": "Catalogue"
+  },
+  "settings_dev_catalogue": {
+    "message": "what the repositories list, to approve or copy"
+  },
+  "settings_dev_publish": {
+    "message": "sign and publish your own site scripts"
+  },
+  "settings_dev_scripts": {
+    "message": "every site script, its updates and its code"
+  },
+  "settings_developers_note": {
+    "message": "Pages for those who write, review or publish site scripts. Building one starts from the panel, on its site."
+  },
+  "settings_developers_title": {
+    "message": "For developers"
+  },
+  "settings_language": {
+    "message": "Words: $language$, the browser's language.",
+    "placeholders": {
+      "language": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_look_title": {
+    "message": "Look"
+  },
+  "settings_nav_label": {
+    "message": "Parts of Settings"
+  },
+  "settings_page_title": {
+    "message": "Il Conto extension: Settings"
+  },
+  "settings_pause_everywhere_name": {
+    "message": "Everywhere"
+  },
+  "settings_pause_none": {
+    "message": "Nothing is paused."
+  },
+  "settings_pause_site_note": {
+    "message": "To pause one site, open the popup or the panel on that site."
+  },
+  "settings_pause_title": {
+    "message": "Pause"
+  },
+  "settings_resume_label": {
+    "message": "Resume: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_source_page": {
+    "message": "Starts at $url$",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_theme_dark": {
+    "message": "Dark"
+  },
+  "settings_theme_legend": {
+    "message": "Theme (the panel's ◐ switches it too):"
+  },
+  "settings_theme_light": {
+    "message": "Light"
+  },
+  "settings_theme_system": {
+    "message": "As the system"
+  },
+  "settings_title": {
+    "message": "Settings"
+  },
+  "settings_updates_none": {
+    "message": "No update waits for your approval."
+  },
+  "settings_updating_note": {
+    "message": "Where Export all, and each source's own export, sends:"
+  },
+  "settings_updating_title": {
+    "message": "Updating"
   },
   "signin_banner_label": {
     "message": "Il Conto: Export all"
@@ -6209,17 +6166,11 @@
   "sources_live_sign_in": {
     "message": "Waiting for you to sign in"
   },
-  "sources_network_none": {
-    "message": "The sites of an export's runs show here once it starts."
-  },
-  "sources_network_not_run": {
-    "message": "Nothing has run yet in this export."
-  },
   "sources_no_answer": {
     "message": "the extension didn't answer"
   },
   "sources_no_sources": {
-    "message": "You have no sources yet: add one under \"Add a source\" first, or export the site you are on."
+    "message": "You have no sources yet: add some with Add sources (in Settings), or export the site you are on."
   },
   "sources_not_connected": {
     "message": "Not connected. Connect the extension to send what it reads to your Il Conto."
@@ -6237,9 +6188,6 @@
   },
   "sources_open_inbox": {
     "message": "Open your Inbox"
-  },
-  "sources_page_title": {
-    "message": "Il Conto extension: your sources"
   },
   "sources_permission": {
     "message": "the extension needs your permission to reach $origin$",
@@ -6316,20 +6264,6 @@
   },
   "sources_review_in_ilconto_label": {
     "message": "Review $name$'s run in Il Conto",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "sources_run_busy": {
-    "message": "Export all is running"
-  },
-  "sources_run_busy_note": {
-    "message": "Export all is running: each source's Run is off until it ends."
-  },
-  "sources_run_where": {
-    "message": "Run $name$: where it sends",
     "placeholders": {
       "name": {
         "content": "$1"

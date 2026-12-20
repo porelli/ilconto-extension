@@ -84,16 +84,14 @@
    * is, what it reads, where it runs, for which countries, its last run,
    * then "Sign in", "Details" and "Run", each a button calling `actions`'
    * `signIn(row)`, `details(row)` and `run(row, button)`; `extra` (nodes)
-   * after; `lang` the model's language (the browser's, by default); `menu`,
-   * the id of the page's own menu "Run" opens (the extension's: where the
-   * run sends, Design D), which "Run" then says it opens and controls.
+   * after; `lang` the model's language (the browser's, by default).
    * A row the model gives a "..." menu (`row.menu`, the usability review of
    * 2026-12-11) has "Run", then "...": its entries Details and Remove
    * (`actions.remove(row)`, drawn destructive), with the page's own
    * entries (`more`: `{ text, onClick, destructive }`, in the page's
    * words) between them.
    */
-  function rowNode(doc, row, actions = {}, extra = [], { lang = languageOf(), menu = null, more = [] } = {}) {
+  function rowNode(doc, row, actions = {}, extra = [], { lang = languageOf(), more = [] } = {}) {
     const el = maker(doc, lang);
     const none = () => {};
     const head = el('div', { class: 'be-source-head' },
@@ -116,10 +114,6 @@
       label: `${row.run.label}: ${row.name}`,
       disabled: row.run.disabled,
     });
-    if (menu !== null) {
-      run.setAttribute('aria-expanded', 'false');
-      run.setAttribute('aria-controls', menu);
-    }
     buttons.appendChild(run);
     if (row.menu) buttons.appendChild(moreNode(doc, el, row, actions, more));
     return el('li', { class: 'be-adapter be-source', 'data-key': row.key }, head, ...lines, buttons, ...extra);

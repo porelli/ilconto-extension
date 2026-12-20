@@ -505,8 +505,6 @@ test("the export page's actions: the person's Il Conto, their sources, Export al
     // "On this site" (ADR-1002 decision 28): what serves the tab, the last run of one that isn't a source from this browser's runs.
     const here = (await ask({ action: 'export-here-state', tabId: 4 })).value;
     assert.deepEqual([here.tabId, here.url, here.host, here.adapters.map((a) => [a.id, a.source])], [4, 'https://bank.example/accounts', 'bank.example', [['test.bundled', true]]]);
-    // The window's other supported sites (ADR-1350): none, the bank a source already.
-    assert.deepEqual(here.open_sites, { sites: [], several: 0 });
     await ask({ action: 'export-source-remove', key: 'bundled:test.bundled' });
     api.store[installed.env.activity.KEY] = { latest: 'test.bundled', runs: { 'test.bundled': { ended: '2026-11-28T10:00:00.000Z', outcome: { outcome: 'partial', reason: null } } } };
     assert.deepEqual((await ask({ action: 'export-here-state', tabId: 4 })).value.adapters[0].last_run, { at: '2026-11-28T10:00:00.000Z', outcome: 'partial', reason: null });
@@ -515,7 +513,7 @@ test("the export page's actions: the person's Il Conto, their sources, Export al
     delete api.store[installed.env.activity.KEY];
     const tabOf = api.tabs.get;
     api.tabs.get = async () => { throw new Error('No tab with id: 4'); };
-    assert.deepEqual((await ask({ action: 'export-here-state', tabId: 4 })).value, { tabId: null, url: null, host: null, adapters: [], ai: false, fixes: [], open_sites: { sites: [], several: 0 } });
+    assert.deepEqual((await ask({ action: 'export-here-state', tabId: 4 })).value, { tabId: null, url: null, host: null, adapters: [], ai: false, fixes: [] });
     assert.equal((await ask({ action: 'export-here', tabId: 4, adapter: { kind: 'bundled', id: 'test.bundled' }, files: true })).error.code, 'tab_gone');
     api.tabs.get = tabOf;
     const asked = [];
@@ -733,6 +731,9 @@ test('the pause from the popup: a site, everywhere, resumed; the badge and the o
     assert.match(action.badge.filter((b) => b[0] === 'title' && b[1].tabId === 1).at(-1)[1].title, /paused on Example Bank/);
     const paused = (await ask({ action: 'pause-state', tabId: 1 })).value.paused;
     assert.equal(paused.label, 'Example Bank');
+    // Settings › Pause: what is paused, each site with its label and until when.
+    assert.deepEqual((await ask({ action: 'pause-view' })).value.sites.map((x) => [x.id, x.label, typeof x.until]), [[paused.id, 'Example Bank', 'number']]);
+    assert.equal((await ask({ action: 'pause-view' })).value.everywhere, null);
     // Resumed: back, and loaded again.
     api.calls.length = 0;
     await ask({ action: 'resume', id: paused.id });

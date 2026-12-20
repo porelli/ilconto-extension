@@ -23,7 +23,7 @@
 //   then), with the adapter's provenance and the run's network report
 //   (ADR-1037); "Save files" keeps the run's files (the shared source
 //   pages' formats, vendor/ilconto/source-pages.js, ADR-1041) for the
-//   sources page to save, one part of a file per message (a message holds
+//   panel to save, one part of a file per message (a message holds
 //   64 MiB at most in Chrome). Both may be chosen; a run for Il Conto
 //   alone of a source that reached it before is told what Il Conto already
 //   has of the adapter's stores (its `known`, ADR-1329), so it skips the
@@ -1807,36 +1807,6 @@
 
       /** "Suggest again", and the stop's Undo: adapter `id` suggested again. */
       suggestAgain: (id) => env.server.suggestAgain(id),
-
-      /**
-       * "Add every supported site open in this window" (ADR-1350): each
-       * https site of window `windowId`'s tabs that an adapter serves and
-       * no source covers yet, once, with its tab's page (`sites`). A site
-       * several adapters serve takes the one that ran in this browser, if
-       * only one did; else it is left to the person (`several` counts them).
-       */
-      async openSites(windowId) {
-        const runs = await lastRuns();
-        const sites = [];
-        const hosts = new Set();
-        let several = 0;
-        for (const tab of await openTabs(windowId)) {
-          const { host, adapters } = await here(tab.url, { plain: true });
-          if (hosts.has(host)) continue;
-          hosts.add(host);
-          const usable = adapters.filter((a) => a.replaced_by === null);
-          if (usable.length === 0 || usable.some((a) => a.source)) continue;
-          const ran = usable.filter((a) => ranHere(runs, a.id));
-          const one = usable.length === 1 ? usable[0] : ran.length === 1 ? ran[0] : null;
-          if (one === null) {
-            several += 1;
-            continue;
-          }
-          if (sites.some((s) => s.key === one.key)) continue;
-          sites.push({ kind: one.kind, id: one.id, key: one.key, name: one.name, url: tab.url, tabId: tab.id });
-        }
-        return { sites, several };
-      },
 
       /**
        * Adds a source: `adapter` ({kind, id}, or a recipe {kind, entry})

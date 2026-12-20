@@ -805,9 +805,6 @@
       }
     }
   },
-  "adapters_catalogue": {
-    "message": "Catálogo"
-  },
   "adapters_check_again": {
     "message": "Verificar novamente"
   },
@@ -1032,9 +1029,6 @@
   },
   "adapters_pdf": {
     "message": "Ele lê os extratos em PDF que esta execução salvou; não faz nenhuma solicitação."
-  },
-  "adapters_publish": {
-    "message": "Publicar seus scripts de sites"
   },
   "adapters_reaches": {
     "message": "$name$ só pode alcançar: $hosts$.",
@@ -1564,9 +1558,6 @@
       }
     }
   },
-  "catalogue_adapters_link": {
-    "message": "Scripts de sites"
-  },
   "catalogue_add": {
     "message": "Adicionar"
   },
@@ -1833,7 +1824,7 @@
     }
   },
   "catalogue_entries_empty": {
-    "message": "Nada listado ainda: adicione um repositório abaixo e depois atualize-o."
+    "message": "Nada listado ainda: adicione um repositório em Configurações › Catálogo e depois atualize-o."
   },
   "catalogue_entries_title": {
     "message": "Bancos e lojas"
@@ -2258,6 +2249,9 @@
   "catalogue_repos_empty": {
     "message": "Nenhum repositório ainda."
   },
+  "catalogue_repos_in_settings": {
+    "message": "Adicione ou remova repositórios em Configurações › Catálogo"
+  },
   "catalogue_repos_note": {
     "message": "O catálogo lista o que os repositórios assinados oferecem. Cada um é um endereço https e a chave pública minisign dele: o índice dele precisa ter a assinatura dessa chave, ou nada dele é listado."
   },
@@ -2389,9 +2383,6 @@
   },
   "catalogue_write_refresh": {
     "message": "(renovação do token)"
-  },
-  "details_adapters_link": {
-    "message": "Scripts de sites"
   },
   "details_again_all": {
     "message": "A próxima exportação de $name$ lê e envia todo o histórico novamente, desde o ponto mais antigo que o site oferece. O Il Conto descarta as linhas que já tem; os arquivos salvos contêm tudo.",
@@ -3172,6 +3163,21 @@
   },
   "details_writes_title": {
     "message": "O que ele pode enviar"
+  },
+  "dev_nav_catalogue": {
+    "message": "Catálogo"
+  },
+  "dev_nav_label": {
+    "message": "Páginas para desenvolvedores"
+  },
+  "dev_nav_publish": {
+    "message": "Publicar"
+  },
+  "dev_nav_scripts": {
+    "message": "Scripts de sites"
+  },
+  "dev_nav_settings": {
+    "message": "Configurações"
   },
   "error_adapter_running": {
     "message": "um script do site está em execução: aguarde até ele terminar"
@@ -4320,6 +4326,21 @@
   "here_replaced": {
     "message": "Substituído pelo seu reparo"
   },
+  "home_goes_both": {
+    "message": "Vai para o Il Conto e para arquivos."
+  },
+  "home_goes_change": {
+    "message": "Alterar"
+  },
+  "home_goes_change_label": {
+    "message": "Alterar para onde vão as exportações, nas configurações"
+  },
+  "home_goes_files": {
+    "message": "Vai para arquivos neste computador."
+  },
+  "home_goes_ilconto": {
+    "message": "Vai para o Il Conto."
+  },
   "home_running": {
     "message": "Em andamento · $time$",
     "placeholders": {
@@ -4345,12 +4366,6 @@
   "note_more": {
     "message": "O que é isto?"
   },
-  "panel_adapters": {
-    "message": "Scripts de sites"
-  },
-  "panel_catalogue": {
-    "message": "Catálogo"
-  },
   "panel_chip_connected": {
     "message": "Conectada"
   },
@@ -4364,6 +4379,12 @@
   },
   "panel_chip_not_connected": {
     "message": "Não conectada"
+  },
+  "panel_in_tab": {
+    "message": "O painel, em uma aba"
+  },
+  "panel_settings": {
+    "message": "Configurações"
   },
   "panel_setup_add": {
     "message": "Adicione fontes"
@@ -4379,9 +4400,6 @@
   },
   "panel_setup_update": {
     "message": "Exportar tudo"
-  },
-  "panel_sources_page": {
-    "message": "A página de fontes, em uma aba"
   },
   "panel_theme_dark": {
     "message": "Tema: escuro"
@@ -4545,44 +4563,6 @@
       }
     }
   },
-  "pinned_dismiss": {
-    "message": "Dispensar"
-  },
-  "pinned_dismiss_label": {
-    "message": "Dispensar: como a exportação terminou"
-  },
-  "pinned_done_one": {
-    "message": "$n$ concluída",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      }
-    }
-  },
-  "pinned_done_other": {
-    "message": "$n$ concluídas",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      }
-    }
-  },
-  "pinned_failed_one": {
-    "message": "$n$ com falha",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      }
-    }
-  },
-  "pinned_failed_other": {
-    "message": "$n$ com falha",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      }
-    }
-  },
   "pinned_for_minutes": {
     "message": "em andamento há $m$ min $s$ s",
     "placeholders": {
@@ -4621,22 +4601,6 @@
       }
     }
   },
-  "pinned_partial_one": {
-    "message": "$n$ parcial",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      }
-    }
-  },
-  "pinned_partial_other": {
-    "message": "$n$ parciais",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      }
-    }
-  },
   "pinned_read_none": {
     "message": "Nada lido ainda"
   },
@@ -4650,95 +4614,6 @@
   },
   "pinned_read_other": {
     "message": "$n$ linhas lidas até agora",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      }
-    }
-  },
-  "pinned_running": {
-    "message": "Exportando $n$ de $total$: $name$",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      },
-      "total": {
-        "content": "$2"
-      },
-      "name": {
-        "content": "$3"
-      }
-    }
-  },
-  "pinned_running_needs_check": {
-    "message": "Exportando $n$ de $total$: $name$. Ele espera você responder à verificação que o site mostra, na aba dele.",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      },
-      "total": {
-        "content": "$2"
-      },
-      "name": {
-        "content": "$3"
-      }
-    }
-  },
-  "pinned_running_needs_sign_in": {
-    "message": "Exportando $n$ de $total$: $name$. Ele espera você entrar, na aba dele.",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      },
-      "total": {
-        "content": "$2"
-      },
-      "name": {
-        "content": "$3"
-      }
-    }
-  },
-  "pinned_running_needs_you": {
-    "message": "Exportando $n$ de $total$: $name$. Ele espera por você, na aba dele.",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      },
-      "total": {
-        "content": "$2"
-      },
-      "name": {
-        "content": "$3"
-      }
-    }
-  },
-  "pinned_running_quiet": {
-    "message": "Exportando $n$ de $total$: $name$. Nada de novo há um minuto: se a aba dele mostrar uma entrada ou uma verificação, responda lá.",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      },
-      "total": {
-        "content": "$2"
-      },
-      "name": {
-        "content": "$3"
-      }
-    }
-  },
-  "pinned_see": {
-    "message": "Ver os resultados"
-  },
-  "pinned_skipped_one": {
-    "message": "$n$ pulada",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      }
-    }
-  },
-  "pinned_skipped_other": {
-    "message": "$n$ puladas",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -4765,22 +4640,6 @@
   "pinned_step_starting": {
     "message": "abrindo o site"
   },
-  "pinned_to_go_one": {
-    "message": "$n$ pendente",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      }
-    }
-  },
-  "pinned_to_go_other": {
-    "message": "$n$ pendentes",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      }
-    }
-  },
   "popup_connect_first": {
     "message": "Primeiro conecte-se ao seu Il Conto."
   },
@@ -4801,7 +4660,7 @@
     }
   },
   "popup_no_sources": {
-    "message": "Nenhuma fonte ainda: adicione-as no painel."
+    "message": "Nenhuma fonte ainda: adicione-as nas configurações."
   },
   "popup_nothing_here": {
     "message": "Nada a fazer nesta página."
@@ -4813,7 +4672,7 @@
     "message": "Configurar"
   },
   "popup_set_up_label": {
-    "message": "Configurar: conecte-se ao seu Il Conto no painel"
+    "message": "Configurar: conecte-se ao seu Il Conto nas configurações"
   },
   "popup_sources_one": {
     "message": "Suas fontes: $n$",
@@ -5659,8 +5518,8 @@
   "screen_last_title": {
     "message": "Última execução"
   },
-  "screen_manage": {
-    "message": "Gerenciar esta fonte"
+  "screen_manage_settings": {
+    "message": "Gerencie suas fontes nas configurações"
   },
   "screen_needs_check": {
     "message": "Aguarda você responder à verificação que o site mostra, na aba dele."
@@ -5745,6 +5604,104 @@
         "content": "$1"
       }
     }
+  },
+  "settings_browser_name": {
+    "message": "Este navegador se chama “$name$” no Il Conto.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_catalogue_entries": {
+    "message": "O que os repositórios listam (uma página para desenvolvedores)"
+  },
+  "settings_catalogue_title": {
+    "message": "Catálogo"
+  },
+  "settings_dev_catalogue": {
+    "message": "o que os repositórios listam, para aprovar ou copiar"
+  },
+  "settings_dev_publish": {
+    "message": "assinar e publicar seus próprios scripts de sites"
+  },
+  "settings_dev_scripts": {
+    "message": "cada script de site, suas atualizações e seu código"
+  },
+  "settings_developers_note": {
+    "message": "Páginas para quem escreve, revisa ou publica scripts de sites. Criar um começa no painel, no próprio site."
+  },
+  "settings_developers_title": {
+    "message": "Para desenvolvedores"
+  },
+  "settings_language": {
+    "message": "Idioma: $language$, o do navegador.",
+    "placeholders": {
+      "language": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_look_title": {
+    "message": "Aparência"
+  },
+  "settings_nav_label": {
+    "message": "Partes das configurações"
+  },
+  "settings_page_title": {
+    "message": "Extensão Il Conto: Configurações"
+  },
+  "settings_pause_everywhere_name": {
+    "message": "Em todos os sites"
+  },
+  "settings_pause_none": {
+    "message": "Nada está em pausa."
+  },
+  "settings_pause_site_note": {
+    "message": "Para pausar um site, abra o pop-up ou o painel nesse site."
+  },
+  "settings_pause_title": {
+    "message": "Pausa"
+  },
+  "settings_resume_label": {
+    "message": "Retomar: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_source_page": {
+    "message": "Começa em $url$",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_theme_dark": {
+    "message": "Escuro"
+  },
+  "settings_theme_legend": {
+    "message": "Tema (o ◐ do painel também o muda):"
+  },
+  "settings_theme_light": {
+    "message": "Claro"
+  },
+  "settings_theme_system": {
+    "message": "Como o sistema"
+  },
+  "settings_title": {
+    "message": "Configurações"
+  },
+  "settings_updates_none": {
+    "message": "Nenhuma atualização aguarda sua aprovação."
+  },
+  "settings_updating_note": {
+    "message": "Para onde Exportar tudo, e a exportação de cada fonte, envia:"
+  },
+  "settings_updating_title": {
+    "message": "Atualização"
   },
   "signin_banner_label": {
     "message": "Il Conto: Exportar tudo"
@@ -6209,17 +6166,11 @@
   "sources_live_sign_in": {
     "message": "Aguardando você entrar"
   },
-  "sources_network_none": {
-    "message": "Os sites das execuções de uma exportação aparecem aqui quando ela começa."
-  },
-  "sources_network_not_run": {
-    "message": "Nada foi executado ainda nesta exportação."
-  },
   "sources_no_answer": {
     "message": "a extensão não respondeu"
   },
   "sources_no_sources": {
-    "message": "Você ainda não tem fontes: adicione uma em “Adicionar uma fonte” primeiro, ou exporte o site em que você está."
+    "message": "Você ainda não tem fontes: adicione algumas com Adicionar fontes (nas configurações), ou exporte o site em que você está."
   },
   "sources_not_connected": {
     "message": "Não conectada. Conecte a extensão para enviar o que ela lê ao seu Il Conto."
@@ -6237,9 +6188,6 @@
   },
   "sources_open_inbox": {
     "message": "Abrir a sua Caixa de entrada"
-  },
-  "sources_page_title": {
-    "message": "Extensão do Il Conto: suas fontes"
   },
   "sources_permission": {
     "message": "a extensão precisa da sua permissão para alcançar $origin$",
@@ -6316,20 +6264,6 @@
   },
   "sources_review_in_ilconto_label": {
     "message": "Revisar a execução de $name$ no Il Conto",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "sources_run_busy": {
-    "message": "Exportar tudo está em andamento"
-  },
-  "sources_run_busy_note": {
-    "message": "Exportar tudo está em andamento: o botão Executar de cada fonte fica desativado até terminar."
-  },
-  "sources_run_where": {
-    "message": "Executar $name$: para onde envia",
     "placeholders": {
       "name": {
         "content": "$1"

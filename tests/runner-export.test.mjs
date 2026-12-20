@@ -1229,34 +1229,6 @@ test("a run Il Conto took something of: its adapter and package said as the pers
   }
 });
 
-test('"Add every supported site open in this window" (ADR-1350): each site once with its tab\'s page, none a source covers, several adapters left to the person unless one ran here', async () => {
-  const w = world();
-  w.env.tabs = async () => [
-    { id: 1, windowId: 1, url: 'https://broker.example/portfolio' },
-    { id: 2, windowId: 1, url: 'https://broker.example/other' },
-    // The bank's site: its bundled adapter and the local copy, neither ran here.
-    { id: 3, windowId: 1, url: 'https://bank.example/accounts' },
-    { id: 4, windowId: 1, url: 'https://elsewhere.example/' },
-    { id: 5, windowId: 2, url: 'https://www.store.example/orders' },
-    { id: 6, windowId: 1, url: 'https://cdn.broker.example/x' },
-  ];
-  const broker = { kind: 'bundled', id: 'example.example-broker', key: 'bundled:example.example-broker', name: 'Example Broker', url: 'https://broker.example/portfolio', tabId: 1 };
-  const sites = await w.exporter.openSites(1);
-  assert.deepEqual(sites.sites, [broker], 'the broker once, whatever its other tabs');
-  assert.equal(sites.several, 1, 'the bank has two adapters');
-  // One of them ran here: that one.
-  w.kept[activity.KEY] = { runs: { 'local.my-bank': { ended: '2026-11-20T10:00:00.000Z' } } };
-  assert.deepEqual((await w.exporter.openSites(1)).sites.map((s) => s.key), ['bundled:example.example-broker', 'community:local.my-bank']);
-  // A site a source covers already: not offered; the other window's store neither.
-  await w.exporter.add({ kind: 'bundled', id: 'example.example-broker' }, 'https://broker.example/');
-  assert.deepEqual((await w.exporter.openSites(1)).sites.map((s) => s.key), ['community:local.my-bank']);
-  assert.deepEqual((await w.exporter.openSites(2)).sites.map((s) => s.key), ['bundled:example.example-store']);
-  // A repair takes its original's place.
-  w.env.community.all = async () => ({ 'local.repair': { manifest: { ...LOCAL.manifest, id: 'local.repair', name: 'Repair' }, repairs: { id: 'example.example-bank' } } });
-  delete w.kept[activity.KEY];
-  assert.deepEqual((await w.exporter.openSites(1)).sites.map((s) => s.key), ['community:local.repair']);
-});
-
 test('"Export now" on the person\'s tab: on that tab as it is, a source or not, alone; its source\'s days move, a non-source keeps nothing', async () => {
   const w = world();
   // Not a source: run on the tab, from as far back as the adapter goes, its data out; no source kept.

@@ -1,6 +1,6 @@
 // Il Conto extension: "Reload the extension" when a page and the background
 // run different builds (ADR-1002, amendment of 2026-11-29), the same notice
-// and button in the toolbar popup, the side panel and the sources page (the
+// and button in the toolbar popup, the side panel and Settings (the
 // popup's is finding #15 of the usability assessment of 2026-11-29: it is
 // the first thing a person opens).
 // SPDX-License-Identifier: AGPL-3.0-or-later

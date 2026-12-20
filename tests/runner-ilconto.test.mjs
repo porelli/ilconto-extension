@@ -111,7 +111,7 @@ test('the device grant: the code, the approval page, waiting, slowing down, conn
       return TOKENS(1);
     },
   });
-  assert.deepEqual(await w.conn.state(), { connected: false, url: null, connected_at: null, pending: null });
+  assert.deepEqual(await w.conn.state(), { connected: false, url: null, connected_at: null, installation_name: 'Firefox on Linux', pending: null });
   const started = await w.conn.connect(`${BASE}/`);
   assert.deepEqual(started, { user_code: 'BCDF-GHJK', verification_uri: `${BASE}/oauth/device`, verification_uri_complete: `${BASE}/oauth/device?user_code=BCDF-GHJK`, interval: 5 });
   const [device] = w.requests;

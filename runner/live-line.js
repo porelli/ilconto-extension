@@ -87,7 +87,7 @@
    * The shared progress model's input for export `state`: to Il Conto when
    * it sends there (its files, if saved too, counted on each line), else to
    * files; of one source when it was asked for one. Its lines say how each
-   * source ended, in the sources page's, the panel's and the popup's words.
+   * source ended, in the panel's and the popup's words.
    */
   function progressInput(state) {
     const files = Boolean(state.destinations && state.destinations.files);

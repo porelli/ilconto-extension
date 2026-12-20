@@ -76,12 +76,10 @@
 .be-code-fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ---------- The full pages' layout (the usability review of 2026-12-11) ---------- */
-/* The sources page uses the width: its sources on the left, Export all and its progress on the right at 960 px and wider. */
-.be-sources-page.be-page { max-width: 1200px; }
-.be-cols { display: grid; gap: 0 var(--space-section); }
-@media (min-width: 960px) {
-  .be-cols { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
-}
+/* The developer pages, grouped (the redesign of 2026-12-19, step 5): their links in the header, the page shown in words. */
+.be-page .be-header { flex-wrap: wrap; }
+.be-dev-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.be-dev-nav a[aria-current="page"] { color: var(--text); font-weight: 650; text-decoration: none; }
 /* Details: the sections' nav beside them at 1100 px and wider (a list, kept in sight); narrower, a select above them. */
 .be-details-page .be-toc-pick { display: inline-block; width: auto; margin: 0 var(--space-stack) var(--space-block) 0; }
 .be-details-page .be-toc .be-toc-list { display: none; }

@@ -360,7 +360,7 @@
     const postJson = (path, value) => call(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) }, false, IMPORT_MS);
 
     return {
-      /** What the export page shows: the instance, and a sign-in waiting for approval. */
+      /** What Settings shows: the instance, the name Il Conto lists this browser under, and a sign-in waiting for approval. */
       async state() {
         const connection = await kept();
         const pending = (await env.session.get(PENDING))[PENDING] || null;
@@ -368,6 +368,7 @@
           connected: connection !== null,
           url: connection === null ? (pending && pending.url) || null : connection.url,
           connected_at: connection === null ? null : connection.connected_at,
+          installation_name: await name(),
           pending: pending === null || pending.expires_at <= env.now() ? null : {
             user_code: pending.user_code,
             verification_uri: pending.verification_uri,

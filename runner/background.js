@@ -6,7 +6,7 @@
 // - `adapter-run` from the extension's own pages (the panel): one run, from
 //   the person's tab; the adapters page's and the toolbar popup's actions
 //   (adding a local adapter once the person approved what it may reach;
-//   pausing and resuming, runner/pause.js; the catalogue's, runner/catalogue.js); the export page's (ADR-1005:
+//   pausing and resuming, runner/pause.js; the catalogue's, runner/catalogue.js); the panel's and Settings' (ADR-1005:
 //   the person's Il Conto, runner/ilconto.js; their sources and "Export
 //   all", runner/export-all.js); and a domain's registry, asked when the
 //   person clicks "Who owns it?" (runner/rdap.js);
@@ -917,7 +917,7 @@
       return value;
     };
     const ACTIONS = {
-      // The build this background runs (background/background.js's id), for the sources page to compare with its own.
+      // The build this background runs (background/background.js's id), for a page to compare with its own.
       'build-id': () => (typeof root.IlContoBuild === 'string' ? root.IlContoBuild : null),
       'adapter-run': (m) => {
         if (env.exporter.running) throw root.IlContoI18n.fail('busy', 'error_busy');
@@ -988,9 +988,7 @@
         const listed = (await env.catalogue.entries(bundled)).filter((e) => e.repository.official && e.installed === null).map((e) => e.id);
         const accepted = await env.community.accepted(bundled, await env.submissions(), listed);
         const fixes = [...repaired, ...accepted].filter((f) => ids.has(f.id));
-        // The supported sites open in the tab's window that no source covers yet (ADR-1350).
-        const open = tab ? await env.exporter.openSites(tab.windowId) : { sites: [], several: 0 };
-        return { tabId: tab ? tab.id : null, url: tab ? tab.url : null, ...here, ai, fixes, open_sites: open };
+        return { tabId: tab ? tab.id : null, url: tab ? tab.url : null, ...here, ai, fixes };
       },
       async 'export-here'(m) {
         const tab = await api.tabs.get(m.tabId).catch(() => null);
@@ -1099,6 +1097,11 @@
        * notice. The pause is answered whatever else failed, so the controls
        * always show it, with Resume.
        */
+      /** What is paused (Settings › Pause): everywhere, or each site with its label and until when (runner/pause.js). */
+      async 'pause-view'() {
+        await settled();
+        return env.pause.view();
+      },
       async 'pause-state'(m) {
         await settled();
         const { host, site } = await siteOfTab(m.tabId);

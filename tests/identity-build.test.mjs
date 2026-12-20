@@ -131,11 +131,17 @@ for (const [file, target, version] of [['manifests/firefox.json', 'firefox', 2],
     assert.deepEqual(JSON.parse(read('manifest.json', dir)), want);
     // The background's entry carries the build's id (its worker loads its scripts with it).
     assert.match(read('background/background.js', dir), new RegExp(`^globalThis\\.IlContoBuild = '${info.id}';$`, 'm'));
-    // The pages that show the build line load its script.
-    for (const page of ['runner/popup.html', 'sidepanel/panel.html', 'runner/adapter-details.html']) {
+    // The pages that show the build line load its script: Settings' For developers, and the developer pages at
+    // their foot (the redesign of 2026-12-19, step 5); the popup and the side panel no more.
+    for (const page of ['runner/adapters.html', 'runner/catalogue.html', 'runner/publish.html', 'runner/build.html', 'runner/adapter-details.html']) {
       const html = read(page, dir);
       assert.match(html, /<footer class="be-build" id="be-build"><\/footer>\n\s*<script/, page);
-      assert.match(html, /<script src="(\.\.\/runner\/)?build-info\.js"><\/script>\n<\/body>/, page);
+      assert.match(html, /<script src="build-info\.js"><\/script>\n<\/body>/, page);
+    }
+    assert.match(read('runner/settings.html', dir), /<section class="be-panel be-section" id="developers"[\s\S]*<p class="be-note be-settings-build" id="be-build"><\/p>\n\s*<\/section>/);
+    assert.match(read('runner/settings.html', dir), /<script src="build-info\.js"><\/script>\n<\/body>/);
+    for (const page of ['runner/popup.html', 'sidepanel/panel.html']) {
+      assert.doesNotMatch(read(page, dir), /id="be-build"|build-info\.js/, page);
     }
     for (const f of referenced(JSON.parse(read(file)))) assert.ok(fs.existsSync(path.join(dir, f)), `${target}: ${f}`);
     assert.ok(fs.existsSync(path.join(dir, 'LICENSE')), `${target}: LICENSE`);
@@ -162,18 +168,22 @@ test('the panel shows the name, with Il Conto\'s icon', () => {
   assert.match(html, /<h1 id="be-title" data-i18n="panel_title"><\/h1>/, "the page's one level-one heading");
   assert.equal(JSON.parse(read('_locales/en/messages.json')).ext_title.message, 'Il Conto extension');
   assert.equal(JSON.parse(read('_locales/en/messages.json')).panel_title.message, 'Il Conto');
-  // By source (the redesign of 2026-12-19): the home (getting started, Your Il Conto, the sources one line
-  // each, Export all, the foot), then a source's screen (now with the tab's pause, its last run, its
-  // history: this tab's sites, its network, its earlier runs).
+  // By source (the redesign of 2026-12-19): the header (the connection, the panel in a tab, Settings, the
+  // theme), the home (its status region, getting started, the sources one line each, Export all and where
+  // it goes), then a source's screen (now with the tab's pause, its last run, its history: this tab's
+  // sites, its network, its earlier runs; Manage in Settings).
   const at = (id) => html.indexOf(`id="${id}"`);
-  const order = ['be-title', 'be-ic-chip', 'be-stale', 'be-home', 'be-setup', 'be-ic', 'be-home-list', 'be-export-all', 'be-ic-foot',
-    'be-source', 'be-back', 'be-screen-name', 'be-screen-status', 'be-now', 'be-pause-host', 'be-result', 'be-history', 'be-browsing-host', 'be-history-network', 'be-past'];
+  const order = ['be-title', 'be-ic-chip', 'be-panel-tab', 'be-settings', 'be-theme', 'be-stale', 'be-home', 'be-home-status', 'be-setup', 'be-home-list', 'be-export-all', 'be-home-add', 'be-ex-goes', 'be-ex-change',
+    'be-source', 'be-back', 'be-screen-name', 'be-screen-status', 'be-now', 'be-pause-host', 'be-result', 'be-history', 'be-browsing-host', 'be-history-network', 'be-past', 'be-screen-manage'];
   assert.ok(order.every((id) => at(id) > 0), 'each part there');
   assert.deepEqual([...order].sort((a, b) => at(a) - at(b)), order);
-  // The three things, the sources page's (runner/export-page.js, ADR-1041); no rows or pinned bar of its own.
-  for (const id of ['be-export-all', 'be-to-ilconto', 'be-to-files']) assert.match(html, new RegExp(`id="${id}"`), id);
-  for (const id of ['be-src-list', 'be-results', 'be-pinned', 'be-views']) assert.doesNotMatch(html, new RegExp(`id="${id}"`), id);
-  // One status region on a source's screen.
+  // Export all (runner/export-page.js, ADR-1041); where it sends, connecting, adding and the rows are Settings' (step 5).
+  for (const id of ['be-src-list', 'be-results', 'be-pinned', 'be-views', 'be-to-ilconto', 'be-to-files', 'be-ic-url', 'be-add', 'be-ex-status', 'be-build']) {
+    assert.doesNotMatch(html, new RegExp(`id="${id}"`), id);
+  }
+  // One status region on the home, one on a source's screen.
+  const home = html.slice(at('be-home'), at('be-source'));
+  assert.deepEqual([...home.matchAll(/id="([^"]+)"[^>]*role="status"/g)].map((m) => m[1]), ['be-home-status']);
   const screen = html.slice(at('be-source'), html.indexOf('</main>'));
   assert.equal((screen.match(/role="status"/g) || []).length, 1);
   assert.match(read('sidepanel/panel.css'), /\.be-logo \{[^}]*url\(\.\.\/icons\/icon\.svg\)/);

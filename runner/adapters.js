@@ -365,7 +365,7 @@
     // The listed adapters with their entries and whether each needs an update, for the filter.
     let entries = [];
     const domains = activityUi === null ? null : (host, adapter) => {
-      const ui = activityUi.createActivityUi(doc, host, api, { adapter: adapter.id, prefix: `be-activity-${shown.length}`, empty: t()(NOT_RUN), listen: false });
+      const ui = activityUi.createActivityUi(doc, host, api, { adapter: adapter.id, prefix: `be-activity-${shown.length}`, empty: t()(NOT_RUN), listen: false, say: (text) => tell(text) });
       ui.render(kept);
       shown.push(ui);
     };
@@ -416,12 +416,17 @@
       select.value = options.some((o) => o.value === was) ? was : '';
     }
 
+    /** The page's one status region says `text` (what the person's last step did, also said beside it). */
+    const tell = (text) => {
+      $('be-status').textContent = text;
+    };
+
+    /** Says `text` under Add a site script, and in the status region (`kind`: 'error', 'success' or ''). */
     function status(text, kind) {
       const el = $('be-add-status');
       el.textContent = text;
       el.className = `be-status ${kind}`;
-      // An error is said at once; the rest when the reader is ready.
-      el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+      tell(text);
     }
 
     /** Shows what the person approves, or hides it. */
@@ -535,6 +540,7 @@
         const started = await ask({ action: 'ilconto-connect', url: current.url, build: true });
         code.hidden = false;
         code.textContent = t()('ai_code', { code: started.user_code });
+        tell(code.textContent);
         await api.tabs.create({ url: started.verification_uri_complete || started.verification_uri });
         for (;;) {
           const polled = await ask({ action: 'ilconto-poll' });
@@ -542,9 +548,11 @@
           await sleep(Number(polled.interval || 5) * 1000);
         }
         code.textContent = t()('ai_connected_again');
+        tell(code.textContent);
       } catch (error) {
         code.hidden = false;
         code.textContent = t()('ai_connect_failed', { why: t().word(error) });
+        tell(code.textContent);
       }
       return ai();
     }
@@ -555,6 +563,7 @@
         state = await ask({ action: 'ai-set', on });
       } catch (error) {
         $('be-ai-state').textContent = t().word(error);
+        tell(t().word(error));
         return ai();
       }
       // On, it connects again for the scope when the connection lacks it.
@@ -571,6 +580,7 @@
       } catch (error) {
         box.hidden = false;
         $('be-update-status').textContent = t().word(error);
+        tell(t().word(error));
         $('be-update-approve').hidden = true;
         return null;
       }
@@ -583,10 +593,12 @@
         const granted = (await api.permissions.contains(wanted)) || (await api.permissions.request(wanted));
         if (!granted) {
           $('be-update-status').textContent = t()('adapters_needs_permission', { hosts: said.hosts.join(', ') });
+          tell($('be-update-status').textContent);
           return;
         }
         await ask({ action: 'build-update-approve', id });
         $('be-update-status').textContent = t()('adapters_updated', { id });
+        tell($('be-update-status').textContent);
         $('be-update-approve').hidden = true;
         await refresh();
       };

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Il Conto extension: the side panel by source (the redesign of 2026-12-19), the sources and the three things (ADR-1041).
+<!-- Il Conto extension: the side panel by source (the redesign of 2026-12-19), the sources and Export all (ADR-1041).
      SPDX-License-Identifier: AGPL-3.0-or-later -->
 <html lang="en">
 <head>
@@ -9,7 +9,6 @@
   <script src="theme.js"></script>
   <link rel="stylesheet" href="panel.css">
   <link rel="stylesheet" href="../runner/adapters.css">
-  <link rel="stylesheet" href="../runner/export.css">
 </head>
 <body class="be-side">
   <header class="be-header" id="be-header">
@@ -17,127 +16,59 @@
       <div class="be-logo" aria-hidden="true"></div>
       <!-- A short name, so it fits at 320 px (the usability review of 2026-12-17, S29); the page's title is the full one -->
       <h1 id="be-title" data-i18n="panel_title"></h1>
-      <!-- The connection, as words beside the name: "Not connected" or "Connected"; it opens Sources, at Your Il Conto (sidepanel/panel.js) -->
+      <!-- The connection, as words beside the name: "Not connected" or "Connected"; it opens Settings, at Your Il Conto (sidepanel/panel.js) -->
       <button class="be-chip" id="be-ic-chip" type="button" hidden></button>
     </div>
-    <a class="be-icon-btn" id="be-export-page" href="../runner/export.html" target="_blank" data-i18n-title="panel_sources_page" data-i18n-aria-label="panel_sources_page">⇪</a>
-    <a class="be-icon-btn" id="be-catalogue" href="../runner/catalogue.html" target="_blank" data-i18n-title="panel_catalogue" data-i18n-aria-label="panel_catalogue">☰</a>
-    <a class="be-icon-btn" id="be-adapters" href="../runner/adapters.html" target="_blank" data-i18n-title="panel_adapters" data-i18n-aria-label="panel_adapters">⚙</a>
+    <!-- The same panel in a tab (the redesign of 2026-12-19: the sources page in a tab became it); not shown in one -->
+    <button class="be-icon-btn" id="be-panel-tab" type="button" data-i18n-title="panel_in_tab" data-i18n-aria-label="panel_in_tab" hidden>⇪</button>
+    <!-- Settings, a page in a tab (runner/settings.html): Your Il Conto, Sources, Updating, Pause, Catalogue, Look, For developers -->
+    <button class="be-icon-btn" id="be-settings" type="button" data-i18n-title="panel_settings" data-i18n-aria-label="panel_settings">⚙</button>
     <button class="be-icon-btn" id="be-theme" type="button">◐</button>
   </header>
 
-  <!-- The panel by source (the redesign of 2026-12-19, step 2; runner/panel-sources.js): its home lists the
-       sources, each opening its own screen; a source's screen is about that source alone: now, its last run,
-       its history. The panel opens on the tab's source (or its supported site's), else on the home. -->
+  <!-- The panel by source (the redesign of 2026-12-19; runner/panel-sources.js): its home lists the sources, each
+       opening its own screen; a source's screen is about that source alone: now, its last run, its history. The
+       panel opens on the tab's source (or its supported site's), else on the home. One status region on each. -->
   <main class="be-body">
-    <!-- When the background runs another build than this page: "Reload the extension" (runner/export-page.js) -->
+    <!-- When the background runs another build than this page: "Reload the extension" (runner/stale-ui.js) -->
     <div class="be-confirm" id="be-stale" role="alert" hidden>
       <p class="be-note" id="be-stale-text"></p>
       <button class="be-action-btn primary" id="be-stale-reload" type="button"></button>
     </div>
-    <!-- What failed of the person's last step, wherever they are (runner/export-page.js) -->
-    <p class="be-status" id="be-ex-status" role="status"></p>
 
     <div id="be-home">
+    <!-- The home's one status region: what the person's last step did, or why it failed (runner/panel-sources.js) -->
+    <p class="be-status" id="be-home-status" role="status" aria-live="polite"></p>
+    <!-- Updates of site scripts waiting for approval, with Review (runner/waiting-ui.js) -->
     <div id="be-waiting-host" hidden></div>
-    <!-- Getting started, until each step is done: connect, add sources, update all, each ticked once done (runner/export-page.js) -->
+    <!-- Getting started, until each step is done: connect and add in Settings, then Export all, each ticked once done (runner/export-page.js) -->
     <section class="be-panel be-section be-setup" id="be-setup" aria-labelledby="be-setup-title" hidden>
       <h2 class="be-section-title" id="be-setup-title" data-i18n="panel_setup_title"></h2>
       <ol class="be-setup-steps">
-        <li class="be-setup-step" id="be-setup-connect"><button class="be-link" type="button" data-go="be-ic-url" data-i18n="panel_setup_connect"></button></li>
-        <li class="be-setup-step" id="be-setup-add"><button class="be-link" type="button" data-go="be-add" data-i18n="panel_setup_add"></button></li>
+        <li class="be-setup-step" id="be-setup-connect"><button class="be-link" type="button" data-go="settings:ilconto" data-i18n="panel_setup_connect"></button></li>
+        <li class="be-setup-step" id="be-setup-add"><button class="be-link" type="button" data-go="settings:add" data-i18n="panel_setup_add"></button></li>
         <li class="be-setup-step" id="be-setup-update"><button class="be-link" type="button" data-go="be-export-all" data-i18n="panel_setup_update"></button></li>
       </ol>
     </section>
 
-    <!-- Until the extension is connected: connect, then add, then update -->
-    <section class="be-panel be-section" id="be-ic" aria-labelledby="be-ic-title">
-      <h2 class="be-section-title"><span id="be-ic-title" data-i18n="sources_ilconto_title"></span></h2>
-      <p id="be-ic-state" role="status"></p>
-      <div id="be-ic-connect">
-        <label class="be-note" for="be-ic-url" data-i18n="sources_ilconto_address"></label>
-        <!-- A bare host taken as https: the address it will use, said as the person types (runner/export-page.js) -->
-        <input type="text" inputmode="url" spellcheck="false" autocapitalize="off" id="be-ic-url" placeholder="money.example.com" autocomplete="url" aria-describedby="be-ic-will">
-        <p class="be-note" id="be-ic-will" hidden></p>
-        <button class="be-action-btn primary" id="be-ic-go" type="button" data-i18n="sources_connect"></button>
-      </div>
-      <div id="be-ic-pending" hidden>
-        <p data-i18n="sources_approve_code"></p>
-        <p class="be-code" id="be-ic-code"></p>
-        <button class="be-action-btn secondary" id="be-ic-open" type="button" data-i18n="sources_open_approval"></button>
-        <button class="be-link" id="be-ic-cancel" type="button" data-i18n="sources_cancel"></button>
-      </div>
-    </section>
-
-    <!-- The sources, one line each with its state, opening its screen (runner/panel-sources.js); Add sources -->
+    <!-- The sources, one line each with its state, opening its screen (runner/panel-sources.js) -->
     <section class="be-panel be-section" aria-labelledby="be-src-title">
       <h2 class="be-section-title"><span id="be-src-title" data-i18n="sources_title"></span></h2>
       <p class="be-note" id="be-src-empty" hidden data-i18n="sources_empty"></p>
       <ul class="be-home-list" id="be-home-list" aria-labelledby="be-src-title"></ul>
-      <!-- A source removed: said, with Undo (runner/export-page.js) -->
-      <p class="be-note" id="be-src-status" role="status" aria-live="polite"></p>
-      <!-- "Add sources" (ADR-1350): every adapter not yet a source, those Il Conto or this browser says you use ticked, each with its start page; the first day under "Change the start" -->
-      <details class="be-add-source" id="be-add">
-        <summary id="be-add-title" data-i18n="sources_add_title"></summary>
-        <p class="be-note" id="be-add-none" hidden data-i18n="sources_add_none"></p>
-        <fieldset class="be-add-box" id="be-add-box">
-          <legend class="be-note" id="be-add-hint" data-i18n="sources_add_hint"></legend>
-          <!-- Find an adapter (ADR-1350): by its name, its banks' and stores' names, a domain; by country and type. Ticks stay under any filter -->
-          <div class="be-filter be-add-find" role="search">
-            <label class="be-note" for="be-add-search" data-i18n="sources_add_search_label"></label>
-            <input type="search" id="be-add-search" data-i18n-placeholder="sources_add_search_placeholder" autocomplete="off">
-            <div class="be-filter-row">
-              <label class="be-note" for="be-add-country" data-i18n="sources_add_country"></label>
-              <select id="be-add-country"></select>
-              <label class="be-note" for="be-add-type" data-i18n="sources_add_type"></label>
-              <select id="be-add-type"></select>
-            </div>
-            <p class="be-note" id="be-add-shown" role="status" aria-live="polite"></p>
-            <button class="be-link" id="be-add-clear" type="button" data-i18n="sources_add_clear" hidden></button>
-          </div>
-          <!-- By country, then by type: each group folds, with its count and "Tick all" (runner/add-sources-ui.js) -->
-          <div class="be-add-groups" id="be-add-list"></div>
-        </fieldset>
-        <button class="be-link" id="be-add-start" type="button" aria-expanded="false" aria-controls="be-add-from-box" data-i18n="sources_add_change_start"></button>
-        <div id="be-add-from-box" hidden>
-          <label class="be-note" for="be-src-from" data-i18n="sources_add_from"></label>
-          <input type="date" id="be-src-from">
-        </div>
-        <button class="be-action-btn primary" id="be-src-add" type="button"></button>
-      </details>
-    </section>
-
-    <section class="be-panel be-section" aria-labelledby="be-ex-title">
-      <h2 class="be-section-title"><span id="be-ex-title" data-i18n="sources_update_all"></span></h2>
+      <!-- A site no site script serves, with AI on: "build one" (runner/panel-sources.js) -->
+      <div id="be-home-build"></div>
       <!-- Those that may ask the person to sign in, said before Export all starts (ADR-1351) -->
       <p class="be-note" id="be-ex-ask" hidden></p>
       <div class="be-ex-buttons">
         <button class="be-action-btn primary" id="be-export-all" type="button" data-i18n="sources_update_all"></button>
         <button class="be-action-btn be-quiet" id="be-ex-stop" type="button" hidden data-i18n="sources_stop" data-i18n-aria-label="sources_stop_label"></button>
+        <!-- Add sources is in Settings › Sources (sidepanel/panel.js opens it there) -->
+        <button class="be-action-btn secondary" id="be-home-add" type="button" data-i18n="panel_setup_add"></button>
       </div>
-      <!-- Where it goes (and where a source's own export goes), in the shared pages' words (their outputsChoice), set by runner/export-page.js -->
-      <fieldset class="be-outputs" aria-labelledby="be-ex-title">
-        <div class="be-output">
-          <input type="checkbox" id="be-to-ilconto" aria-describedby="be-to-ilconto-hint">
-          <label for="be-to-ilconto" id="be-to-ilconto-label"></label>
-          <p class="be-note" id="be-to-ilconto-hint"></p>
-        </div>
-        <div class="be-output">
-          <input type="checkbox" id="be-to-files" aria-describedby="be-to-files-hint">
-          <label for="be-to-files" id="be-to-files-label"></label>
-          <p class="be-note" id="be-to-files-hint"></p>
-        </div>
-      </fieldset>
-      <p class="be-note" id="be-ex-state" role="status" aria-live="polite"></p>
+      <!-- Where it goes (and where a source's own export goes), as chosen in Settings › Updating (runner/export-page.js) -->
+      <p class="be-note be-ex-goes"><span id="be-ex-goes"></span> <button class="be-link" id="be-ex-change" type="button" data-i18n="home_goes_change" data-i18n-aria-label="home_goes_change_label"></button></p>
     </section>
-    <!-- A site no site script serves, with AI on: "build one" (runner/panel-sources.js) -->
-    <div id="be-home-build"></div>
-
-    <!-- Once connected, Your Il Conto in one line: "Connected to <address>", Disconnect (runner/export-page.js) -->
-    <div class="be-ic-foot" id="be-ic-foot" hidden>
-      <p class="be-note" id="be-ic-foot-text"></p>
-      <button class="be-link" id="be-ic-disconnect" type="button" data-i18n="sources_disconnect"></button>
-    </div>
     </div>
 
     <!-- A source's screen: now, its last run, its history (runner/panel-sources.js). One status region. -->
@@ -159,13 +90,6 @@
         <h3 class="be-section-title" id="be-result-title" data-i18n="screen_last_title"></h3>
         <div id="be-result"></div>
       </section>
-      <!-- "Export everything again" (ADR-1052): confirmed before a source's last exports are forgotten -->
-      <div class="be-confirm" id="be-again" role="alertdialog" aria-labelledby="be-again-title" aria-describedby="be-again-text" hidden>
-        <p class="be-adapter-name" id="be-again-title" data-i18n="sources_again_title"></p>
-        <p class="be-note" id="be-again-text"></p>
-        <button class="be-action-btn primary" id="be-again-yes" type="button" data-i18n="sources_again_yes"></button>
-        <button class="be-link" id="be-again-no" type="button" data-i18n="sources_cancel"></button>
-      </div>
       <details class="be-fold be-history" id="be-history">
         <summary data-i18n="screen_history"></summary>
         <!-- This tab's domains while it is on the source's site, live (runner/activity-ui.js, ADR-1021) -->
@@ -179,14 +103,10 @@
         <ul class="be-past" id="be-past"></ul>
         <button class="be-link" id="be-script-details" type="button" data-i18n="screen_script_details"></button>
       </details>
-      <details class="be-fold be-manage" id="be-manage" hidden>
-        <summary data-i18n="screen_manage"></summary>
-        <button class="be-action-btn secondary" id="be-again-ask" type="button"></button>
-        <button class="be-action-btn be-destructive" id="be-remove" type="button"></button>
-      </details>
+      <!-- Remove, Export everything again and its start page: Settings › Sources (sidepanel/panel.js opens it there) -->
+      <p class="be-screen-manage" id="be-screen-manage-row" hidden><button class="be-link" id="be-screen-manage" type="button" data-i18n="screen_manage_settings"></button></p>
     </div>
   </main>
-  <footer class="be-build" id="be-build"></footer>
 
   <script src="../runner/locales.js"></script>
   <script src="../runner/i18n.js"></script>
@@ -205,6 +125,5 @@
   <script src="../runner/ai.js"></script>
   <script src="../runner/panel-sources.js"></script>
   <script src="panel.js"></script>
-  <script src="../runner/build-info.js"></script>
 </body>
 </html>

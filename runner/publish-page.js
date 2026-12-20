@@ -47,11 +47,12 @@
     // The list's inputs, as drawn: each adapter's box, what changed, its country.
     let inputs = [];
 
+    /** Says `text` beside the step (`id`), and in the page's one status region (`kind`: 'error', 'success' or ''). */
     function status(id, text, kind) {
       const el = $(id);
       el.textContent = text;
       el.className = `be-status ${kind}`;
-      el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+      $('be-status').textContent = text;
     }
     const why = (error) => t.word(error);
 

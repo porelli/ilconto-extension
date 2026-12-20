@@ -6,7 +6,8 @@
 // line each with its state in an icon and words (never colour alone):
 // running and for how long, waiting for the person, up next, else its last
 // run in the shared pages' words; each opens that source's screen. Under
-// them, Export all and Add sources (runner/export-page.js draws those).
+// them, Export all, where it goes and Add sources (Settings' own, opened by
+// sidepanel/panel.js).
 //
 // A source's screen (`#be-source`) is about that source alone, named at
 // its top with "All sources" to go back, and "n of m" while Export all runs
@@ -23,8 +24,10 @@
 // and not blocked in its earlier runs here). Its history folds under them:
 // "This tab now" (the tab's domains while it is on the source's site,
 // ADR-1021), the last run's network, its earlier runs in one line each, and
-// "Details of the site script". The screen has one status region, which
-// says what changed (never each second).
+// "Details of the site script"; then a way to manage it in Settings
+// (Remove, Export everything again, its start page). The home and the
+// screen have one status region each, which says what changed (never each
+// second) and what failed of the person's last step.
 //
 // The panel follows the window's active tab (sidepanel/panel.js): its
 // source's screen (or its supported site's, not yet a source), else home;
@@ -185,8 +188,10 @@
     let wasRunning = false;
     /** Where the keyboard is: in the home's part or the screen's, as last told. */
     let focusedIn = null;
-    /** What the screen's status region says for a moment (a fix chosen), until the screen changes. */
+    /** What the screen's status region says for a moment (a fix chosen, a step that failed), until the screen changes: its words, their language, whether it failed. */
     let note = null;
+    let noteLang = null;
+    let noteError = false;
     /** Each fix's check, by the repair's id: its results once run (ADR-1181 decision 3). */
     const checked = new Map();
     for (const [id, part] of [['be-home', 'home'], ['be-source', 'source']]) {
@@ -209,11 +214,8 @@
       return { key, source, adapter, result: result || null, id, name };
     }
 
-    /** Where an export from a screen sends: where Export all's two boxes say (To Il Conto only while connected), files when nothing else. */
-    function destinations() {
-      const ilconto = page.connected && $('be-to-ilconto').checked;
-      return { ilconto, files: $('be-to-files').checked || !ilconto };
-    }
+    /** Where an export from a screen sends: where Export all sends, as chosen in Settings › Updating (To Il Conto only while connected). */
+    const destinations = () => page.chosen();
 
     // ---------- Home ----------
 
@@ -393,7 +395,7 @@
       try {
         checked.set(fixKey(f), await page.ask({ action: 'repair-check', id: f.id, tabId: here.tabId, since: env.since() }));
       } catch (error) {
-        say(words().word(error));
+        say(words().word(error), { error: true });
         return;
       }
       nowFrom = null;
@@ -405,7 +407,7 @@
         const done = await page.ask({ action: 'repair-choose', id: f.id, keep });
         if (done.removed) await env.save(`${f.id}.zip`, { ...done.files, ...done.adapter });
       } catch (error) {
-        say(words().word(error));
+        say(words().word(error), { error: true });
         return;
       }
       checked.delete(fixKey(f));
@@ -423,9 +425,26 @@
     }
 
     /** The screen's status region says `text` for a moment (until the screen shows another subject). */
-    function say(text) {
-      note = text;
-      put($('be-screen-status'), text, words().lang);
+    function say(text, { lang = words().lang, error = false } = {}) {
+      note = text === '' ? null : text;
+      noteLang = lang;
+      noteError = error && note !== null;
+      if (current !== null) drawScreen();
+    }
+
+    /**
+     * The page's status region is the one of the screen shown (the
+     * redesign's constraints: one per screen): the home's, or the source's
+     * screen's, where what failed stays in sight.
+     */
+    function status({ text, lang, error }) {
+      if (current !== null) {
+        say(text, { lang, error });
+        return;
+      }
+      const home = $('be-home-status');
+      put(home, text, lang);
+      home.setAttribute('class', error && text ? 'be-status error' : 'be-status');
     }
 
     /**
@@ -470,9 +489,11 @@
         const line = page.progressOf(state).lines[state.results.indexOf(sub.result)];
         [text, lang] = [`${sub.name}: ${line.text}`, language()];
       }
-      if (note !== null) [text, lang] = [note, t.lang];
+      if (note !== null) [text, lang] = [note, noteLang];
       put(status, text, lang);
-      status.setAttribute('class', kind === 'idle' ? 'be-now-line be-sr-only' : 'be-now-line');
+      let cls = kind === 'idle' && note === null ? 'be-now-line be-sr-only' : 'be-now-line';
+      if (noteError) cls = 'be-now-line be-now-error';
+      status.setAttribute('class', cls);
       if (nowLines !== null) {
         const rows = r.reading ? r.reading.rows : 0;
         const read = rows > 0 ? t.plural('pinned_read', rows) : t('pinned_read_none');
@@ -533,13 +554,6 @@
       $('be-past').replaceChildren(...items);
     }
 
-    /** "Manage this source": Export everything again (confirmed first, ADR-1052) and Remove (with its Undo, on the home). */
-    function drawManage(sub, t) {
-      $('be-manage').hidden = sub.source === null;
-      if (sub.source === null) return;
-      put($('be-again-ask'), t('sources_again_button', { name: sub.name }), t.langOf('sources_again_button'));
-      put($('be-remove'), t('screen_remove', { name: sub.name }), t.langOf('screen_remove'));
-    }
 
     /** The screen of `current`, or the home when it is about nothing any more (a source removed, a tab gone). */
     function drawScreen() {
@@ -557,7 +571,8 @@
       drawNow(sub, t);
       drawResult(sub, t);
       drawHistory(sub, t);
-      drawManage(sub, t);
+      // Remove it, export everything again, its start page: in Settings › Sources (sidepanel/panel.js opens it).
+      $('be-screen-manage-row').hidden = sub.source === null;
     }
 
     /** The screen shown, or the home, as things are now. */
@@ -579,6 +594,8 @@
         resultFrom = null;
         pastFrom = null;
         note = null;
+        noteError = false;
+        put($('be-home-status'), '', words().lang);
       }
       $('be-home').hidden = key !== null;
       $('be-source').hidden = key === null;
@@ -650,9 +667,9 @@
       sources = list;
       draw();
     });
-    // Where a screen's Export sends follows Export all's boxes: said again when they change, or the connection does.
+    // Where a screen's Export sends follows Settings › Updating: said again when it changes, or the connection does.
     page.onSteps(() => draw());
-    for (const id of ['be-to-ilconto', 'be-to-files']) $(id).addEventListener('change', () => draw());
+    page.setStatus(status);
     page.onState((next) => {
       const was = wasRunning;
       wasRunning = next.running === true;
@@ -681,13 +698,6 @@
     $('be-script-details').addEventListener('click', () => {
       const sub = subjectOf(current);
       return page.openDetails(sub.source || { adapter_id: sub.id });
-    });
-    $('be-again-ask').addEventListener('click', () => page.askAgain(subjectOf(current).source));
-    $('be-remove').addEventListener('click', () => {
-      const { source } = subjectOf(current);
-      // Home first, where its Undo is said and focused.
-      show(null, { person: true });
-      return page.removeSource(source);
     });
 
     return {

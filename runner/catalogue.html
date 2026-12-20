@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- Il Conto extension: the catalogue, as Il Conto's (stream X-6; Il Conto's ADR-0996).
+<!-- Il Conto extension: the catalogue, as Il Conto's (stream X-6; Il Conto's ADR-0996): what the repositories
+     list, a developer page; the repositories themselves are in Settings › Catalogue (runner/settings.html).
      Its words are the word tables' (data-i18n, runner/i18n.js), put in as it loads.
      SPDX-License-Identifier: AGPL-3.0-or-later -->
 <html lang="en">
@@ -17,7 +18,13 @@
       <div class="be-logo" aria-hidden="true"></div>
       <h1 data-i18n="catalogue_page_title"></h1>
     </div>
-    <a class="be-link" href="adapters.html" data-i18n="catalogue_adapters_link"></a>
+    <!-- The developer pages, grouped (the redesign of 2026-12-19, step 5): Settings' "For developers" and its pages -->
+    <nav class="be-dev-nav" data-i18n-aria-label="dev_nav_label">
+      <a class="be-link" href="settings.html#developers" data-i18n="dev_nav_settings"></a>
+      <a class="be-link" href="adapters.html" data-i18n="dev_nav_scripts"></a>
+      <a class="be-link" href="catalogue.html" data-i18n="dev_nav_catalogue" aria-current="page"></a>
+      <a class="be-link" href="publish.html" data-i18n="dev_nav_publish"></a>
+    </nav>
   </header>
   <main class="be-body">
     <section class="be-panel be-section" aria-labelledby="be-entries-title">
@@ -45,27 +52,17 @@
       </div>
     </section>
 
-    <div class="be-status" id="be-approve-status" role="status" aria-live="polite"></div>
+    <!-- The page's one status region (runner/catalogue-page.js) -->
+    <div class="be-status" id="be-status" role="status" aria-live="polite"></div>
     <button class="be-action-btn primary" id="be-signin" type="button" hidden></button>
 
-    <section class="be-panel be-section" aria-labelledby="be-repos-title">
-      <h2 class="be-section-title"><span id="be-repos-title" data-i18n="catalogue_repos_title"></span></h2>
-      <p class="be-note" data-i18n="catalogue_repos_note"></p>
-      <p class="be-note" id="be-repos-empty" data-i18n="catalogue_repos_empty" hidden></p>
-      <ul class="be-adapter-list" id="be-repos"></ul>
-      <label class="be-note" for="be-repo-name" data-i18n="catalogue_repo_name"></label>
-      <input type="text" id="be-repo-name" maxlength="80" autocomplete="off">
-      <label class="be-note" for="be-repo-url" data-i18n="catalogue_repo_url"></label>
-      <input type="url" id="be-repo-url" placeholder="https://" autocomplete="off">
-      <label class="be-note" for="be-repo-key" data-i18n="catalogue_repo_key_label"></label>
-      <textarea id="be-repo-key" rows="2" spellcheck="false"></textarea>
-      <button class="be-action-btn secondary" id="be-repo-add" type="button" data-i18n="catalogue_repo_add"></button>
-      <div class="be-status" id="be-repo-status" role="status" aria-live="polite"></div>
-    </section>
+    <p class="be-note"><a class="be-link" href="settings.html#catalogue" data-i18n="catalogue_repos_in_settings"></a></p>
   </main>
+  <footer class="be-build" id="be-build"></footer>
   <script src="locales.js"></script>
   <script src="i18n.js"></script>
   <script src="../vendor/libs/libs.js"></script>
   <script src="catalogue-page.js"></script>
+  <script src="build-info.js"></script>
 </body>
 </html>

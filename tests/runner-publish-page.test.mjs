@@ -39,7 +39,7 @@ function dom(ids) {
   const byId = Object.fromEntries(ids.map((id) => [id, make('div')]));
   return { byId, focused, doc: { getElementById: (id) => byId[id], createElement: make } };
 }
-const IDS = ['be-pub-setup', 'be-pub-prefix', 'be-pub-name', 'be-pub-pass', 'be-pub-pass2', 'be-pub-setup-ok', 'be-pub-import-files', 'be-pub-import-pass', 'be-pub-import-ok', 'be-pub-setup-status',
+const IDS = ['be-status', 'be-pub-setup', 'be-pub-prefix', 'be-pub-name', 'be-pub-pass', 'be-pub-pass2', 'be-pub-setup-ok', 'be-pub-import-files', 'be-pub-import-pass', 'be-pub-import-ok', 'be-pub-setup-status',
   'be-pub-key', 'be-pub-who', 'be-pub-public', 'be-pub-key-change', 'be-pub-export', 'be-pub-old-pass', 'be-pub-new-pass', 'be-pub-new-key-ok', 'be-pub-key-status',
   'be-pub-adapters', 'be-pub-none', 'be-pub-list', 'be-pub-passphrase', 'be-pub-go', 'be-pub-status', 'be-pub-findings', 'be-pub-done', 'be-pub-save', 'be-pub-address', 'be-pub-address-ok', 'be-pub-address-status', 'be-pub-give',
   'be-pub-feedback', 'be-pub-feedback-ok', 'be-gh', 'be-gh-state', 'be-gh-in', 'be-gh-repo', 'be-gh-token', 'be-gh-pass', 'be-gh-signin', 'be-gh-out', 'be-gh-forget', 'be-gh-revoke', 'be-gh-status', 'be-pub-go-github',
@@ -105,7 +105,8 @@ test('not set up: the setup asks for a prefix, a name and the passphrase twice; 
   w.s.all.setup = I18n.fail('prefix_invalid', 'error_publish_prefix', { prefix: 'alice' });
   assert.equal(await w.p.setup(), false);
   assert.match(w.byId['be-pub-setup-status'].textContent, /^alice isn't a prefix you may take/);
-  assert.equal(w.byId['be-pub-setup-status'].attributes.role, 'alert');
+  assert.equal(w.byId['be-pub-setup-status'].attributes.role, undefined, 'no region of its own');
+  assert.match(w.byId['be-status'].textContent, /^alice isn't a prefix you may take/, "the page's one status region");
   w.s.all.setup = SET;
   w.s.all.state = SET;
   assert.equal(await w.p.setup(), true);

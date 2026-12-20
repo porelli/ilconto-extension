@@ -1030,12 +1030,24 @@ test('"Who owns it?": what it says of a published registrant, of each failure, a
   assert.equal(doc.activeElement, byFocus(byId('net'), 'n-not-contacted api.bank.example ask'), "the focus back on the row's button");
   // Without lookups (a page that looks nothing up), no button.
   assert.equal(inNode(byId('net'), 'n-summary').getAttribute('role'), 'status');
-  const bare = ui.createNetworkUi(doc, byId('net'), lookupApi(kept, []), { prefix: 'b', activity, lookups: false, announce: false, select: (k) => ui.runsOf(k, ['test.bank']) });
+  assert.equal(all(byId('net'), (n) => n.className === 'be-owner-said')[0].getAttribute('role'), 'status', 'with no region of the page, the answer its own status');
+  const bare = ui.createNetworkUi(doc, byId('net'), lookupApi(kept, []), { prefix: 'b', activity, lookups: false, say: () => null, select: (k) => ui.runsOf(k, ['test.bank']) });
   await bare.refresh();
   assert.equal(bare.lookups, null);
   assert.equal(all(byId('net'), (n) => n.className === 'be-owner').length, 0);
-  // Not announced (the side panel's screen has its own status): its counts no status.
+  // The page's one status region (the side panel's screen's): its counts no status.
   assert.equal(inNode(byId('net'), 'b-summary').getAttribute('role'), null);
+  // With it, what a lookup says is said there too, named by its domain; under its row, no status of its own.
+  const said = [];
+  const routed = ui.createNetworkUi(doc, byId('net'), lookupApi(kept, [{ ok: false, error: { code: 'busy', message: 'x' } }]), { prefix: 's', activity, say: (t) => said.push(t), select: (k) => ui.runsOf(k, ['test.bank']) });
+  await routed.refresh();
+  await byFocus(byId('net'), 's-blocked tracker.example ask').click();
+  assert.deepEqual(said, [`tracker.example: ${I18n.say('en', 'activity_lookup_asking')}`, `tracker.example: ${I18n.say('en', ui.FAILED.busy)}`]);
+  assert.ok(all(byId('net'), (n) => n.className === 'be-owner-said').every((n) => n.getAttribute('role') === null));
+  assert.equal(ui.lookupText('d.example', { phase: 'idle' }), '');
+  assert.equal(ui.lookupText('d.example', { phase: 'consent', server: 'rdap.example', domain: 'd.example' }), `d.example: ${I18n.say('en', 'activity_lookup_consent', { server: 'rdap.example', domain: 'd.example' })}`);
+  const result = { domain: 'd.example', registrant: 'Example Bank plc', withheld: 'published', registrar: null, registered: null, server: 's.example', at: '2026-11-25T10:00:00.000Z' };
+  assert.equal(ui.lookupText('d.example', { phase: 'done', result }), `d.example: ${ui.ownerLines(result).join(' ')}`);
   assert.equal(ui.slug('a.b c'), 'a-b-c');
 });
 

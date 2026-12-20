@@ -16,9 +16,17 @@
       <div class="be-logo" aria-hidden="true"></div>
       <h1 data-i18n="publish_title"></h1>
     </div>
-    <a class="be-link" href="adapters.html" data-i18n="catalogue_adapters_link"></a>
+    <!-- The developer pages, grouped (the redesign of 2026-12-19, step 5): Settings' "For developers" and its pages -->
+    <nav class="be-dev-nav" data-i18n-aria-label="dev_nav_label">
+      <a class="be-link" href="settings.html#developers" data-i18n="dev_nav_settings"></a>
+      <a class="be-link" href="adapters.html" data-i18n="dev_nav_scripts"></a>
+      <a class="be-link" href="catalogue.html" data-i18n="dev_nav_catalogue"></a>
+      <a class="be-link" href="publish.html" data-i18n="dev_nav_publish" aria-current="page"></a>
+    </nav>
   </header>
   <main class="be-body">
+    <!-- The page's one status region: what the person's last step did, also said beside it (runner/publish-page.js) -->
+    <p class="be-sr-only" id="be-status" role="status" aria-live="polite"></p>
     <section class="be-panel be-section" aria-labelledby="be-pub-about-title">
       <h2 class="be-section-title"><span id="be-pub-about-title" data-i18n="publish_about_title"></span></h2>
       <p class="be-note" data-i18n="publish_about"></p>
@@ -45,7 +53,7 @@
         <input type="password" id="be-pub-import-pass" autocomplete="current-password">
         <button class="be-action-btn secondary" id="be-pub-import-ok" type="button" data-i18n="publish_import_ok"></button>
       </details>
-      <div class="be-status" id="be-pub-setup-status" role="status" aria-live="polite"></div>
+      <div class="be-status" id="be-pub-setup-status"></div>
     </section>
 
     <section class="be-panel be-section" id="be-pub-key" aria-labelledby="be-pub-key-title" hidden>
@@ -69,13 +77,13 @@
       <label class="be-note" for="be-pub-feedback" data-i18n="publish_feedback_label"></label>
       <input type="url" id="be-pub-feedback" placeholder="https://" autocomplete="off">
       <button class="be-action-btn secondary" id="be-pub-feedback-ok" type="button" data-i18n="publish_feedback_ok"></button>
-      <div class="be-status" id="be-pub-key-status" role="status" aria-live="polite"></div>
+      <div class="be-status" id="be-pub-key-status"></div>
     </section>
 
     <section class="be-panel be-section" id="be-gh" aria-labelledby="be-gh-title" hidden>
       <h2 class="be-section-title"><span id="be-gh-title" data-i18n="github_title"></span></h2>
       <p class="be-note" data-i18n="github_note"></p>
-      <p class="be-note" id="be-gh-state" role="status"></p>
+      <p class="be-note" id="be-gh-state"></p>
       <div id="be-gh-in">
         <label class="be-note" for="be-gh-repo" data-i18n="github_repo_label"></label>
         <input type="text" id="be-gh-repo" placeholder="owner/repository" autocomplete="off" spellcheck="false">
@@ -89,7 +97,7 @@
         <button class="be-action-btn secondary" id="be-gh-forget" type="button" data-i18n="github_forget"></button>
         <a class="be-link" id="be-gh-revoke" href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener" data-i18n="github_revoke"></a>
       </div>
-      <div class="be-status" id="be-gh-status" role="status" aria-live="polite"></div>
+      <div class="be-status" id="be-gh-status"></div>
     </section>
 
     <section class="be-panel be-section" id="be-pub-adapters" aria-labelledby="be-pub-adapters-title" hidden>
@@ -103,7 +111,7 @@
         <button class="be-action-btn primary" id="be-pub-go" type="button" data-i18n="publish_go"></button>
         <button class="be-action-btn secondary" id="be-pub-go-github" type="button" data-i18n="github_publish" hidden></button>
       </div>
-      <div class="be-status" id="be-pub-status" role="status" aria-live="polite"></div>
+      <div class="be-status" id="be-pub-status"></div>
       <ul class="be-adapter-list" id="be-pub-findings"></ul>
     </section>
 
@@ -114,7 +122,7 @@
       <label class="be-note" for="be-pub-address" data-i18n="publish_address_label"></label>
       <input type="url" id="be-pub-address" placeholder="https://" autocomplete="off">
       <button class="be-action-btn secondary" id="be-pub-address-ok" type="button" data-i18n="publish_address_ok"></button>
-      <div class="be-status" id="be-pub-address-status" role="status" aria-live="polite"></div>
+      <div class="be-status" id="be-pub-address-status"></div>
       <pre id="be-pub-give" hidden></pre>
     </section>
 
@@ -151,10 +159,11 @@
           <button class="be-action-btn secondary" id="be-sub-save" type="button" data-i18n="submit_save"></button>
         </div>
       </div>
-      <div class="be-status" id="be-sub-status" role="status" aria-live="polite"></div>
+      <div class="be-status" id="be-sub-status"></div>
       <ul class="be-adapter-list" id="be-sub-findings"></ul>
     </section>
   </main>
+  <footer class="be-build" id="be-build"></footer>
   <script src="locales.js"></script>
   <script src="i18n.js"></script>
   <script src="../vendor/libs/libs.js"></script>
@@ -167,5 +176,6 @@
   <script src="publishing.js"></script>
   <script src="submit.js"></script>
   <script src="publish-page.js"></script>
+  <script src="build-info.js"></script>
 </body>
 </html>

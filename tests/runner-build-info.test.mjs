@@ -61,14 +61,20 @@ test('in its page the file shows the build, through browser or chrome', async ()
   }
 });
 
-test('the popup, the side panel and the Details page end with the build line and load its script', () => {
-  for (const [page, src] of [['runner/popup.html', 'build-info.js'], ['runner/adapter-details.html', 'build-info.js'], ['sidepanel/panel.html', '../runner/build-info.js']]) {
-    const html = fs.readFileSync(path.join(ROOT, page), 'utf8');
+test('the developer pages end with the build line and load its script; Settings shows it under For developers; the popup and the panel no more', () => {
+  const read = (page) => fs.readFileSync(path.join(ROOT, page), 'utf8');
+  for (const page of ['runner/adapters.html', 'runner/catalogue.html', 'runner/publish.html', 'runner/build.html', 'runner/adapter-details.html']) {
+    const html = read(page);
     // The last element of the body but the scripts, after the page's main.
     const body = html.slice(html.indexOf('</main>') + '</main>'.length, html.indexOf('</body>')).trim().split('\n').map((l) => l.trim()).filter(Boolean);
     assert.equal(body[0], '<footer class="be-build" id="be-build"></footer>', page);
     assert.ok(body.slice(1).every((l) => /^<script src="[^"]+"><\/script>$/.test(l)), page);
-    assert.equal(body.at(-1), `<script src="${src}"></script>`, page);
+    assert.equal(body.at(-1), '<script src="build-info.js"></script>', page);
   }
-  assert.match(fs.readFileSync(path.join(ROOT, 'sidepanel/panel.css'), 'utf8'), /\.be-build \{[^}]*font-size: 11px;[^}]*color: var\(--faint\)/, 'a grey of 4.5:1 at least on the ground');
+  const settings = read('runner/settings.html');
+  assert.ok(settings.indexOf('id="be-build"') > settings.indexOf('id="developers"'), "Settings' For developers");
+  assert.match(settings, /<script src="build-info\.js"><\/script>\n<\/body>/);
+  for (const page of ['runner/popup.html', 'sidepanel/panel.html']) assert.doesNotMatch(read(page), /be-build"|build-info\.js/, page);
+  assert.match(read('sidepanel/panel.css'), /\.be-build \{[^}]*font-size: 11px;[^}]*color: var\(--faint\)/, 'a grey of 4.5:1 at least on the ground');
+  assert.match(read('runner/settings.css'), /\.be-settings-build \{[^}]*color: var\(--faint\)/);
 });

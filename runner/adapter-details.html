@@ -17,12 +17,20 @@
       <div class="be-logo" aria-hidden="true"></div>
       <span class="be-brand-title" data-i18n="ext_title"></span>
     </div>
-    <a class="be-link" href="adapters.html" data-i18n="details_adapters_link"></a>
+    <!-- The developer pages, grouped (the redesign of 2026-12-19, step 5): Settings' "For developers" and its pages -->
+    <nav class="be-dev-nav" data-i18n-aria-label="dev_nav_label">
+      <a class="be-link" href="settings.html#developers" data-i18n="dev_nav_settings"></a>
+      <a class="be-link" href="adapters.html" data-i18n="dev_nav_scripts"></a>
+      <a class="be-link" href="catalogue.html" data-i18n="dev_nav_catalogue"></a>
+      <a class="be-link" href="publish.html" data-i18n="dev_nav_publish"></a>
+    </nav>
   </header>
   <main class="be-body">
     <div id="be-waiting-host" hidden></div>
     <h1 id="be-title" class="be-details-title" data-i18n="details_heading"></h1>
-    <p id="be-state" role="status" data-i18n="details_reading"></p>
+    <!-- The page's one status region: what the person's last step did, also said beside it (runner/adapter-details.js) -->
+    <p class="be-sr-only" id="be-status" role="status" aria-live="polite"></p>
+    <p id="be-state" data-i18n="details_reading"></p>
     <p id="be-back" hidden><a class="be-link" href="adapters.html" data-i18n="details_back"></a></p>
     <div id="be-details" hidden>
       <!-- What it does first, then its last run in short (the usability assessment's design B, approved 2026-11-29) -->
@@ -115,7 +123,7 @@
           <button class="be-action-btn primary" id="be-again-yes" type="button" data-i18n="details_again_yes"></button>
           <button class="be-link" id="be-again-no" type="button" data-i18n="details_cancel"></button>
         </div>
-        <p class="be-note" id="be-export-status" role="status" aria-live="polite"></p>
+        <p class="be-note" id="be-export-status"></p>
       </section>
 
       <!-- Who made it and the digests, beside its code (design B) -->
@@ -133,7 +141,7 @@
         <div class="be-row">
           <button class="be-action-btn secondary" id="be-code-copy" type="button" data-i18n="details_copy"></button>
         </div>
-        <p class="be-note" id="be-code-status" role="status" aria-live="polite"></p>
+        <p class="be-note" id="be-code-status"></p>
         <details class="be-code-fold" id="be-code-fold">
           <summary id="be-code-show"></summary>
           <pre class="be-code" id="be-code" tabindex="0" role="group" aria-labelledby="be-code-title"><code id="be-code-text"></code></pre>

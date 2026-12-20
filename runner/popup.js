@@ -21,10 +21,10 @@
 //   "Open the panel" (no pause, no domains, nothing of another site, but
 //   Resume when it is paused everywhere);
 // - not connected, there: "Connect to your Il Conto first" and "Set up",
-//   which opens the panel at Your Il Conto.
+//   which opens Settings at Your Il Conto (runner/settings.html, step 5).
 // No Export all here (the user's choice of 2026-12-19): the panel's home has
 // it, one click away from "Open the panel". An export started anywhere (here,
-// a panel, the sources page) is followed here from the background's word
+// a panel, in its window or a tab) is followed here from the background's word
 // (runner/live-line.js's EXPORT_KEY). Showing the site's last run is seeing
 // its notice: the badge's "!" goes. Above it all, when the popup and the
 // background run different builds, "Reload the extension"
@@ -38,7 +38,7 @@
 
   /** How often the popup asks how an export goes while one runs (runner/export-page.js's FOLLOW_MS). */
   const FOLLOW_MS = 700;
-  /** Where Export all's choice of where it sends is kept, for the panel and the sources page (runner/export-page.js's OUTPUTS_KEY). */
+  /** Where Export all's choice of where it sends is kept, for the panel and Settings (runner/export-page.js's OUTPUTS_KEY). */
   const OUTPUTS_KEY = 'ilconto.outputs';
 
   /**
@@ -142,6 +142,11 @@
       else await api.sidePanel.open({ windowId: tab.windowId });
     }
 
+    /** "Set up": Settings in a tab, at Your Il Conto (where it connects). */
+    async function openSettings() {
+      await api.tabs.create({ url: api.runtime.getURL('runner/settings.html#ilconto'), active: true });
+    }
+
     /** "Export <name>": the source exported alone, where Export all sends. */
     async function exportSource(a) {
       await ask({ action: 'export-all', keys: [a.key], ...destinations() });
@@ -237,8 +242,8 @@
       if (from !== nowFrom) {
         nowFrom = from;
         readLine = null;
-        // Not connected: "Set up" opens the panel, where Your Il Conto connects.
-        $('be-popup-now').replaceChildren(...(connected ? [] : [button('popup_set_up', () => openPanel(), 'be-action-btn primary', { id: 'be-popup-setup', 'aria-label': t('popup_set_up_label') })]));
+        // Not connected: "Set up" opens Settings, where Your Il Conto connects.
+        $('be-popup-now').replaceChildren(...(connected ? [] : [button('popup_set_up', () => openSettings(), 'be-action-btn primary', { id: 'be-popup-setup', 'aria-label': t('popup_set_up_label') })]));
       }
       $('be-open-panel').hidden = !connected;
       $('be-open-panel').setAttribute('class', 'be-action-btn primary');
@@ -375,6 +380,8 @@
       follow,
       destinations,
       openPanel,
+      openSettings,
+      say,
       render: pause.render,
       pause: pause.pause,
       resume: pause.resume,
@@ -399,7 +406,7 @@
     // The popup's static words (its data-i18n keys).
     root.IlContoI18n.localize(root.document, language);
     // The pause, folded under "Pause..." as on the panel's screen: its controls alone (the popup has the rest), no Details (the panel's).
-    const pause = root.IlContoPauseUi.createPauseUi(root.document, root.document.getElementById('be-pause-host'), api, { embedded: true, bare: true, details: false, language });
+    const pause = root.IlContoPauseUi.createPauseUi(root.document, root.document.getElementById('be-pause-host'), api, { embedded: true, bare: true, details: false, language, say: (text) => root.IlContoPopup.say(text) });
     // "Reload the extension" when the background runs another build (finding #15 of 2026-11-29).
     const stale = root.IlContoStaleUi.mount(root);
     root.IlContoPopupStale = stale.ui;

@@ -215,19 +215,19 @@ test("on a page it doesn't run on: connected, nothing to do there, the sources a
     api.answers['export-sources'] = [];
     api.answers['export-state'] = IDLE;
     await p.show({ id: 7, windowId: 3 });
-    assert.equal(text(byId('be-popup-count')), 'No sources yet: add them in the panel.');
+    assert.equal(text(byId('be-popup-count')), 'No sources yet: add them in Settings.');
     // Paused everywhere: Resume there too.
     api.answers['pause-state'] = { host: 'driver.example', site: null, paused: { scope: 'everywhere', until: 'resume' }, notice: null, other: null };
     await p.show({ id: 7, windowId: 3 });
     assert.equal(byId('be-popup-pause').hidden, false);
-    // Not connected: connect first, Set up (the panel, at Your Il Conto); no Open the panel beside it.
+    // Not connected: connect first, Set up (Settings in a tab, at Your Il Conto); no Open the panel beside it.
     api.answers['ilconto-state'] = { connected: false, url: null };
     await p.show({ id: 7, windowId: 3 });
     assert.deepEqual([text(byId('be-popup-off-text')), byId('be-popup-count').hidden, byId('be-open-panel').hidden, text(byId('be-popup-chip'))], ['Connect to your Il Conto first.', true, true, 'Not connected']);
     const [setUp] = buttonsOf(byId('be-popup-now'));
-    assert.deepEqual([text(setUp), setUp.getAttribute('aria-label')], ['Set up', 'Set up: connect to your Il Conto in the panel']);
+    assert.deepEqual([text(setUp), setUp.getAttribute('aria-label')], ['Set up', 'Set up: connect to your Il Conto in Settings']);
     await setUp.click();
-    assert.deepEqual(api.sent.at(-1), firefox ? ['sidebar'] : ['sidePanel', { windowId: 3 }]);
+    assert.deepEqual(api.sent.at(-1), ['tab', { url: 'chrome-extension://ext/runner/settings.html#ilconto', active: true }]);
   }
 });
 

@@ -18,7 +18,7 @@ const activityUi = load('runner/activity-ui.js');
 const { progressInput } = load('runner/export-page.js');
 
 const IDS = ['be-home', 'be-home-list', 'be-home-build', 'be-source', 'be-back', 'be-screen-of', 'be-screen-name', 'be-screen-status', 'be-now', 'be-result',
-  'be-screen-pause', 'be-tab-now', 'be-past-title', 'be-past', 'be-script-details', 'be-manage', 'be-again-ask', 'be-remove', 'be-to-ilconto', 'be-to-files'];
+  'be-screen-pause', 'be-tab-now', 'be-past-title', 'be-past', 'be-script-details', 'be-screen-manage-row', 'be-screen-manage', 'be-home-status'];
 
 const NOW = Date.parse('2026-12-20T10:01:20Z');
 const ROW = (key, name, last = null) => ({ key, name, kind: 'adapter', outputs: ['transactions'], countries: ['CA'], places: ['extension'], sign_in_url: 'https://bank.example/', sign_in_when: 'signed_out', last_run: last, updating: false });
@@ -39,7 +39,7 @@ const buttonsOf = (node) => all(node).filter((n) => n.tagName === 'BUTTON');
 const find = (node, fn) => all(node).find((n) => n.getAttribute && fn(n));
 
 /** The sources page, faked: what the screens are told and ask, what it was asked to do. */
-function fakePage({ connected = true, answers = {}, list = [] } = {}) {
+function fakePage({ connected = true, answers = {}, list = [], to = { ilconto: false, files: true } } = {}) {
   const asked = [];
   const did = [];
   const told = { state: [], sources: [], ended: [], steps: [] };
@@ -77,6 +77,12 @@ function fakePage({ connected = true, answers = {}, list = [] } = {}) {
     onSources: (fn) => told.sources.push(fn),
     onSteps: (fn) => told.steps.push(fn),
     onEnded: (fn) => told.ended.push(fn),
+    /** Where Export all sends (Settings › Updating's choice). */
+    to,
+    chosen: () => page.to,
+    /** The page's one status region, routed by the screens to the one shown. */
+    status: null,
+    setStatus: (fn) => { page.status = fn; },
   };
   page.goButton = (r) => made(globalThis.doc, 'Go to its tab', () => did.push(['front', r.key]));
   page.skipButton = (r) => made(globalThis.doc, 'Skip this one', () => did.push(['skip', r.key]));
@@ -90,8 +96,6 @@ function fakePage({ connected = true, answers = {}, list = [] } = {}) {
 function mount(page, { lang = 'en', storage = null, network = null, ...extra } = {}) {
   const { doc, body } = fakeDom(IDS);
   globalThis.doc = doc;
-  doc.getElementById('be-to-files').checked = true;
-  doc.getElementById('be-to-ilconto').checked = false;
   const ui = screens.createPanelSources(doc, {
     page, pages, pagesUi: { ...pagesUi, languageOf: () => pages.language(lang), timeZone: () => 'UTC' }, activity, activityUi, network, storage,
     language: () => I18n.language(lang), now: () => NOW, ...extra,
@@ -156,31 +160,19 @@ test("a source's screen when nothing runs: Export <name> where Export all sends,
   assert.deepEqual($('be-result').children.map(text), [pages.lastRun('en', signedOut.row.last_run, 'UTC').text, 'Sent 2026-12-19T10:00:00Z']);
   // Its status region says nothing while nothing changed; not the tab's site: no pause, no "This tab now".
   assert.deepEqual([text($('be-screen-status')), $('be-screen-status').getAttribute('class'), $('be-screen-pause').hidden, $('be-tab-now').hidden], ['', 'be-now-line be-sr-only', true, true]);
-  // Manage: Export everything again, Remove (home first, with its Undo there).
-  assert.deepEqual([$('be-manage').hidden, text($('be-again-ask')), text($('be-remove'))], [false, 'Export everything again from Example Bank', 'Remove Example Bank from your sources']);
-  await $('be-again-ask').click();
+  // Manage: in Settings › Sources (Export everything again, Remove, Add sources are there); its Details here.
+  assert.equal($('be-screen-manage-row').hidden, false);
   await $('be-script-details').click();
-  await $('be-remove').click();
-  assert.deepEqual(page.did.slice(4), [['again', 'bundled:bank'], ['details', 'bank'], ['remove', 'bundled:bank']]);
-  assert.equal(ui.current, null);
-  // Connected, to Il Conto and files as Export all's boxes say; a store's first export says where it starts.
-  const store = mount(fakePage(), {});
+  assert.deepEqual(page.did.slice(4), [['details', 'bank']]);
+  // Connected, to Il Conto and files as Settings › Updating says; a store's first export says where it starts.
+  const store = mount(fakePage({ to: { ilconto: true, files: true } }), {});
   store.sources([source('store', 'Example Store', null, { start: { day: '2026-11-27' } })]);
-  store.$('be-to-ilconto').checked = true;
   store.ui.show('bundled:store');
   const goes = (m) => text(find(m.$('be-now'), (n) => (n.getAttribute('class') || '').includes('be-screen-goes')));
   assert.equal(goes(store), I18n.say('en', 'screen_goes_both'));
   assert.equal(text(find(store.$('be-now'), (n) => n.getAttribute('data-line') === 'start')), 'From 2026-11-27 for Example Store');
-  store.$('be-to-files').checked = false;
   store.ui.draw();
-  assert.equal(goes(store), I18n.say('en', 'screen_goes_ilconto'));
-  assert.deepEqual(store.ui.destinations(), { ilconto: true, files: false });
-  // Not connected: files, whatever the box says.
-  const off = fakePage({ connected: false });
-  const o = mount(off);
-  o.$('be-to-ilconto').checked = true;
-  o.$('be-to-files').checked = false;
-  assert.deepEqual(o.ui.destinations(), { ilconto: false, files: true });
+  assert.deepEqual(store.ui.destinations(), { ilconto: true, files: true });
   // An export that fails says why where the page says errors.
   page.exportThese = async () => { throw new Error('busy now'); };
   sources([signedOut]);
@@ -216,7 +208,7 @@ test('a supported site not yet a source: "Add and export" (added on this tab\'s 
     ['Add and export', 'be-action-btn primary', 'Add and export: Example Shop'], ['Just this once', 'be-action-btn be-quiet', 'Just this once: export Example Shop without adding it'],
   ]);
   // The tab's site: its pause and "This tab now" on its screen; its last run in the shared words.
-  assert.deepEqual([$('be-screen-pause').hidden, $('be-tab-now').hidden, $('be-manage').hidden], [false, false, true]);
+  assert.deepEqual([$('be-screen-pause').hidden, $('be-tab-now').hidden, $('be-screen-manage-row').hidden], [false, false, true]);
   assert.deepEqual($('be-result').children.map(text), ['Not run yet']);
   await once.click();
   assert.deepEqual(page.did, [['here', { tabId: 7, adapter: { kind: 'bundled', id: 'shop' }, ilconto: false, files: true }]]);
@@ -436,7 +428,7 @@ test('ended: the shared line with what the extension adds, said once; what was b
   // A run of no source or site of the tab any more (just this once, elsewhere): its result alone, nothing to start.
   state({ running: false, started_at: 'b', results: [{ ...result(source('gone', 'Gone Shop')), status: 'failed' }] });
   ui.show('bundled:gone');
-  assert.deepEqual([text($('be-screen-name')), buttonsOf($('be-now')).length, $('be-manage').hidden], ['Gone Shop', 0, true]);
+  assert.deepEqual([text($('be-screen-name')), buttonsOf($('be-now')).length, $('be-screen-manage-row').hidden], ['Gone Shop', 0, true]);
   state({ running: false, started_at: 'c', results: [{ ...result(source('gone', 'Gone Shop')), status: 'waiting' }] });
   ui.show('bundled:gone');
   assert.deepEqual($('be-result').children.map(text), ['Not run yet']);
@@ -587,22 +579,22 @@ test("a source Il Conto has no run of (files saved, not connected): its line and
   assert.equal(line(), pages.lastRun('en', BANK.row.last_run, 'UTC').text);
 });
 
-test("a screen says again where its Export sends when Export all's boxes change, or the connection does", () => {
+test("a screen says again where its Export sends when Settings › Updating's choice changes, or the connection does", () => {
   const page = fakePage();
   const { $, ui, sources } = mount(page);
   sources([BANK]);
   ui.show('bundled:bank');
   const goes = () => text(find($('be-now'), (n) => (n.getAttribute('class') || '').includes('be-screen-goes')));
   assert.equal(goes(), I18n.say('en', 'screen_goes_files'));
-  // Ticked by the person: a change.
-  $('be-to-ilconto').checked = true;
-  $('be-to-ilconto').listeners.change.forEach((fn) => fn());
+  // Chosen in Settings (told with the steps): a change.
+  page.to = { ilconto: true, files: true };
+  page.told.steps.forEach((fn) => fn({ connect: true }));
   assert.equal(goes(), I18n.say('en', 'screen_goes_both'));
-  $('be-to-files').checked = false;
-  $('be-to-files').listeners.change.forEach((fn) => fn());
+  page.to = { ilconto: true, files: false };
+  page.told.steps.forEach((fn) => fn({ connect: true }));
   assert.equal(goes(), I18n.say('en', 'screen_goes_ilconto'));
-  // Set by the page (the connection known, the choice kept elsewhere): told with its steps.
-  page.connected = false;
+  // The connection gone: files.
+  page.to = { ilconto: false, files: true };
   page.told.steps.forEach((fn) => fn({ connect: false }));
   assert.equal(goes(), I18n.say('en', 'screen_goes_files'));
 });
@@ -649,4 +641,30 @@ test("the tab's lead site script: a source first, else the one that ran here las
   assert.equal(screens.leadOf({ adapters: [one('a'), one('b')] }, { runs: {} }).id, 'a', 'none ran: the first');
   assert.equal(screens.leadOf({ adapters: [one('a'), one('b', { source: true })] }, kept).id, 'b', 'a source first');
   assert.equal(screens.leadOf({ adapters: [] }), null);
+});
+
+test("one status region per screen (the redesign's constraints): what the page says goes to the home's, or the screen's shown, an error in sight; moving on clears it", () => {
+  const page = fakePage();
+  const { $, ui, sources } = mount(page);
+  sources([BANK]);
+  // On the home: its own region, an error marked so.
+  page.status({ text: 'Connected to https://money.example.', lang: 'en', error: false });
+  assert.deepEqual([text($('be-home-status')), $('be-home-status').getAttribute('class'), $('be-home-status').getAttribute('lang')], ['Connected to https://money.example.', 'be-status', 'en']);
+  page.status({ text: 'busy now', lang: 'fr', error: true });
+  assert.deepEqual([text($('be-home-status')), $('be-home-status').getAttribute('class'), $('be-home-status').getAttribute('lang')], ['busy now', 'be-status error', 'fr']);
+  // A screen: the home's cleared; what is said there in its region, in sight while it says it.
+  ui.show('bundled:bank');
+  assert.equal(text($('be-home-status')), '');
+  assert.equal($('be-screen-status').getAttribute('class'), 'be-now-line be-sr-only');
+  page.status({ text: 'tracker.example: Asking…', lang: 'en', error: false });
+  assert.deepEqual([text($('be-screen-status')), $('be-screen-status').getAttribute('class')], ['tracker.example: Asking…', 'be-now-line']);
+  page.status({ text: 'the extension was refused', lang: 'en', error: true });
+  assert.deepEqual([text($('be-screen-status')), $('be-screen-status').getAttribute('class')], ['the extension was refused', 'be-now-line be-now-error']);
+  page.status({ text: '', lang: 'en', error: true });
+  assert.deepEqual([text($('be-screen-status')), $('be-screen-status').getAttribute('class')], ['', 'be-now-line be-sr-only']);
+  // Back home: the screen's note forgotten.
+  page.status({ text: 'x', lang: 'en', error: true });
+  ui.show(null);
+  ui.show('bundled:bank');
+  assert.equal(text($('be-screen-status')), '');
 });

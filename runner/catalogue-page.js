@@ -15,6 +15,13 @@
 // popup's, the side panel's and Details' "Review" of an update waiting for
 // approval, Design C), it opens that entry's approval at once. Its words
 // are the extension's tables' (runner/i18n.js), in the page's language.
+//
+// Two pages share it (the redesign of 2026-12-19, step 5): the
+// repositories, by address and key, are Settings › Catalogue's
+// (runner/settings.html); what they list, its approvals and copies, the
+// developer pages' catalogue (runner/catalogue.html). Each part works where
+// its page has its elements, and both say what happened in the page's one
+// status region (`#be-status`).
 (function (root, factory) {
   const api = factory(root.IlContoI18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -231,12 +238,13 @@
     let pending = null;
     let copied = null;
 
-    function status(id, text, kind) {
-      const el = $(id);
+    /** The page's one status region says `text` (`kind`: 'error', 'success' or ''). */
+    function status(text, kind) {
+      const el = $('be-status');
       el.textContent = text;
       el.className = `be-status ${kind}`;
-      el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
     }
+    const has = (id) => Boolean($(id));
 
     function button(text, label, onClick, className = 'be-link') {
       const b = make('button', { type: 'button', className, textContent: text });
@@ -274,7 +282,7 @@
       $('be-repo-url').value = repo.url;
       $('be-repo-key').value = '';
       $('be-repo-key').focus();
-      status('be-repo-status', t('catalogue_readd_note', { name: repo.name }), '');
+      status(t('catalogue_readd_note', { name: repo.name }), '');
       return repo;
     }
 
@@ -312,13 +320,18 @@
       return li;
     }
 
+    /** The repositories (Settings' part) and what they list (the developer pages' part), where the page has them. */
     async function refresh() {
       const repos = await ask({ action: 'catalogue-repositories' });
-      $('be-repos').replaceChildren(...repos.map(repositoryItem));
-      $('be-repos-empty').hidden = repos.length > 0;
-      const entries = await ask({ action: 'catalogue-entries' });
-      $('be-entries').replaceChildren(...entries.map(entryItem));
-      $('be-entries-empty').hidden = entries.length > 0;
+      if (has('be-repos')) {
+        $('be-repos').replaceChildren(...repos.map(repositoryItem));
+        $('be-repos-empty').hidden = repos.length > 0;
+      }
+      const entries = has('be-entries') ? await ask({ action: 'catalogue-entries' }) : [];
+      if (has('be-entries')) {
+        $('be-entries').replaceChildren(...entries.map(entryItem));
+        $('be-entries-empty').hidden = entries.length > 0;
+      }
       return { repos, entries };
     }
 
@@ -328,13 +341,13 @@
       try {
         host = new URL(url).host;
       } catch {
-        status('be-repo-status', t('catalogue_repo_not_url'), 'error');
+        status(t('catalogue_repo_not_url'), 'error');
         return false;
       }
       const wanted = { origins: [`https://${host}/*`] };
       const granted = (await api.permissions.contains(wanted)) || (await api.permissions.request(wanted));
       if (!granted) {
-        status('be-repo-status', t('catalogue_repo_permission', { host }), 'error');
+        status(t('catalogue_repo_permission', { host }), 'error');
         return false;
       }
       let repo;
@@ -344,10 +357,10 @@
           : await ask({ action: 'catalogue-repository-add', name: $('be-repo-name').value, url, publicKey: $('be-repo-key').value });
         readding = null;
       } catch (error) {
-        status('be-repo-status', t('catalogue_not_added', { error: why(error) }), 'error');
+        status(t('catalogue_not_added', { error: why(error) }), 'error');
         return false;
       }
-      status('be-repo-status', t('catalogue_repo_added', { name: repo.name }), 'success');
+      status(t('catalogue_repo_added', { name: repo.name }), 'success');
       await refreshRepository(repo);
       return true;
     }
@@ -358,9 +371,9 @@
         const parts = [t.plural('catalogue_refreshed', got.entries, { name: repo.name })];
         for (const u of got.updated) parts.push(updatedText(u, t));
         if (got.problems.length > 0) parts.push(t('catalogue_left_out', { problems: got.problems.join('; ') }));
-        status('be-repo-status', parts.join(' '), got.problems.length > 0 ? 'error' : 'success');
+        status(parts.join(' '), got.problems.length > 0 ? 'error' : 'success');
       } catch (error) {
-        status('be-repo-status', t('catalogue_not_refreshed', { name: repo.name, error: why(error) }), 'error');
+        status(t('catalogue_not_refreshed', { name: repo.name, error: why(error) }), 'error');
       }
       await refresh();
     }
@@ -369,7 +382,7 @@
       const { origins: release } = await ask({ action: 'catalogue-repository-remove', id: repo.id });
       // The browser's leave to reach its host goes back, unless the browser keeps it (a host the extension always reaches).
       if (release.length > 0) await api.permissions.remove({ origins: release }).catch(() => false);
-      status('be-repo-status', t('catalogue_repo_removed', { name: repo.name }), 'success');
+      status(t('catalogue_repo_removed', { name: repo.name }), 'success');
       await refresh();
     }
 
@@ -399,11 +412,11 @@
       } catch (error) {
         pending = null;
         showApproval(null);
-        status('be-approve-status', t('catalogue_not_added', { error: why(error) }), 'error');
+        status(t('catalogue_not_added', { error: why(error) }), 'error');
         return null;
       }
       showApproval(approval(pending, t));
-      status('be-approve-status', '', '');
+      status('', '');
       return pending;
     }
 
@@ -417,7 +430,7 @@
       if (pending === null) return false;
       const seen = pending;
       if (!(await allowed(seen.hosts))) {
-        status('be-approve-status', t('catalogue_needs_reach', { name: seen.name, hosts: list(seen.hosts) }), 'error');
+        status(t('catalogue_needs_reach', { name: seen.name, hosts: list(seen.hosts) }), 'error');
         return false;
       }
       try {
@@ -429,14 +442,14 @@
           replace: seen.replaces !== null,
         });
       } catch (error) {
-        status('be-approve-status', t('catalogue_not_added', { error: why(error) }), 'error');
+        status(t('catalogue_not_added', { error: why(error) }), 'error');
         return false;
       }
       pending = null;
       showApproval(null);
       const institution = seen.institutions[0];
       const done = { name: seen.name, version: seen.version, institution: institution.name };
-      status('be-approve-status', seen.update !== null ? t('catalogue_done_updated', done) : t('catalogue_done_added', done), 'success');
+      status(seen.update !== null ? t('catalogue_done_updated', done) : t('catalogue_done_added', done), 'success');
       const signIn = $('be-signin');
       signIn.textContent = t('catalogue_sign_in', { institution: institution.name });
       signIn.dataset.url = `https://${institution.domain}/`;
@@ -448,7 +461,7 @@
     function cancel() {
       pending = null;
       showApproval(null);
-      status('be-approve-status', '', '');
+      status('', '');
     }
 
     /** "Copy as a new adapter": the copy's files, and what adding it locally lets it do. */
@@ -461,7 +474,7 @@
       } catch (error) {
         copied = null;
         $('be-copy').hidden = true;
-        status('be-approve-status', t('catalogue_not_copied', { error: why(error) }), 'error');
+        status(t('catalogue_not_copied', { error: why(error) }), 'error');
         return null;
       }
       const r = copied.review;
@@ -476,7 +489,7 @@
       if (r.update !== null) lines.unshift(t('catalogue_copy_replaces', { version: r.update.version }));
       $('be-copy-lines').replaceChildren(...lines.map((l) => make('li', { textContent: l })));
       $('be-copy').hidden = false;
-      status('be-approve-status', '', '');
+      status('', '');
       return copied;
     }
 
@@ -484,16 +497,16 @@
       if (copied === null) return false;
       const { review: r } = copied;
       if (!(await allowed(r.hosts))) {
-        status('be-approve-status', t('catalogue_copy_needs_reach', { hosts: list(r.hosts) }), 'error');
+        status(t('catalogue_copy_needs_reach', { hosts: list(r.hosts) }), 'error');
         return false;
       }
       try {
         await ask({ action: 'adapter-install', manifest: copied.manifest, source: copied.source, json: copied.files['adapter.json'], approved: [...r.hosts, ...r.grants] });
       } catch (error) {
-        status('be-approve-status', t('catalogue_not_added', { error: why(error) }), 'error');
+        status(t('catalogue_not_added', { error: why(error) }), 'error');
         return false;
       }
-      status('be-approve-status', t('catalogue_copy_added', { id: copied.id }), 'success');
+      status(t('catalogue_copy_added', { id: copied.id }), 'success');
       return true;
     }
 
@@ -531,14 +544,16 @@
       return got;
     }
 
-    $('be-repo-add').addEventListener('click', () => addRepository());
-    $('be-approve-ok').addEventListener('click', () => approve());
-    $('be-approve-cancel').addEventListener('click', () => cancel());
-    // Escape closes the dialog: the approval is cancelled.
-    $('be-approve').addEventListener('cancel', () => cancel());
-    $('be-signin').addEventListener('click', () => api.tabs.create({ url: $('be-signin').dataset.url }));
-    $('be-copy-add').addEventListener('click', () => addCopy());
-    $('be-copy-save').addEventListener('click', () => saveCopy());
+    if (has('be-repo-add')) $('be-repo-add').addEventListener('click', () => addRepository());
+    if (has('be-entries')) {
+      $('be-approve-ok').addEventListener('click', () => approve());
+      $('be-approve-cancel').addEventListener('click', () => cancel());
+      // Escape closes the dialog: the approval is cancelled.
+      $('be-approve').addEventListener('cancel', () => cancel());
+      $('be-signin').addEventListener('click', () => api.tabs.create({ url: $('be-signin').dataset.url }));
+      $('be-copy-add').addEventListener('click', () => addCopy());
+      $('be-copy-save').addEventListener('click', () => saveCopy());
+    }
     return { refresh, openReview, addRepository, readd, refreshRepository, removeRepository, review, approve, cancel, copy, addCopy, saveCopy };
   }
 

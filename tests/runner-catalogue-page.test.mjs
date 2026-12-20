@@ -35,8 +35,8 @@ function dom(ids) {
   const body = make('body');
   return { byId, body, make, doc: { getElementById: (id) => byId[id], createElement: make, body, querySelectorAll: () => [] } };
 }
-const IDS = ['be-repos', 'be-repos-empty', 'be-entries', 'be-entries-empty', 'be-repo-name', 'be-repo-url', 'be-repo-key', 'be-repo-add', 'be-repo-status',
-  'be-approve', 'be-approve-lines', 'be-approve-ok', 'be-approve-cancel', 'be-approve-status', 'be-signin', 'be-copy', 'be-copy-lines', 'be-copy-add', 'be-copy-save'];
+const IDS = ['be-repos', 'be-repos-empty', 'be-entries', 'be-entries-empty', 'be-repo-name', 'be-repo-url', 'be-repo-key', 'be-repo-add', 'be-status',
+  'be-approve', 'be-approve-lines', 'be-approve-ok', 'be-approve-cancel', 'be-signin', 'be-copy', 'be-copy-lines', 'be-copy-add', 'be-copy-save'];
 
 const NONE = { hosts: [], capabilities: [], storage: [], headers: [], captureHosts: [], writes: [], thirdParties: [] };
 // Il Conto's own catalogue's: no "Not reviewed by Il Conto" (someone's repository is tested apart).
@@ -264,35 +264,35 @@ test('adding a repository asks the browser for its host, then refreshes it and s
   const p = page.createPage(doc, api);
   byId['be-repo-url'].value = 'not a url';
   assert.equal(await p.addRepository(), false);
-  assert.equal(byId['be-repo-status'].textContent, 'Not added: the address is not a URL.');
-  assert.equal(byId['be-repo-status'].attributes.role, 'alert');
+  assert.equal(byId['be-status'].textContent, 'Not added: the address is not a URL.');
+  assert.equal(byId['be-status'].className, 'be-status error');
   byId['be-repo-url'].value = 'https://catalogue.example/';
   byId['be-repo-name'].value = 'Example adapters';
   byId['be-repo-key'].value = 'RWQ...';
   api.permissions.request = async () => false;
   assert.equal(await p.addRepository(), false);
-  assert.match(byId['be-repo-status'].textContent, /needs to reach catalogue\.example to read the repository/);
+  assert.match(byId['be-status'].textContent, /needs to reach catalogue\.example to read the repository/);
   api.permissions.request = async (wanted) => { api.sent.push(['request', wanted]); return true; };
   api.answers['catalogue-repository-add'] = new Error('https://catalogue.example/ is already a repository');
   assert.equal(await p.addRepository(), false);
-  assert.equal(byId['be-repo-status'].textContent, 'Not added: https://catalogue.example/ is already a repository');
+  assert.equal(byId['be-status'].textContent, 'Not added: https://catalogue.example/ is already a repository');
   api.answers['catalogue-repository-add'] = REPO;
   api.answers['catalogue-refresh'] = { entries: 1, problems: [], updated: [{ id: 'example.example-bank', name: 'Example Bank', from: '1.0.0', to: '1.0.1', unreviewed: false, wasReviewed: false }] };
   assert.equal(await p.addRepository(), true);
   assert.deepEqual(api.sent.find((m) => m[0] === 'request')[1], { origins: ['https://catalogue.example/*'] });
   assert.deepEqual(api.sent.find((m) => m.action === 'catalogue-repository-add'), { action: 'catalogue-repository-add', name: 'Example adapters', url: 'https://catalogue.example/', publicKey: 'RWQ...' });
-  assert.equal(byId['be-repo-status'].textContent, 'Example adapters: 1 entry, the signature checked. Updated Example Bank from 1.0.0 to 1.0.1: it asks for nothing new.');
-  assert.equal(byId['be-repo-status'].className, 'be-status success');
+  assert.equal(byId['be-status'].textContent, 'Example adapters: 1 entry, the signature checked. Updated Example Bank from 1.0.0 to 1.0.1: it asks for nothing new.');
+  assert.equal(byId['be-status'].className, 'be-status success');
   // Its Refresh and Remove buttons.
   api.answers['catalogue-refresh'] = { entries: 2, problems: ['adapters/x: its SHA-256 isn\'t the index\'s'], updated: [] };
   await Promise.all(byId['be-repos'].children[0].children[2].click());
-  assert.equal(byId['be-repo-status'].textContent, "Example adapters: 2 entries, the signature checked. Left out: adapters/x: its SHA-256 isn't the index's.");
-  assert.equal(byId['be-repo-status'].className, 'be-status error');
+  assert.equal(byId['be-status'].textContent, "Example adapters: 2 entries, the signature checked. Left out: adapters/x: its SHA-256 isn't the index's.");
+  assert.equal(byId['be-status'].className, 'be-status error');
   api.answers['catalogue-refresh'] = new Error("the index's signature doesn't verify");
   await p.refreshRepository(REPO);
-  assert.equal(byId['be-repo-status'].textContent, "Example adapters wasn't refreshed: the index's signature doesn't verify");
+  assert.equal(byId['be-status'].textContent, "Example adapters wasn't refreshed: the index's signature doesn't verify");
   await Promise.all(byId['be-repos'].children[0].children[3].click());
-  assert.equal(byId['be-repo-status'].textContent, 'Removed Example adapters. What you added from it stays, at the version you approved.');
+  assert.equal(byId['be-status'].textContent, 'Removed Example adapters. What you added from it stays, at the version you approved.');
   assert.deepEqual(api.sent.filter((m) => m.action === 'catalogue-repository-remove'), [{ action: 'catalogue-repository-remove', id: 'repo-1' }]);
   assert.equal(api.sent.find((m) => m[0] === 'remove'), undefined, 'a host something else reaches keeps its permission');
   // The host's permission goes back once nothing reaches it; one the browser keeps (a required host) is no failure.
@@ -301,11 +301,11 @@ test('adding a repository asks the browser for its host, then refreshes it and s
   assert.deepEqual(api.sent.filter((m) => m[0] === 'remove'), [['remove', { origins: ['https://catalogue.example/*'] }]]);
   api.permissions.remove = async () => { throw new Error('You cannot remove required permissions.'); };
   await p.removeRepository(REPO);
-  assert.equal(byId['be-repo-status'].textContent, 'Removed Example adapters. What you added from it stays, at the version you approved.');
+  assert.equal(byId['be-status'].textContent, 'Removed Example adapters. What you added from it stays, at the version you approved.');
   // The button calls it too, and an answer the background never gave is said.
   api.answers['catalogue-repository-add'] = 'silent';
   await Promise.all(byId['be-repo-add'].click());
-  assert.equal(byId['be-repo-status'].textContent, "Not added: the extension didn't answer");
+  assert.equal(byId['be-status'].textContent, "Not added: the extension didn't answer");
 });
 
 test('an entry is added once the person approved what it may do, the browser allowed its hosts; then sign in', async () => {
@@ -320,18 +320,18 @@ test('an entry is added once the person approved what it may do, the browser all
   assert.match(texts(byId['be-approve-lines']).join('\n'), /It may reach only: bank\.example, cdn\.bank\.example\./);
   api.permissions.request = async () => false;
   assert.equal(await p.approve(), false);
-  assert.equal(byId['be-approve-status'].textContent, 'Example Bank needs to reach bank.example, cdn.bank.example: allow it to add it.');
+  assert.equal(byId['be-status'].textContent, 'Example Bank needs to reach bank.example, cdn.bank.example: allow it to add it.');
   api.permissions.request = async () => true;
   api.answers['catalogue-install'] = new Error('Example Bank changed since you reviewed it');
   assert.equal(await p.approve(), false);
-  assert.equal(byId['be-approve-status'].textContent, 'Not added: Example Bank changed since you reviewed it');
+  assert.equal(byId['be-status'].textContent, 'Not added: Example Bank changed since you reviewed it');
   api.answers['catalogue-install'] = ENTRY.id;
   assert.equal(await Promise.all(byId['be-approve-ok'].click()).then((r) => r[0]), true);
   assert.deepEqual(api.sent.find((m) => m.action === 'catalogue-install'), {
     action: 'catalogue-install', repository: 'repo-1', id: ENTRY.id, approved: { version: '1.1.0', sha256: 'a'.repeat(64), hosts: [...ENTRY.hosts, 'cdn.example (scripts, images)'] }, replace: false,
   });
   assert.equal(byId['be-approve'].hidden, true);
-  assert.equal(byId['be-approve-status'].textContent, 'Added Example Bank 1.1.0. Sign in to Example Bank to use it.');
+  assert.equal(byId['be-status'].textContent, 'Added Example Bank 1.1.0. Sign in to Example Bank to use it.');
   assert.equal(byId['be-signin'].hidden, false);
   assert.equal(byId['be-signin'].textContent, 'Sign in to Example Bank');
   await Promise.all(byId['be-signin'].click());
@@ -343,12 +343,12 @@ test('an entry is added once the person approved what it may do, the browser all
   assert.equal(byId['be-approve-ok'].textContent, 'Approve and update');
   await p.approve();
   assert.equal(api.sent.filter((m) => m.action === 'catalogue-install').at(-1).replace, true);
-  assert.match(byId['be-approve-status'].textContent, /^Updated Example Bank 1\.1\.0\./);
+  assert.match(byId['be-status'].textContent, /^Updated Example Bank 1\.1\.0\./);
   // A review the background refuses; and Cancel.
   api.answers['catalogue-review'] = new Error('Example Bank 1.1.0 is already added');
   assert.equal(await p.review(ENTRY), null);
   assert.equal(byId['be-approve'].hidden, true);
-  assert.equal(byId['be-approve-status'].textContent, 'Not added: Example Bank 1.1.0 is already added');
+  assert.equal(byId['be-status'].textContent, 'Not added: Example Bank 1.1.0 is already added');
   api.answers['catalogue-review'] = { ...ENTRY, update: null, replaces: null, approve: {} };
   await p.review(ENTRY);
   await Promise.all(byId['be-approve-cancel'].click());
@@ -372,7 +372,7 @@ test('"Copy as a new site script": what the local copy may do, added once approv
   api.answers['catalogue-copy'] = new Error('only a site script with code can be copied as a new one');
   assert.equal(await p.copy(RECIPE), null);
   assert.equal(byId['be-copy'].hidden, true);
-  assert.equal(byId['be-approve-status'].textContent, 'Not copied: only a site script with code can be copied as a new one');
+  assert.equal(byId['be-status'].textContent, 'Not copied: only a site script with code can be copied as a new one');
   api.answers['catalogue-copy'] = fakeApi().answers['catalogue-copy'];
   await p.refresh();
   await Promise.all(byId['be-entries'].children[0].children.at(-1).children[1].click());
@@ -386,15 +386,15 @@ test('"Copy as a new site script": what the local copy may do, added once approv
   ]);
   api.permissions.request = async () => false;
   assert.equal(await p.addCopy(), false);
-  assert.equal(byId['be-approve-status'].textContent, 'The copy needs to reach bank.example: allow it to add it.');
+  assert.equal(byId['be-status'].textContent, 'The copy needs to reach bank.example: allow it to add it.');
   api.permissions.request = async () => true;
   api.answers['adapter-install'] = new Error('adapter.js is larger than 1 MiB');
   assert.equal(await p.addCopy(), false);
-  assert.equal(byId['be-approve-status'].textContent, 'Not added: adapter.js is larger than 1 MiB');
+  assert.equal(byId['be-status'].textContent, 'Not added: adapter.js is larger than 1 MiB');
   api.answers['adapter-install'] = 'copy.example.example-bank';
   assert.equal(await Promise.all(byId['be-copy-add'].click()).then((r) => r[0]), true);
   assert.deepEqual(api.sent.find((m) => m.action === 'adapter-install'), { action: 'adapter-install', manifest: { id: 'copy.example.example-bank', hosts: ['bank.example'] }, source: 'code', json: '{}\n', approved: ['bank.example', 'cdn.example (scripts, reads)'] });
-  assert.equal(byId['be-approve-status'].textContent, 'Added copy.example.example-bank, local and unreviewed: find it on the Site scripts page.');
+  assert.equal(byId['be-status'].textContent, 'Added copy.example.example-bank, local and unreviewed: find it on the Site scripts page.');
   byId['be-copy-save'].click();
   const link = body.children[0];
   assert.equal(link.download, 'copy.example.example-bank.zip');
@@ -490,12 +490,12 @@ test('the page in French: its static words from the tables, English for those wi
   const shown = dom(IDS);
   const q = page.createPage(shown.doc, { ...api, runtime: { sendMessage: async () => ({ ok: false, error: { code: 'busy', message: 'english', word: 'error_busy', params: {} } }) } }, 'fr');
   assert.equal(await q.review(ENTRY), null);
-  assert.equal(shown.byId['be-approve-status'].textContent, I18n.say('fr', 'catalogue_not_added', { error: I18n.say('fr', 'error_busy') }));
+  assert.equal(shown.byId['be-status'].textContent, I18n.say('fr', 'catalogue_not_added', { error: I18n.say('fr', 'error_busy') }));
   // No answer at all: the page's own words.
   const none = dom(IDS);
   const r = page.createPage(none.doc, { ...api, runtime: { sendMessage: async () => undefined } });
   await r.review(ENTRY);
-  assert.equal(none.byId['be-approve-status'].textContent, "Not added: the extension didn't answer");
+  assert.equal(none.byId['be-status'].textContent, "Not added: the extension didn't answer");
 });
 
 // Someone's repository (ADR-1182 decisions 5 and 6): whose its adapters are, wherever they are named.
@@ -540,7 +540,7 @@ test("someone's repository's entries say whose they are, \"Not reviewed by Il Co
   // "Add it again with a new key": a new repository of the same name and address.
   repo.children[5].click();
   assert.deepEqual([byId['be-repo-name'].value, byId['be-repo-url'].value, byId['be-repo-key'].focused], ["Alice's adapters", 'https://alice.example/adapters/', true]);
-  assert.match(byId['be-repo-status'].textContent, /it counts as a new repository/);
+  assert.match(byId['be-status'].textContent, /it counts as a new repository/);
   byId['be-repo-key'].value = 'RWQnew';
   assert.equal(await p.addRepository(), true);
   assert.deepEqual(api.sent.find((m) => m.action === 'catalogue-repository-readd'), { action: 'catalogue-repository-readd', id: 'repo-2', publicKey: 'RWQnew' });

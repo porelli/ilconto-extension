@@ -30,7 +30,7 @@ function dom(ids) {
   const byId = Object.fromEntries(ids.map((id) => [id, make('div')]));
   return { byId, doc: { getElementById: (id) => byId[id], createElement: make } };
 }
-const IDS = ['be-ai-on', 'be-ai-state', 'be-ai-connect', 'be-ai-connect-page', 'be-ai-code', 'be-update', 'be-update-lines', 'be-update-diff', 'be-update-approve', 'be-update-status', 'be-us-state', 'be-us-steps', 'be-us-open', 'be-us-check', 'be-list', 'be-list-empty', 'be-add-files', 'be-add', 'be-add-status', 'be-approve', 'be-approve-lines', 'be-filter', 'be-filter-text', 'be-filter-origin', 'be-filter-update', 'be-filter-count', 'be-filter-clear', 'be-filter-all', 'be-filter-all-row', 'be-filter-all-label'];
+const IDS = ['be-status', 'be-ai-on', 'be-ai-state', 'be-ai-connect', 'be-ai-connect-page', 'be-ai-code', 'be-update', 'be-update-lines', 'be-update-diff', 'be-update-approve', 'be-update-status', 'be-us-state', 'be-us-steps', 'be-us-open', 'be-us-check', 'be-list', 'be-list-empty', 'be-add-files', 'be-add', 'be-add-status', 'be-approve', 'be-approve-lines', 'be-filter', 'be-filter-text', 'be-filter-origin', 'be-filter-update', 'be-filter-count', 'be-filter-clear', 'be-filter-all', 'be-filter-all-row', 'be-filter-all-label'];
 
 const LISTED = (state) => ({
   userScripts: state,
@@ -224,7 +224,8 @@ test('adding a local adapter asks for its hosts first, then keeps it', async () 
   await tick();
   assert.equal(byId['be-add'].disabled, false);
   assert.equal(byId['be-add-status'].textContent, '');
-  assert.equal(byId['be-add-status'].attributes.role, 'status');
+  // Said beside it and in the page's one status region (the redesign of 2026-12-19): no region of its own.
+  assert.equal(byId['be-add-status'].attributes.role, undefined);
   // What it may do, shown before it is added.
   assert.equal(byId['be-approve'].hidden, false);
   assert.equal(byId['be-approve-lines'].children[0].textContent, 'X may reach only: x.example.');
@@ -250,7 +251,7 @@ test('adding a local adapter asks for its hosts first, then keeps it', async () 
   // One the runtime can't read: said at once, nothing to approve.
   await p.pick([file('adapter.json', JSON.stringify({ id: 'unreadable', hosts: [] })), file('adapter.js', 'x')]);
   assert.equal(byId['be-add-status'].textContent, 'Not added: invalid adapter.json: hosts');
-  assert.equal(byId['be-add-status'].attributes.role, 'alert');
+  assert.equal(byId['be-status'].textContent, 'Not added: invalid adapter.json: hosts');
   assert.equal(byId['be-approve'].hidden, true);
   assert.equal(byId['be-add'].disabled, true);
 

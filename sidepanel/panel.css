@@ -404,36 +404,20 @@ h2.be-section-title, h3.be-section-title { margin-top: 0; }
    domains, each a part under a rule, not a card of its own. */
 .be-subsection, .be-site .be-browsing { margin: 12px 0 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--border-soft); border-radius: 0; box-shadow: none; background: transparent; }
 .be-site .be-adapters-row { margin-bottom: 0; }
-/* A source's Run menu: where this run sends, under the row's buttons. */
-.be-run-menu { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
-.be-run-menu .be-note { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--muted); }
-/* Once connected, Your Il Conto in one line at the panel's foot. */
-.be-ic-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 10px; }
-.be-ic-foot .be-note { margin: 0; }
-.be-run-menu .be-action-btn { width: auto; flex: 1 1 auto; margin-top: 0; }
-
-/* ---------- Export all's pinned progress (runner/export-page.js) ---------- */
-/* Under the header, outside the scrolling body: in sight wherever the person scrolled, while it runs and once it
-   ended until dismissed. One status region. */
-.be-pinned {
-  flex-shrink: 0; padding: 8px 12px 8px 14px;
-  background: var(--accent-soft); border-bottom: 1px solid var(--border);
-  font-size: 12px; line-height: 1.4;
-}
-.be-pinned-text { font-size: 13px; font-weight: 650; color: var(--text); overflow-wrap: anywhere; }
-.be-pinned-counts { color: var(--text); margin-top: 2px; }
-/* The source running: what it reads now, what it read so far and for how long, its tab. */
-.be-pinned-now { margin-top: 2px; color: var(--text); overflow-wrap: anywhere; }
-.be-pinned-go .be-link { font-size: 12px; }
-.be-pinned-unwell { margin: 4px 0 0; padding-left: 18px; color: var(--text); }
-.be-pinned-wait { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 4px; font-weight: 600; color: var(--due); }
-.be-pinned-wait .be-link { font-size: 12px; }
-.be-pinned-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.be-pinned-actions:has(> :not([hidden])) { margin-top: 6px; }
-.be-pinned-actions .be-action-btn { width: auto; margin: 0; padding: 4px 12px; }
-.be-pinned-actions .be-link { font-size: 12px; }
-/* A source's live state in the export going on, beside its name. */
-.be-live.be-live-sign-in { background: var(--due); color: var(--on-accent); }
+/* Export all, Stop and Add sources on one row; where it goes under them, with Change (Settings › Updating). */
+.be-ex-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.be-ex-goes { margin-top: var(--space-stack); font-size: 12px; }
+.be-ex-goes .be-link { font-size: 12px; }
+/* A label on its own line, as the pause's "How long" on a screen. */
+.be-side .be-section label { display: block; font-size: 13px; margin: 0 0 6px; }
+/* What a result says went wrong. */
+.be-error { color: var(--error); }
+/* The home's one status region: always shown (a live region the browser keeps), empty it takes no room. */
+#be-home-status { display: block; margin-bottom: var(--space-block); overflow-wrap: anywhere; }
+#be-home-status:not(.error) { background: var(--accent-soft); color: var(--text); }
+#be-home-status:empty { padding: 0; margin: 0; }
+/* A screen's error, said in its status region: in sight. */
+.be-now-line.be-now-error { color: var(--error); font-weight: 600; }
 /* One line per result: what to do on one row, the rest under "Details". */
 .be-result-actions { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 2px; }
 .be-result-actions .be-link { font-size: 12px; }
@@ -534,13 +518,12 @@ label + input, label + select, label + textarea { margin-bottom: var(--space-blo
 .be-blocked-new > .be-activity-host { font-weight: 650; }
 .be-blocked-new > .be-tag { margin-inline-start: 6px; }
 /* History: "This tab now", the last run's network, the earlier runs one line each. */
-.be-history, .be-manage { margin-top: var(--space-block); }
-.be-history > summary, .be-manage > summary { min-height: 24px; }
+.be-history, .be-screen-manage { margin-top: var(--space-block); }
+.be-history > summary { min-height: 24px; }
 .be-past { list-style: none; margin: 4px 0 var(--space-stack); padding: 0; font-size: 12px; }
 .be-past > li + li { margin-top: 4px; }
-.be-manage .be-action-btn { width: auto; margin-top: var(--space-stack); }
 /* The connection, as words beside the panel's name (S29: a pill on a row of its own read as a
-   button it isn't): it opens the home at Your Il Conto. */
+   button it isn't): it opens Settings at Your Il Conto. */
 .be-chip {
   flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 2px 4px;
   border-radius: 6px; font-size: 12px; font-weight: 600; white-space: nowrap;

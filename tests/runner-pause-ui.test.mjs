@@ -118,6 +118,14 @@ test("bare, on the side panel's screen of a source: the controls alone, no notic
   const popup = fakeDom(['be-pause-host']);
   ui.createPauseUi(popup.doc, popup.byId('be-pause-host'), fakeApi(), { embedded: true, bare: true, details: false });
   assert.deepEqual(popup.byId('be-pause').children.map((c) => c.id), ['be-pause-state', 'be-resume', 'be-pause-more', 'be-pause-status']);
+  // With the page's one status region (`say`): what failed said there too, its line no alert of its own.
+  const routed = fakeDom(['be-pause-host']);
+  const said = [];
+  const r = ui.createPauseUi(routed.doc, routed.byId('be-pause-host'), fakeApi(), { embedded: true, bare: true, say: (text) => said.push(text) });
+  assert.equal(routed.byId('be-pause-status').getAttribute('role'), null);
+  r.said('The extension didn\'t answer.');
+  r.said('');
+  assert.deepEqual([said, routed.byId('be-pause-status').textContent], [["The extension didn't answer."], '']);
 });
 
 test('where adapters\' details are: the site\'s adapters\' Details and the adapters page, each in a tab of its own', async () => {

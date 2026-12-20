@@ -36,10 +36,10 @@
 // its counts and "Who owns it?"; or why there are none (not a supported
 // site, paused there, nothing yet).
 //
-// The export page and the side panel show a Network section under their
+// The side panel shows a Network section under a source's
 // log (`createNetworkUi`, decision 17): the same card for the run of the
-// adapter chosen there (a card per adapter when "Export all" runs
-// several), each domain with a small "Who owns it?" that asks the domain's
+// adapter chosen there (the source of its screen; a card per adapter when
+// a page shows several), each domain with a small "Who owns it?" that asks the domain's
 // registry over RDAP through the background (runner/rdap.js), only when
 // the person clicks, saying first, once, whom it asks; and in Firefox what
 // a contacted domain's certificate is issued to. The popup and the adapters
@@ -389,14 +389,14 @@
 
   /**
    * The summary line of `view`, ids from `prefix`: its three counts, each
-   * in its group's colour with its icon, as a status (unless `announce` is
-   * false: a screen whose own status says the run's state); while the run
+   * in its group's colour with its icon, as a status (unless `say` is
+   * given: the page's one status region says what changed); while the run
    * goes on, not announced at each change.
    */
-  function countsLine(doc, view, prefix, announce = true) {
+  function countsLine(doc, view, prefix, say = null) {
     const el = maker(doc);
     const writes = writesBlocked(view);
-    const line = el('p', { class: 'be-activity-summary be-counts', id: `${prefix}-summary`, ...(announce ? { role: 'status' } : {}) },
+    const line = el('p', { class: 'be-activity-summary be-counts', id: `${prefix}-summary`, ...(say === null ? { role: 'status' } : {}) },
       el('span', { class: 'be-count be-tone-ok', text: t()('activity_count_contacted', { n: view.contacted.length }) }),
       el('span', { class: 'be-count-sep', text: ' · ' }),
       el('span', { class: 'be-count be-tone-idle', text: t()('activity_count_not_contacted', { n: view.notContacted.length }) }),
@@ -446,21 +446,27 @@
   /**
    * The run's log (the adapter's lines, as the runtime let them through:
    * names and counts, never a value), ids from `prefix`, its heading
-   * `h<level>`, with "Copy log"; null when it wrote none.
+   * `h<level>`, with "Copy log"; null when it wrote none. What the copy
+   * did is said beside it, and by `say` (the page's one status region)
+   * when given; else that line is a status of its own.
    */
-  function logPart(doc, view, prefix, level) {
+  function logPart(doc, view, prefix, level, say = null) {
     if (view.logs.length === 0 && view.logsMore === 0) return null;
     const el = maker(doc);
-    const status = el('span', { class: 'be-log-status', id: `${prefix}-log-status`, role: 'status' });
+    const status = el('span', { class: 'be-log-status', id: `${prefix}-log-status`, ...(say === null ? { role: 'status' } : {}) });
+    const answer = (text) => {
+      status.textContent = text;
+      if (say !== null) say(text);
+    };
     const button = el('button', { type: 'button', class: 'be-copy-log', id: `${prefix}-copy-log`, text: t()('activity_copy_log') });
     button.addEventListener('click', async () => {
       const board = clipboard();
       try {
         if (board === null) throw new Error('no clipboard');
         await board.writeText(logText(view));
-        status.textContent = t()('activity_log_copied');
+        answer(t()('activity_log_copied'));
       } catch {
-        status.textContent = t()('activity_log_copy_failed');
+        answer(t()('activity_log_copy_failed'));
       }
     });
     return el('section', { class: 'be-run-log', id: `${prefix}-log`, 'aria-labelledby': `${prefix}-log-title` },
@@ -475,19 +481,20 @@
    * page's own), and folded under them the adapter's own requests, its
    * log, every request by domain in a box per group that has one, and
    * "What's this?"; ids from `prefix`, headings `h<level>`; a fold kept
-   * open in `opened`; its counts a status unless `announce` is false.
+   * open in `opened`; its counts a status unless `say` (the page's one
+   * status region) is given.
    */
-  function runBody(doc, node, view, prefix, level, lookup, owner = null, opened = null, under = [], announce = true) {
+  function runBody(doc, node, view, prefix, level, lookup, owner = null, opened = null, under = [], say = null) {
     const el = maker(doc);
     const report = pages().shared().networkGroups(pages().languageOf(), view.report);
-    node.appendChild(countsLine(doc, view, prefix, announce));
+    node.appendChild(countsLine(doc, view, prefix, say));
     for (const kid of under) node.appendChild(kid);
     // The rest folded under the summary (the usability review of 2026-12-11).
     const more = el('div', { class: 'be-run-more' });
     node.appendChild(fold(doc, `${prefix}-more`, t()('activity_more'), [more], opened));
     const own = report.find((g) => g.id === 'requests');
     if (own.lines.length > 0) more.appendChild(named(requestsPart(doc, view, own, prefix, level), owner));
-    const log = logPart(doc, view, prefix, level);
+    const log = logPart(doc, view, prefix, level, say);
     if (log !== null) more.appendChild(log);
     if (report.some((g) => g.id !== 'requests' && g.lines.length > 0) || refusedOf(view).length > 0) {
       more.appendChild(el('p', { class: 'be-groups-title', text: t()('activity_by_domain_title') }));
@@ -528,17 +535,17 @@
    * page, unless null; when; how it ended), its counts, the adapter's own
    * requests, and each group.
    */
-  function section(doc, view, prefix, link = null, { opened = null, panel = null } = {}) {
+  function section(doc, view, prefix, link = null, { opened = null, panel = null, say = null } = {}) {
     const el = maker(doc);
     const node = el('section', { class: 'be-panel be-activity be-run-card', id: prefix, 'aria-labelledby': `${prefix}-title` },
       el('header', { class: 'be-run-head' },
         el('h3', { class: 'be-section-title' }, el('span', { id: `${prefix}-title`, text: title(view) })),
         metaLine(doc, view, `${prefix}-meta`, link, `${prefix}-adapter`)));
-    if (panel === null) return runBody(doc, node, view, prefix, 4, null, `${prefix}-title`, opened);
+    if (panel === null) return runBody(doc, node, view, prefix, 4, null, `${prefix}-title`, opened, [], say);
     // The popup: under the summary, the panel a click away (its Network shows the run whole).
     const see = el('button', { type: 'button', class: 'be-link be-see-panel', id: `${prefix}-see-panel`, text: t()('activity_see_panel') });
     see.addEventListener('click', () => panel());
-    return runBody(doc, node, view, prefix, 4, null, `${prefix}-title`, opened, [see]);
+    return runBody(doc, node, view, prefix, 4, null, `${prefix}-title`, opened, [see], say);
   }
 
   /** What a lookup's answer says, line by line (runner/rdap.js's result). */
@@ -573,13 +580,26 @@
   };
   const failedText = (code) => t()(FAILED[code] || 'activity_lookup_other');
 
+  /** What a lookup at `state` says of `domain` in the page's one status region ('' when it is back at rest). */
+  function lookupText(domain, state) {
+    const w = t();
+    let text = '';
+    if (state.phase === 'asking') text = w('activity_lookup_asking');
+    if (state.phase === 'consent') text = w('activity_lookup_consent', { server: state.server, domain: state.domain });
+    if (state.phase === 'done') text = ownerLines(state.result).join(' ');
+    if (state.phase === 'failed') text = failedText(state.code);
+    return text === '' ? '' : `${domain}: ${text}`;
+  }
+
   /**
    * The "Who owns it?" of each domain row, over `api` (the background's
    * `rdap-lookup`): what each domain's lookup is at, kept across redraws;
    * `changed()` draws again. `focused()` and `restore(key)` keep the focus
-   * on the same control through a redraw.
+   * on the same control through a redraw. What each says is shown under
+   * its row, and said by `say` (the page's one status region) when given;
+   * else the row's answer is a status of its own.
    */
-  function createLookups(doc, api, changed) {
+  function createLookups(doc, api, changed, say = null) {
     const el = maker(doc);
     const states = new Map();
     let controls = new Map();
@@ -588,6 +608,7 @@
       states.set(domain, state);
       version += 1;
       changed();
+      if (say !== null) say(lookupText(domain, state));
     };
 
     /** The control to focus after the next redraw (the consent's "Ask"), or null. */
@@ -628,7 +649,7 @@
     function node(row, where) {
       const key = (what) => `${where} ${row.domain} ${what}`;
       const state = states.get(row.domain) || { phase: 'idle' };
-      const said = el('div', { class: 'be-owner-said', role: 'status' });
+      const said = el('div', { class: 'be-owner-said', ...(say === null ? { role: 'status' } : {}) });
       const w = t();
       if (state.phase === 'asking') said.appendChild(el('p', { text: w('activity_lookup_asking') }));
       if (state.phase === 'consent') {
@@ -684,9 +705,9 @@
    * `prefix`: a card per run (one adapter's ids are the section's own; with
    * several, each its adapter's), each headed by the source's name (a link
    * to its Details page), when and how it ended; `empty` when there is none.
-   * `announce` false: the counts are no status (the side panel's screen has its own).
+   * With `say` (the page's one status region), the counts are no status.
    */
-  function network(doc, views, prefix, { api, lookup = null, empty, opened = null, announce = true }) {
+  function network(doc, views, prefix, { api, lookup = null, empty, opened = null, say = null }) {
     const el = maker(doc);
     const node = el('section', { class: 'be-panel be-section be-activity be-network', id: prefix, 'aria-labelledby': `${prefix}-title` },
       el('h2', { class: 'be-section-title' }, el('span', { id: `${prefix}-title`, text: t()('activity_network') })),
@@ -703,7 +724,7 @@
           el('h3', { class: 'be-network-adapter-title', id: `${part}-card-title` }, adapterLink(doc, view, link, `${part}-adapter`)),
           metaLine(doc, view, `${part}-meta`, false)));
       // Its headings one level under the card's (h2 Network, h3 the card, h4 its boxes: never a level skipped).
-      node.appendChild(runBody(doc, card, view, part, 4, lookup, `${part}-card-title`, opened, [], announce));
+      node.appendChild(runBody(doc, card, view, part, 4, lookup, `${part}-card-title`, opened, [], say));
     }
     return node;
   }
@@ -714,7 +735,7 @@
    * adapters, the side panel's site's), set again with `select(fn)`.
    * Drawn again only when what it shows changed, the focus kept.
    */
-  function createNetworkUi(doc, host, api, { prefix = 'be-network', empty = t()('activity_nothing_yet'), select = () => [], lookups = true, announce = true, activity = globalThis.IlContoActivity } = {}) {
+  function createNetworkUi(doc, host, api, { prefix = 'be-network', empty = t()('activity_nothing_yet'), select = () => [], lookups = true, say = null, activity = globalThis.IlContoActivity } = {}) {
     const { KEY, view } = activity;
     let kept = null;
     let chosen = select;
@@ -731,12 +752,12 @@
       if (signature === drawn) return shown;
       drawn = signature;
       const focus = lookup === null ? null : lookup.focused();
-      host.replaceChildren(network(doc, shown, prefix, { api, lookup, empty, opened, announce }));
+      host.replaceChildren(network(doc, shown, prefix, { api, lookup, empty, opened, say }));
       host.hidden = false;
       if (lookup !== null) lookup.restore(focus);
       return shown;
     }
-    if (lookups) lookup = createLookups(doc, api, draw);
+    if (lookups) lookup = createLookups(doc, api, draw, say);
 
     api.storage.onChanged.addListener((changes, area) => {
       if (area === 'local' && Object.prototype.hasOwnProperty.call(changes, KEY)) {
@@ -793,8 +814,10 @@
    * With `details` false the adapter's name links nowhere (its own Details
    * page shows its last run). With `panel` (a function opening the side
    * panel: the popup's) the card has "See in the panel" under its summary.
+   * With `say` (the page's one status region), the card has no status of
+   * its own: what its Copy log did is said there.
    */
-  function createActivityUi(doc, host, api, { adapter = null, prefix = 'be-activity', empty = null, listen = true, details = true, panel = null, activity = globalThis.IlContoActivity } = {}) {
+  function createActivityUi(doc, host, api, { adapter = null, prefix = 'be-activity', empty = null, listen = true, details = true, panel = null, say = null, activity = globalThis.IlContoActivity } = {}) {
     const { KEY, view } = activity;
     let shown = null;
     const opened = new Set();
@@ -819,7 +842,7 @@
         host.hidden = empty === null;
         return null;
       }
-      host.replaceChildren(section(doc, shown, prefix, details ? detailsLink(api, shown.id) : null, { opened, panel }));
+      host.replaceChildren(section(doc, shown, prefix, details ? detailsLink(api, shown.id) : null, { opened, panel, say }));
       host.hidden = false;
       return shown;
     }
@@ -877,14 +900,15 @@
 
   /**
    * A tab's section (runner/activity.js's `tabView`), ids from `prefix`: a
-   * heading, the summary as a status (unless `announce` is false), that
-   * domains may be missing (when the page's timing was full), the three groups.
+   * heading, the summary as a status (unless `say`, the page's one status
+   * region, is given), that domains may be missing (when the page's timing
+   * was full), the three groups.
    */
-  function tabSection(doc, view, prefix, lookup = null, opened = null, announce = true) {
+  function tabSection(doc, view, prefix, lookup = null, opened = null, say = null) {
     const el = maker(doc);
     const node = el('section', { class: 'be-panel be-activity be-browsing', id: prefix, 'aria-labelledby': `${prefix}-title` },
       el('h3', { class: 'be-section-title' }, el('span', { id: `${prefix}-title`, text: t()('activity_tab_title') })),
-      el('p', { class: 'be-activity-summary', id: `${prefix}-summary`, ...(announce ? { role: 'status' } : {}), text: tabSummary(view) }));
+      el('p', { class: 'be-activity-summary', id: `${prefix}-summary`, ...(say === null ? { role: 'status' } : {}), text: tabSummary(view) }));
     if (view.full) node.appendChild(el('p', { class: 'be-note', id: `${prefix}-full`, text: t()(TAB_FULL) }));
     // Its groups folded under the summary, only those with a domain (the usability review of 2026-12-11).
     if (TAB_GROUPS.some(([id]) => view[id].length > 0)) {
@@ -901,9 +925,10 @@
    * (`browsing-state`), then the section follows `storage.session` as the
    * background writes it, live; drawn again only when what it shows
    * changed, the focus kept. Each row has a "Who owns it?" unless `lookups`
-   * is false.
+   * is false; what they say said by `say` (the page's one status region)
+   * when given.
    */
-  function createTabUi(doc, host, api, { prefix = 'be-browsing', lookups = true, announce = true, activity = globalThis.IlContoActivity } = {}) {
+  function createTabUi(doc, host, api, { prefix = 'be-browsing', lookups = true, say = null, activity = globalThis.IlContoActivity } = {}) {
     let tabId = null;
     let state = null;
     let record = null;
@@ -920,12 +945,12 @@
       drawn = signature;
       const focus = lookup === null ? null : lookup.focused();
       if (shown === null) host.replaceChildren(maker(doc)('p', { class: 'be-note be-browsing-empty', id: `${prefix}-empty`, text: tabEmpty(state) }));
-      else host.replaceChildren(tabSection(doc, shown, prefix, lookup, opened, announce));
+      else host.replaceChildren(tabSection(doc, shown, prefix, lookup, opened, say));
       host.hidden = false;
       if (lookup !== null) lookup.restore(focus);
       return shown;
     }
-    if (lookups) lookup = createLookups(doc, api, draw);
+    if (lookups) lookup = createLookups(doc, api, draw, say);
 
     /** Shows tab `id`'s domains: what it shows (null if a newer ask came first). */
     async function show(id) {
@@ -968,11 +993,12 @@
    * In a page: the active tab's domains in `#be-browsing-host`; with
    * `follow`, the window's active tab as it changes (never `own`'s, the
    * page's own tab when the panel is opened in one), shown again when it
-   * goes to another page; its summary no status with `announce` false.
+   * goes to another page; with `say` (the page's one status region), its
+   * summary is no status and its lookups are said there.
    */
-  function mountTab(root, { follow = false, announce = true } = {}) {
+  function mountTab(root, { follow = false, say = null } = {}) {
     const api = root.browser || root.chrome;
-    const ui = createTabUi(root.document, root.document.getElementById('be-browsing-host'), api, { announce });
+    const ui = createTabUi(root.document, root.document.getElementById('be-browsing-host'), api, { say });
     const ready = (async () => {
       const own = follow && api.tabs.getCurrent ? await api.tabs.getCurrent() : undefined;
       if (follow) {
@@ -1000,6 +1026,6 @@
   return {
     GROUPS, TAB_GROUPS, TAB_FULL, FAILED, OUTCOMES, REQUESTS_NOTE, DOMAINS_NOTE, clock, when, knownWriteText, blockedText, allowedText, outsideText,
     REASONS, reasonText, saidText, accountsText, outcomeOf, span, summary, tabSummary, tabEmpty, title, detailsLink, maker, certificateText, explain, fold, badges, groups, rowExtra, runGroups, adapterLink, countsLine, requestsPart, runBody,
-    metaLine, section, tabSection, ownerLines, failedText, createLookups, slug, network, createNetworkUi, runsOf, runFor, createActivityUi, createTabUi, mountTab, mount,
+    metaLine, section, tabSection, ownerLines, failedText, lookupText, createLookups, slug, network, createNetworkUi, runsOf, runFor, createActivityUi, createTabUi, mountTab, mount,
   };
 });

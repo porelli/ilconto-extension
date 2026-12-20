@@ -122,9 +122,10 @@
    * no notice (a run's blocked hosts are on its source's screen) and no
    * links to the adapters page. `details` false (the popup, about its tab's
    * source only, the redesign of 2026-12-19): no "Details of <adapter>"
-   * either (the panel has them).
+   * either (the panel has them). `routed` (the page's one status region
+   * says what failed): the status line is no alert of its own.
    */
-  function build(doc, host, t = english(), { embedded = false, bare = false, details = true } = {}) {
+  function build(doc, host, t = english(), { embedded = false, bare = false, details = true, routed = false } = {}) {
     const el = (tag, props = {}, ...kids) => {
       const node = doc.createElement(tag);
       for (const [k, v] of Object.entries(props)) {
@@ -144,7 +145,7 @@
       until: el('select', { id: 'be-until', class: 'be-until' }, ...DURATIONS.map(([value, key]) => el('option', { value, text: t(key) }))),
       site: button('be-pause-site', 'secondary', '', true),
       all: button('be-pause-all', 'secondary', t('pause_everywhere')),
-      status: el('p', { id: 'be-pause-status', class: 'be-status', role: 'alert' }),
+      status: el('p', routed ? { id: 'be-pause-status', class: 'be-status' } : { id: 'be-pause-status', class: 'be-status', role: 'alert' }),
       noticeTitle: el('span', { id: 'be-notice-title', text: t('pause_notice_title') }),
       noticeText: el('p', { id: 'be-notice-text' }),
       hosts: el('ul', { id: 'be-notice-hosts', class: 'be-notice-hosts', 'aria-label': t('pause_blocked_list') }),
@@ -174,11 +175,13 @@
    * `api`. `follow` (the side panel): show the window's active tab as it
    * changes; `embedded` (the side panel): within the page's "On this site"
    * block; `bare` (the side panel's screen of a source): the controls
-   * alone (`build`); `language`: its words' (the browser's by default).
+   * alone (`build`); `language`: its words' (the browser's by default);
+   * `say` (the page's one status region, the redesign of 2026-12-19): what
+   * failed is said there too, the status line no alert of its own.
    */
-  function createPauseUi(doc, host, api, { follow = false, embedded = false, bare = false, details = true, language = I18n.here() } = {}) {
+  function createPauseUi(doc, host, api, { follow = false, embedded = false, bare = false, details = true, language = I18n.here(), say = null } = {}) {
     const t = I18n.words(I18n.language(language));
-    const els = build(doc, host, t, { embedded, bare, details });
+    const els = build(doc, host, t, { embedded, bare, details, routed: say !== null });
     /** A link to the extension's page `file`, opened in a tab of its own. */
     const link = (node, file) => {
       const url = api.runtime.getURL(file);
@@ -214,6 +217,7 @@
       els.status.textContent = text;
       els.status.className = text ? 'be-status error' : 'be-status';
       els.status.dataset.failed = text ? kind : '';
+      if (text && say !== null) say(text);
     }
 
     /** Whether a control is out of sight now. */
