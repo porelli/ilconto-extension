@@ -350,18 +350,24 @@ for (const name of BROWSERS) {
           await world.browser.click(page, selector);
         };
         const hidden = () => world.browser.evaluate(page, "document.getElementById('be-again').hidden");
-        // Asked first: Cancel forgets nothing. (Marked again just before: the list may have been drawn again since.)
-        await mark('Export everything again from Example Bank', 'test-again');
-        await click('#test-again');
-        assert.equal(await hidden(), false);
+        // Its button pressed until it asks, as a person presses again: the list may be drawn again (an export ending
+        // elsewhere) between the press and the release, which then lands on its new button and clicks nothing.
+        // (Marked again before each press, for the same reason.)
+        const ask = () => settled(async () => {
+          if (!(await hidden())) return true;
+          await mark('Export everything again from Example Bank', 'test-again');
+          await click('#test-again');
+          return !(await hidden());
+        });
+        // Asked first: Cancel forgets nothing.
+        assert.equal(await ask(), true);
         assert.match(await world.browser.evaluate(page, "document.getElementById('be-again-text').textContent"), /^The next export of Example Bank reads and sends its whole history again/);
         assert.equal(await world.browser.evaluate(page, "document.activeElement.id"), 'be-again-yes');
         await click('#be-again-no');
         assert.equal(await hidden(), true);
         assert.notEqual((await action(world, { action: 'export-sources' })).find((s) => s.key === key(bankEx)).last.ilconto, null);
         // Confirmed: this source's last exports go, the others' stay.
-        await mark('Export everything again from Example Bank', 'test-again');
-        await click('#test-again');
+        assert.equal(await ask(), true);
         await click('#be-again-yes');
         let sources = [];
         await settled(async () => (sources = await action(world, { action: 'export-sources' })).find((s) => s.key === key(bankEx)).last.ilconto === null);
