@@ -2180,6 +2180,13 @@ test('the run report\'s parts (ADR-1391): site accounts, accounts not read, how 
     { account_id: 'cc-2', institution_name: 'Example Bank', name: null },
   ]);
   assert.deepEqual(exporter.siteAccounts(undefined), []);
+  // With `import.account_kinds`, each account's kind too, when it is a code Il Conto keeps (ADR-1404).
+  const kinded = [...accounts, { account_id: 'sav-3', institution_name: 'Example Bank', name: 'Savings', kind: 'High Interest' }];
+  assert.deepEqual(exporter.siteAccounts({ accounts: kinded }, true), [
+    { account_id: 'chq-1', institution_name: 'Example Bank', name: 'Everyday (…7104)', kind: 'chequing' },
+    { account_id: 'cc-2', institution_name: 'Example Bank', name: null },
+    { account_id: 'sav-3', institution_name: 'Example Bank', name: 'Savings' },
+  ]);
   const many = Array.from({ length: exporter.MAX_ACCOUNTS + 5 }, (_, i) => ({ account_id: `a${i}`, institution_name: 'I', name: `A ${i}` }));
   assert.equal(exporter.siteAccounts({ accounts: many }).length, 1000);
   // The accounts a partial run couldn't read: by id and the name it read, each problem a code; words never go.
@@ -2241,6 +2248,13 @@ test('to an Il Conto that takes them: each batch names the run\'s accounts by th
     // A complete run whose records went: no report.
     assert.deepEqual(reportsOf(w), [], String(capabilities));
   }
+  // With `import.account_kinds` (Il Conto's ADR-1404), each named account's kind as the site gave it.
+  const kinds = contractWorld([...CONTRACT, 'import.account_kinds']);
+  await withSources(kinds, ['example.example-bank']);
+  await kinds.exporter.start({ ilconto: true });
+  await kinds.exporter.settled();
+  const [, kinded] = kinds.sent.find((s) => s[0] === 'batch');
+  assert.deepEqual(kinded.accounts, reportOf({ kind: 'bundled', id: 'example.example-bank' }).outputs.accounts.map((a) => ({ account_id: a.account_id, institution_name: a.institution_name, name: a.name, kind: a.kind })));
 });
 
 test('a run that found nothing is reported alone, with its network report; one refused is reported without it (ADR-1391)', async () => {
