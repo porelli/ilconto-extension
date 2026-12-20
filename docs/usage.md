@@ -14,26 +14,37 @@ and the sections for developers below keep that word. The [README](../README.md)
   tab"; when it reads in your own tab, "Reading in your tab": keep that tab open, on its site,
   until it ends. Its pause is under "Pause...". On a page it doesn't run on: how many sources
   you have and how many need you, and "Open the panel", whose home has Export all. Not
-  connected yet: "Set up", which opens the panel. An export started anywhere (the popup, a
-  panel in any window, the sources page) shows in every one of them that is open.
+  connected yet: "Set up", which opens Settings at Your Il Conto. An export started anywhere (the
+  popup, a panel in any window or in a tab) shows in every one of them that is open.
 - **A site script's details** (the domains it may reach, what it may send and do, its code): in
   the side panel, "Details of <site script>" on the screen of the tab's site (in its source's
-  history), and its ⚙, which opens the Site
+  history), and Settings › For developers (the panel's ⚙), which links the Site
   scripts page; there each site script has a "Details" button, and a filter above the list finds one by
   name or domain, by where it comes from (bundled, Il Conto's catalogue, someone's
   repository, your local ones) or among those that need an update. After a run, the site script's name in its
   domains opens its Details too.
 - **The side panel** (Chrome) or **sidebar** (Firefox), by source: its home lists your sources, one
   line each with its state in an icon and words (running for how long, waiting for you, up next,
-  its last run), then Export all with To Il Conto and Save files, Add sources and your Il Conto.
+  its last run), then Export all, where it goes ("It goes to Il Conto.", with Change, which opens
+  Settings › Updating) and Add sources (Settings, Add sources open); the chip in the header says
+  whether you're connected and opens Settings › Your Il Conto.
   A line opens that source's screen, about it only: what it does now (what it reads, Go to its
   tab, Skip this one, Stop; else Export <name>, and Sign in after a run that ended signed out),
   its last run with what was blocked ("Blocked as usual: N hosts", folded; a warning only for a
   host its site script doesn't expect), its history (This tab now, the last run's network, its
-  earlier runs, Details of the site script) and Manage (Export everything again, Remove). On a
+  earlier runs, Details of the site script) and a link to Settings › Sources (Export everything
+  again, Remove). On a
   supported site not yet a source, its screen offers "Add and export" and "Just this once". The
   panel opens on the tab's source, else the home; during Export all, on the source waiting for
-  you, else the one running, until you choose a screen. ⇪ opens the sources page in a tab, ☰ the catalogue.
+  you, else the one running, until you choose a screen. ⇪ opens the panel in a tab, ⚙ Settings,
+  ◐ changes the theme. Each screen has one status region, which says what your last step did.
+- **Settings** (a page in a tab, the panel's ⚙): Your Il Conto (Connect, Disconnect), Sources
+  (each with its start page and last exports, Export everything again, Remove with Undo, Select
+  for Remove N sources, and Add sources), Updating (where Export all and a source's own export
+  send: To Il Conto, Save files), Pause (what is paused, each with Resume, and Pause everywhere
+  for how long), Catalogue (updates waiting for your approval, your repositories), Look (the
+  theme; the words follow the browser's language) and For developers (the Site scripts,
+  Catalogue and Publish pages, and the build id). One status region, under its header.
 - **Building and repairing site scripts with your Il Conto's AI** (optional, off until you turn it
   on: the Site scripts page, "Build and repair site scripts with your Il Conto's AI"; ADR-1180 to
   ADR-1185). It needs the extension connected to your Il Conto, and turning it on connects
@@ -136,7 +147,8 @@ Each site script has a Details page (its "Details" button on the Site scripts pa
 and adapter.json to compare with the catalogue's signed entry or the repository's files, the
 domains it may reach and why, what it may send, what each of its capabilities lets it do,
 what it produces, its code (read-only, with a Copy button) and its last run (decision 15).
-The catalogue (the ☰ in the panel) lists what signed repositories offer, as Il Conto's
+The catalogue (its repositories in Settings › Catalogue; what they list on the Catalogue
+developer page, linked from Settings › For developers) lists what signed repositories offer, as Il Conto's
 catalogue does (Il Conto's ADR-0996): you add a repository by its https address and minisign
 public key, and nothing it lists is shown unless its index carries that key's signature. You
 add a site script, with code or of data only, once you approved, in plain text, what it may reach and do; an
@@ -164,7 +176,7 @@ site runs as its site script, under the guard.
 
 ## Export all, to Il Conto or as files
 
-The sources page (the side panel, and `runner/export.html`) keeps your sources: the
+Settings › Sources keeps your sources (the side panel lists them and runs them): the
 site scripts to export, each with the page its export starts on. "Add sources" adds them in one
 screen ([ADR-1350](adr/1350-adding-sources-in-one-screen.md)): every site script not yet a
 source, grouped by country, then by type (banks, credit cards, investments, pensions, stock
@@ -205,7 +217,7 @@ the files instead, or as well; each source remembers when it last reached Il Con
 and its next export starts a week before the earlier of the two you chose
 ([docs/adr/1005-export-all-and-export-to-il-conto.md](adr/1005-export-all-and-export-to-il-conto.md)).
 Each source says what Il Conto did with its rows ("1 new, 791 already imported, 0 waiting for
-review", and why rows wait; how many receipts wait in your Inbox, with "Open your Inbox", and how many were refused), or ends failed when Il Conto couldn't import it (and why), and "Export everything again" (on the export page, and on the
+review", and why rows wait; how many receipts wait in your Inbox, with "Open your Inbox", and how many were refused), or ends failed when Il Conto couldn't import it (and why), and "Export everything again" (in Settings › Sources, and on the
 site script's Details page) makes its next export send its whole history, once you confirm
 ([docs/adr/1052-export-everything-again-counts-and-opening-balances.md](adr/1052-export-everything-again-counts-and-opening-balances.md)).
 An adapter whose manifest declares `known` (Il Conto's ADR-1283; Amazon's stores) is told,

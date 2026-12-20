@@ -87,13 +87,13 @@ scripts/build.sh          # dist/chrome and dist/firefox
 
 Then load `dist/chrome` or `dist/firefox/manifest.json` as above. The repository's root has
 no manifest on purpose, so a browser refuses to load unbuilt code. Each build shows
-"Build <version> · <commit> · <date>" in the popup and the side panel.
+"Build <version> · <commit> · <date>" in Settings › For developers and on the developer pages.
 
 ## With Il Conto
 
-1. In the side panel (Chrome) or sidebar (Firefox), connect your Il Conto. Connect shows a
+1. In Settings (the side panel's ⚙, or its chip; the sidebar's in Firefox), connect your Il Conto. Connect shows a
    code that you approve in Il Conto. The connection may only import (`import:write`).
-2. Add your sources: "Add sources" lists every site script by country and type, and ticks the
+2. Add your sources: "Add sources" (in the panel and in Settings) lists every site script by country and type, and ticks the
    ones you seem to use.
 3. "Export all" runs each source in a tab of its own, one after the other. A site that
    signed you out waits for you to sign in again.
