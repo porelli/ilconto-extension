@@ -152,6 +152,22 @@
     /** Whether an export goes on, or one was asked for from this page: the Network section shows its runs. */
     let exporting = false;
     let askedHere = false;
+    /**
+     * The exports this page started (their `started_at`, from the
+     * background's answer), and those it only heard of from elsewhere (the
+     * popup, another window's panel): it follows both, but saves files by
+     * itself only of its own or one going on when it opened, never one the
+     * person started in another view (a sidebar in another window would
+     * download them unasked).
+     */
+    const mine = new Set();
+    const heard = new Set();
+    /** Asks the background to start an export (`message`), kept as this page's own. */
+    const start = async (message) => {
+      const started = await ask(message);
+      if (started && typeof started.started_at === 'string') mine.add(started.started_at);
+      return started;
+    };
     /** The sources listed, and each row drawn with what it was drawn from. */
     let listed = [];
     let rows = new Map();
@@ -755,7 +771,7 @@
     async function sendAgain(key) {
       $('be-ex-state').textContent = '';
       askedHere = true;
-      await ask({ action: 'export-send-again', key });
+      await start({ action: 'export-send-again', key });
       if (!following) await track();
     }
 
@@ -1169,8 +1185,9 @@
       renderPinned(state, renderProgress(state));
       showNetwork(state);
       for (const fn of watchers.state) fn(state);
-      // Files saved as each source ends, when the person chose them; once (the background remembers).
-      if (state.destinations && state.destinations.files) {
+      // Files saved as each source ends, when the person chose them; once (the background remembers); not of an export
+      // started in another view.
+      if (state.destinations && state.destinations.files && (mine.has(state.started_at) || !heard.has(state.started_at))) {
         for (const r of state.results) {
           const id = `${state.started_at} ${r.key}`;
           if (r.files > 0 && !r.saved && !saved.has(id)) {
@@ -1222,7 +1239,7 @@
     async function exportHere({ tabId, adapter, ilconto, files }) {
       $('be-ex-state').textContent = '';
       askedHere = true;
-      await ask({ action: 'export-here', tabId, adapter, ilconto, files });
+      await start({ action: 'export-here', tabId, adapter, ilconto, files });
       if (!following) await track();
     }
 
@@ -1237,7 +1254,7 @@
       askedHere = true;
       const message = { action: 'export-all', ilconto: to.ilconto === true, files: to.files === true };
       if (keys !== undefined) message.keys = keys;
-      await ask(message);
+      await start(message);
       if (following) return;
       const state = await track();
       // Nothing to update: said, with where sources come from.
@@ -1285,7 +1302,10 @@
     // An export started or ended elsewhere (the popup, the panel of another window, the sources page): followed here too.
     if (api.storage && api.storage.onChanged) {
       api.storage.onChanged.addListener((changes, area) => {
-        if (area === 'session' && Object.prototype.hasOwnProperty.call(changes, LiveLine.EXPORT_KEY) && !following) guarded(trackFresh)();
+        if (area !== 'session' || !Object.prototype.hasOwnProperty.call(changes, LiveLine.EXPORT_KEY) || following) return;
+        const said = changes[LiveLine.EXPORT_KEY].newValue;
+        if (said && said.running === true) heard.add(said.started_at);
+        guarded(trackFresh)();
       });
     }
     $('be-again-yes').addEventListener('click', guarded(confirmAgain));

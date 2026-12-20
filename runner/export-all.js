@@ -1373,11 +1373,12 @@
     /** The source running now: how many rows its run read so far (news when it changed), from the runner's run. */
     function freshen() {
       const run = env.runner.current;
-      // Where the source running reads, known from its start (a run waiting in the person's own tab tells no progress yet).
+      // A run in the person's own tab, known from its start (waiting for the page, it tells no progress yet): that tab is
+      // the one to keep open. Any other run's tab comes with its progress (a sign-in's try keeps its sign-in tab meanwhile).
       const going = state.results.find((r) => r.status === 'running');
-      if (run && going !== undefined) {
+      if (run && going !== undefined && run.ownTab === true) {
+        going.own_tab = true;
         if (Number.isInteger(run.tabId)) going.tab_id = run.tabId;
-        going.own_tab = run.ownTab === true;
       }
       const result = state.results.find((r) => r.status === 'running' && r.reading);
       if (!run || result === undefined) return;

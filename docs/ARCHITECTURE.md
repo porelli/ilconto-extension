@@ -74,6 +74,8 @@ a change made from the other at once, from the pause's and the notice's storage 
 export started in any view (the popup, a panel of any window, the sources page) is followed by
 every other one open: the background writes `ilconto.export` (`{ started_at, running }`) to the
 session's storage as it starts and ends, and a view not following an export follows it from then on.
+A page saves an export's files by itself only when it started that export or opened while it
+ran; one started in another view is followed, its files left to its "Save files".
 
 Building and repairing adapters with the household's AI (ADR-1180 to ADR-1185, off until
 the person turns it on, `runner/ai.js`) goes through the person's Il Conto only, its

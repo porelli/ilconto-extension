@@ -701,7 +701,7 @@ test('an export started elsewhere (the popup, another window\'s panel): the back
   api.storage.onChanged = { addListener: (fn) => listeners.push(fn) };
   const running = { running: true, started_at: 's2', destinations: { ilconto: false, files: true }, results: [{ ...RESULTS[0], status: 'running', reason: null }, { ...RESULTS[1], status: 'waiting', read: false, files: 0 }] };
   const states = [{ running: false, destinations: null, results: [] }, running, running];
-  api.answers['export-state'] = () => states.shift() || { running: false, started_at: 's2', destinations: { ilconto: false, files: true }, results: [{ ...RESULTS[0] }, { ...RESULTS[1], files: 0 }] };
+  api.answers['export-state'] = () => states.shift() || { running: false, started_at: 's2', destinations: { ilconto: false, files: true }, results: [{ ...RESULTS[0] }, { ...RESULTS[1], saved: false }] };
   const env = fakeEnv();
   const p = page.createPage(doc, api, env);
   await p.show();
@@ -726,6 +726,19 @@ test('an export started elsewhere (the popup, another window\'s panel): the back
   await env.run();
   await env.run();
   assert.equal(lines(byId['be-src-list']).includes('Running now'), false);
+  // Its files are not saved from here: the person started it in another view (a sidebar elsewhere would download them unasked).
+  assert.equal(RESULTS[1].files > 0, true);
+  assert.deepEqual(api.sent.filter((m) => m.action === 'export-files' || m.action === 'export-files-saved'), []);
+  // One this page starts: its files saved as it ends, though its word comes as from elsewhere too.
+  api.answers['export-all'] = () => ({ running: true, started_at: 's4' });
+  const mineRunning = { ...running, started_at: 's4' };
+  const mineEnded = { running: false, started_at: 's4', destinations: { ilconto: false, files: true }, results: [{ ...RESULTS[0] }, { ...RESULTS[1], saved: false }] };
+  const more = [mineRunning, mineEnded];
+  api.answers['export-state'] = () => more.shift() || mineEnded;
+  for (const fn of listeners) fn({ [live.EXPORT_KEY]: { newValue: { started_at: 's4', running: true } } }, 'session');
+  await p.exportThese(undefined, { ilconto: false, files: true });
+  await env.run();
+  await eventually(() => api.sent.some((m) => m.action === 'export-files-saved' && m.started_at === 's4'));
 });
 
 test('said to have started while the page was still asking (its answer from before the start): it asks again, and follows', async () => {
