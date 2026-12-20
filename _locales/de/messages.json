@@ -6173,6 +6173,17 @@
       }
     }
   },
+  "sources_review_in_ilconto": {
+    "message": "In Il Conto prüfen"
+  },
+  "sources_review_in_ilconto_label": {
+    "message": "Den Lauf von $name$ in Il Conto prüfen",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_run_busy": {
     "message": "„Alle exportieren“ läuft"
   },

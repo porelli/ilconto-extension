@@ -6173,6 +6173,17 @@
       }
     }
   },
+  "sources_review_in_ilconto": {
+    "message": "Revisar en Il Conto"
+  },
+  "sources_review_in_ilconto_label": {
+    "message": "Revisar la ejecución de $name$ en Il Conto",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_run_busy": {
     "message": "Exportar todo está en curso"
   },

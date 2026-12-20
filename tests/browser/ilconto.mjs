@@ -28,6 +28,13 @@
 // and, once a test sets them (`adapters`), the person's adapters (Il Conto's
 // ADR-1353): those that brought data, kept as the extension says, and those
 // stopped, else 404 for each of those routes too.
+// Its side of Il Conto's ADR-1391 (the extension's runs as they ran) as
+// Il Conto has it: each part only once its capability is listed (a review
+// batch's `started_at`, `ended_at` and `accounts` refused as unknown fields
+// before, `POST /api/v1/import/source-runs` 404), every answer with its
+// `review_path`, a run report checked as Il Conto checks it (an outcome of
+// the common ones, codes only, accounts with an id or a label, at most
+// 1,000), and a receipts upload's times kept in its query.
 // Both answer { url, approve(userCode), close() }; synthetic data only.
 
 import { spawn } from 'node:child_process';
@@ -242,8 +249,17 @@ export async function fakeIlConto() {
       if (kinds.includes('own_files') && !(shape.capabilities !== null && shape.capabilities.includes('network.own_files'))) {
         return json(res, 400, { code: 'invalid_body', message: 'unknown variant `own_files`, expected one of `known`, `host_purpose`, `institution`, `third_party`, `declared`, `other`' });
       }
+      const takes = (c) => shape.capabilities !== null && shape.capabilities.includes(c);
       if (url.pathname === '/api/v1/import/review-batches') {
+        // Its fields, as Il Conto's ReviewBatch (deny_unknown_fields): those of ADR-1391 only once it lists them.
+        const fields = ['records', 'balances', 'provenance', 'export', 'network_report', 'place', ...(takes('import.run_times') ? ['started_at', 'ended_at'] : []), ...(takes('import.account_names') ? ['accounts'] : [])];
+        const odd = Object.keys(value).find((k) => !fields.includes(k));
+        if (odd !== undefined) return json(res, 400, { code: 'invalid_body', message: `unknown field \`${odd}\`` });
+        if (value.accounts !== undefined && (value.accounts.length > 1000 || value.accounts.some((a) => typeof a.account_id !== 'string' || typeof a.institution_name !== 'string'))) {
+          return json(res, 400, { code: 'invalid_body', field: 'accounts', message: 'bad accounts' });
+        }
         const held = value.records.length;
+        const sourceRun = `00000000-0000-4000-8000-${String(requests.length).padStart(12, '0')}`;
         return json(res, 200, {
           accepted: false,
           summary: { inserted: 0, duplicates: 0, attached: 0, replaced: 0, held, invalid: 0, forbidden: 0, review: 0 },
@@ -252,14 +268,33 @@ export async function fakeIlConto() {
           balances: { kept: value.balances.length, results: value.balances.map((_, index) => ({ index, status: 'kept' })) },
           review_run_id: null,
           run_id: null,
-          source_run_id: `00000000-0000-4000-8000-${String(requests.length).padStart(12, '0')}`,
+          source_run_id: sourceRun,
+          // Held for an account nobody mapped: Account mapping; else the history on its run.
+          review_path: held > 0 ? '/imports/accounts' : `/imports?run=${sourceRun}`,
         });
+      }
+      // A run's report (ADR-1391), checked as Il Conto checks it.
+      if (url.pathname === '/api/v1/import/source-runs') {
+        if (!takes('import.source_runs')) return json(res, 404, { error: 'not_found' });
+        const fields = ['provenance', 'outcome', 'reason', 'export', 'place', 'trigger', 'started_at', 'ended_at', 'since', 'network_report', 'accounts_failed'];
+        const odd = Object.keys(value).find((k) => !fields.includes(k));
+        if (odd !== undefined) return json(res, 400, { code: 'invalid_body', message: `unknown field \`${odd}\`` });
+        const code = (c) => typeof c === 'string' && /^[a-z0-9_]{1,64}$/.test(c);
+        const outcomes = ['complete', 'partial', 'signed_out', 'site_changed', 'failed', 'needs_reauth', 'interrupted'];
+        if (!value.provenance || !outcomes.includes(value.outcome)) return json(res, 400, { code: 'invalid_body', message: 'a provenance and a common outcome' });
+        if (value.reason !== undefined && value.reason !== null && !code(value.reason)) return json(res, 400, { code: 'invalid', field: 'reason', message: 'a code' });
+        if (value.trigger !== undefined && !['manual', 'schedule', 'file', 'update_all'].includes(value.trigger)) return json(res, 400, { code: 'invalid_body', message: 'unknown variant' });
+        const failed = value.accounts_failed || [];
+        if (failed.length > 1000 || failed.some((a) => !code(a.problem) || (!a.account_id && !a.label))) return json(res, 400, { code: 'invalid', field: 'accounts_failed', message: 'bad accounts' });
+        const id = value.export || `00000000-0000-4000-9000-${String(requests.length).padStart(12, '0')}`;
+        return json(res, 200, { source_run_id: id, review_path: `/imports?run=${id}` });
       }
       if (url.pathname === '/api/v1/import/grants') {
         return json(res, 200, { run_id: `00000000-0000-4000-8000-${String(requests.length).padStart(12, '0')}`, grants_added: new Set(value.rows.map((r) => r.grant_id)).size, grants_updated: 0, tranches_added: value.rows.length, tranches_updated: 0, tranches_unchanged: 0, tranches_missing: 0, invalid: 0, issues: [], unmapped_accounts: 0 });
       }
       if (url.pathname === '/api/v1/import/receipts') {
-        return json(res, 200, { source: value.source, run_id: `00000000-0000-4000-8000-${String(requests.length).padStart(12, '0')}`, added: value.receipts.length, updated: 0, unchanged: 0, edited_here: 0, not_yours: 0, held: 0, refused: 0, receipts: [] });
+        const run = `00000000-0000-4000-8000-${String(requests.length).padStart(12, '0')}`;
+        return json(res, 200, { source: value.source, run_id: run, source_run_id: run, review_path: `/imports?run=${run}`, added: value.receipts.length, updated: 0, unchanged: 0, edited_here: 0, not_yours: 0, held: 0, refused: 0, receipts: [] });
       }
       if (req.method === 'PUT' && /^\/api\/v1\/source-runs\/[0-9a-f-]+\/network$/.test(url.pathname)) {
         res.writeHead(204);

@@ -46,6 +46,14 @@
 //   news of it, and when its run began, for the pages' pinned line; each run's
 //   start and end go with its review batches to an Il Conto that takes them
 //   (`import.run_times`), so its source run there lasts as long as it did;
+// - Il Conto's ADR-1391, each part only to an Il Conto listing it: a review
+//   batch names the run's accounts by their names on the site
+//   (`import.account_names`), a receipts upload carries the run's times; a
+//   run that sent nothing (it failed, found nothing, or was signed out and
+//   then skipped) is reported alone once the source is over, and a partial
+//   one after its batches, as their export (`import.source_runs`): its
+//   outcome, its reason and accounts' problems as codes, never words; the
+//   answers' `review_path` is the line's "Review in Il Conto";
 // - a source whose site signed the person out waits for them (ADR-1351)
 //   instead of ending: its sign-in page in a tab of theirs, brought to the
 //   front with a banner saying so, "Skip this one" and "Stop"; each load of
@@ -184,9 +192,101 @@
     // `GET /api/v1/import/known`'s receipts with their purchase day (`date`, YYYY-MM-DD): where a store's
     // first export starts (a week before the newest); without it, a week before the newest `imported_at`.
     knownDates: 'import.known.dates',
+    // `POST /api/v1/import/source-runs` (Il Conto's ADR-1391): a run that sent nothing, or ended
+    // partial after its review batches, reported as it ended, so Il Conto's history and Sources keep it.
+    sourceRuns: 'import.source_runs',
+    // A review batch's `accounts`: each account's name on the site, shown in Il Conto instead of its id.
+    accountNames: 'import.account_names',
     // `POST /api/v1/import/claims`: an adapter's benefit claims (Il Conto's ADR-1393).
     claims: 'import.claims',
   };
+
+  /** The most accounts a review batch names, or a run's report says it couldn't read (Il Conto's ADR-1391). */
+  const MAX_ACCOUNTS = 1000;
+  /**
+   * `value` as a code Il Conto keeps for a run's reason or an account's
+   * problem (lower-case letters, digits and `_`, up to 64), else null:
+   * never words, which may hold what the site showed.
+   */
+  const codeOf = (value) => (typeof value === 'string' && /^[a-z0-9_]{1,64}$/.test(value.trim()) ? value.trim() : null);
+  /** What an account a run couldn't read is said to have when its site script gave words, not a code: "couldn't be read". */
+  const UNREADABLE = 'unreadable';
+
+  /**
+   * The accounts a run read, as a review batch names them under
+   * `import.account_names`: `{account_id, institution_name, name}` of its
+   * `accounts` output, its other fields left out; at most MAX_ACCOUNTS.
+   */
+  function siteAccounts(outputs) {
+    const named = (v) => typeof v === 'string' && v.trim() !== '';
+    return ((outputs && outputs.accounts) || [])
+      .filter((a) => a && named(a.account_id) && named(a.institution_name))
+      .slice(0, MAX_ACCOUNTS)
+      .map((a) => ({ account_id: a.account_id, institution_name: a.institution_name, name: named(a.name) ? a.name.trim() : null }));
+  }
+
+  /**
+   * The accounts a partial run couldn't read, as its report says them:
+   * each by its id and the name the run read for it (`label`), its
+   * problem a code (its site script's, else UNREADABLE: its words are
+   * never sent); at most MAX_ACCOUNTS.
+   */
+  function failedAccounts(report) {
+    const named = new Map(siteAccounts(report.outputs).filter((a) => a.name !== null).map((a) => [a.account_id, a.name]));
+    return ((report.result && report.result.accounts) || [])
+      .filter((a) => a && typeof a.account_id === 'string' && a.account_id !== '')
+      .slice(0, MAX_ACCOUNTS)
+      .map((a) => ({ account_id: a.account_id, ...(named.has(a.account_id) ? { label: named.get(a.account_id) } : {}), problem: codeOf(a.reason) || UNREADABLE }));
+  }
+
+  /**
+   * How a run ended, as its report to Il Conto says it (ADR-1391): its
+   * outcome (a stopped or aborted one `interrupted`), its reason's code
+   * (the runner's or its site script's, `code`; words are never sent),
+   * the accounts a partial run couldn't read, what started it (`one`: a
+   * source run alone, else Export all) and the day it read from.
+   */
+  function ranAs(report, status, code, one, since) {
+    const reason = codeOf(code);
+    return {
+      outcome: status === 'failed' && reason !== null && SHARED_AS[reason] === 'interrupted' ? 'interrupted' : status,
+      reason,
+      accounts_failed: status === 'partial' && report ? failedAccounts(report) : [],
+      trigger: one ? 'manual' : 'update_all',
+      since: isDay(since) ? since : null,
+    };
+  }
+
+  /** A run's report (`ran`, ranAs's) of `provenance`, from `times`, with `more` (its export, its network report). */
+  const runReport = (provenance, ran, times, more) => ({
+    provenance,
+    outcome: ran.outcome,
+    ...(ran.reason === null ? {} : { reason: ran.reason }),
+    trigger: ran.trigger,
+    started_at: times.started_at,
+    ended_at: times.ended_at,
+    ...(ran.since === null ? {} : { since: ran.since }),
+    ...(ran.accounts_failed.length === 0 ? {} : { accounts_failed: ran.accounts_failed }),
+    ...more,
+  });
+
+  /** How far a review path says more than another: a review first, then Account mapping, then the history. */
+  const pathRank = (p) => (p.startsWith('/import?') ? 0 : p.startsWith('/imports/accounts') ? 1 : 2);
+
+  /**
+   * Where the person sees in Il Conto (at `base`, the connection's
+   * address) what a run sent: its answer's `review_path`, from the web's
+   * root, on that Il Conto only; else null.
+   */
+  function reviewUrl(base, reviewPath) {
+    if (typeof base !== 'string' || typeof reviewPath !== 'string' || !reviewPath.startsWith('/') || reviewPath.startsWith('//')) return null;
+    try {
+      const url = new URL(`${base.replace(/\/+$/, '')}${reviewPath}`);
+      return url.origin === new URL(base).origin ? url.href : null;
+    } catch {
+      return null;
+    }
+  }
 
   /** A day, YYYY-MM-DD, that is one. */
   const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
@@ -594,7 +694,7 @@
      * False when it couldn't be kept (too large for `storage.local`, or
      * storage refused it): then it is in the background's memory only.
      */
-    async function keepUnsent(source, manifest, end, times, runSource, report) {
+    async function keepUnsent(source, manifest, end, times, runSource, report, ran) {
       const held = {
         key: source.key,
         name: source.name || manifest.name,
@@ -606,6 +706,8 @@
         counts: (report.result && report.result.counts) || {},
         rows: rowsIn(report.outputs),
         report: { adapter: report.adapter, outputs: report.outputs || {}, network: report.network || null },
+        // How it ended, for its report to Il Conto (ranAs's: codes and names only).
+        ran,
         why: null,
         code: null,
       };
@@ -829,6 +931,8 @@
       let since = sinceFor(source, destinations);
       const startedAt = new Date(env.now()).toISOString();
       Object.assign(result, { started_at: startedAt, ended_at: null, reading: { step: null, since: since || null, rows: 0, news_at: startedAt } });
+      // A report of this source's run kept for later is of an earlier try: this one says how it ends now.
+      unreported.delete(source.key);
       const manifest = await manifestOf(source.adapter);
       if (manifest === null) {
         Object.assign(result, { status: 'failed', reason: 'gone', detail: I18n.coded('run_adapter_gone'), ended_at: new Date(env.now()).toISOString() });
@@ -844,11 +948,12 @@
         }
       }
       let report;
+      const adapter = await inPlace(source.adapter);
       try {
         // "Export now" on the side panel's tab runs on that tab (ADR-1002 decision 28); a source, on one of its site's.
         // A sign-in tab's copy runs behind it, the person kept where they sign in (ADR-1351).
         const where = source.tabId === undefined ? await whereFrom(source, manifest) : source.behind === true ? { tabId: source.tabId, behind: true } : { tabId: source.tabId };
-        report = await env.runner.start({ ...where, adapter: await inPlace(source.adapter), since, trigger: 'all', known: knows(source, destinations) }, (p) => {
+        report = await env.runner.start({ ...where, adapter, since, trigger: 'all', known: knows(source, destinations) }, (p) => {
           result.progress = p;
           heard(result, p);
           // The run's own tab, for "Go to its tab" (ADR-1351).
@@ -858,6 +963,11 @@
       } catch (error) {
         const why = reasonOf(error.code, wordsOf(error), formats.REASONS);
         Object.assign(result, { status: 'failed', reason: why.shared, detail: why.detail, tab_id: null, ended_at: new Date(env.now()).toISOString() });
+        // It couldn't run here: Il Conto hears of it, with the adapter as the source names it.
+        if (destinations.ilconto && typeof manifest.version === 'string') {
+          const about = { kind: adapter.kind, id: manifest.id, version: manifest.version };
+          unreported.set(source.key, { key: source.key, about, manifest, network: null, times: { started_at: startedAt, ended_at: result.ended_at }, ran: ranAs(null, 'failed', error.code, state.one, since) });
+        }
         return;
       }
       const at = new Date(env.now()).toISOString();
@@ -871,7 +981,12 @@
         // Its log, as the runtime let it through (names and counts, never a value), for whoever looks into the run.
         logs: [...(report.logs || [])],
       });
-      if (!READ.has(result.status)) return report;
+      const ran = report.skipped ? null : ranAs(report, result.status, report.result.reason, state.one, since);
+      if (!READ.has(result.status)) {
+        // Ended without reading (not paused by the person): Il Conto hears how, once it is over (runOne).
+        if (destinations.ilconto && ran !== null) unreported.set(source.key, { key: source.key, about: report.adapter, manifest, network: report, times: { started_at: startedAt, ended_at: at }, ran });
+        return report;
+      }
       // Read. For Il Conto it runs on until Il Conto took it, never "complete" before (the operator's
       // finding of 2026-12-19); what it read is kept meanwhile, to send again if sending fails.
       const end = { status: result.status, reason: result.reason, detail: result.detail };
@@ -894,13 +1009,14 @@
         result.files = files.length;
         if (!destinations.ilconto) return report;
         const times = { started_at: startedAt, ended_at: at };
-        result.unsent = (await keepUnsent(source, manifest, end, times, runSource, report)) ? { at, rows: rowsIn(report.outputs), why: null, code: null } : null;
+        result.unsent = (await keepUnsent(source, manifest, end, times, runSource, report, ran)) ? { at, rows: rowsIn(report.outputs), why: null, code: null } : null;
         // The connection stopped for a source before this one: not sent either.
         if (stop.error !== null) return unsent(stop.error, stop.code);
         // Sending, said as such meanwhile (145 receipts took Il Conto two minutes, 2026-12-19).
         result.reading = { ...result.reading, sending: true, news_at: new Date(env.now()).toISOString() };
-        result.sent = await send(report, manifest, times, runSource);
+        result.sent = await send(report, manifest, times, runSource, ran);
         result.sent_line = sentLine(result.sent);
+        result.review_url = reviewUrl(await baseUrl(), result.sent.review_path);
       } catch (error) {
         // Whatever failed once the run read (its files, the sending) says so: never a silent "complete".
         if (!destinations.ilconto) {
@@ -919,8 +1035,56 @@
       return report;
     }
 
+    /**
+     * The reports to Il Conto of runs that ended without reading (ADR-1391),
+     * by source key, kept until the source is over: one signed out waits for
+     * the person to sign in, and its report goes only once it stops waiting
+     * (each try isn't a run of Il Conto's history). Then they are due, and
+     * go between runs (`dueReports`, sent by `sendReports`), never during one.
+     */
+    const unreported = new Map();
+    const dueReports = [];
+    /** Source `key` is over: its report, if one waits, goes next. */
+    const reportDue = (key) => {
+      if (unreported.has(key)) dueReports.push(unreported.get(key));
+      unreported.delete(key);
+    };
+    /** The address of the Il Conto connected now, or null. */
+    const baseUrl = async () => (await env.server.state()).url || null;
+
+    /**
+     * The due reports, to an Il Conto that takes them (`import.source_runs`),
+     * unless the connection stopped for the export (`stop`): each run as it
+     * ended, with its network report (left out if Il Conto refuses it), and
+     * where Il Conto shows it for the source's line. One Il Conto didn't take
+     * changes nothing else.
+     */
+    async function sendReports(stop) {
+      while (dueReports.length > 0) {
+        const due = dueReports.shift();
+        if (stop.error !== null) continue;
+        try {
+          const takes = env.server.capabilities ? await env.server.capabilities() : [];
+          if (!takes.includes(CAPABILITIES.sourceRuns)) continue;
+          const body = runReport(provenanceOf(due.about, due.manifest, takes), due.ran, due.times, {});
+          const network = due.network === null ? null : networkOf(due.network, takes);
+          let answer;
+          try {
+            answer = await env.server.sourceRun(network === null ? body : { ...body, network_report: network });
+          } catch (error) {
+            if (network === null || error.field !== 'network_report') throw error;
+            answer = await env.server.sourceRun(body);
+          }
+          const result = resultOf(due.key);
+          if (result !== undefined) result.review_url = reviewUrl(await baseUrl(), answer.review_path);
+        } catch {
+          // Not reported: its line says what it said.
+        }
+      }
+    }
+
     /** A source's line before its run: waiting, nothing read. */
-    const blankResult = (key, name) => ({ key, name, status: 'waiting', reason: null, detail: null, read: false, counts: {}, files: 0, saved: false, sent: null, sent_line: null, send_error: null, send_code: null, unsent: null, notice: null, logs: [], tab_id: null, waiting: false, started_at: null, ended_at: null, reading: null });
+    const blankResult = (key, name) => ({ key, name, status: 'waiting', reason: null, detail: null, read: false, counts: {}, files: 0, saved: false, sent: null, sent_line: null, send_error: null, send_code: null, unsent: null, notice: null, logs: [], tab_id: null, waiting: false, started_at: null, ended_at: null, reading: null, review_url: null });
 
     /**
      * "Send again": what source `held.key`'s run read and Il Conto didn't
@@ -934,8 +1098,9 @@
       Object.assign(result, { status: 'running', read: true, counts: held.counts || {}, started_at: startedAt, unsent: unsentView(held), reading: { step: null, since: null, rows: held.rows, news_at: startedAt, sending: true } });
       const end = { status: held.status, reason: held.reason || null, detail: held.detail || null };
       try {
-        result.sent = await send(held.report, held.manifest, { started_at: held.started_at, ended_at: held.ended_at }, held.run_source);
+        result.sent = await send(held.report, held.manifest, { started_at: held.started_at, ended_at: held.ended_at }, held.run_source, held.ran);
         result.sent_line = sentLine(result.sent);
+        result.review_url = reviewUrl(await baseUrl(), result.sent.review_path);
       } catch (error) {
         notSent(result, wordsOf(error), error.code);
         Object.assign(result, { detail: end.detail, ended_at: new Date(env.now()).toISOString() });
@@ -1004,44 +1169,67 @@
     }
 
     /**
-     * What a run read, to the person's Il Conto: rows and balances, grants,
-     * receipts, each with the adapter's provenance, and the run's network
-     * report (ADR-1037) once: with the batches (one export, so one source
-     * run), else the grants, else after a receipts file. `times` is when
-     * the run began and ended ({started_at, ended_at}): the batches carry
-     * them to a server that takes them, and the receipts file is dated by
-     * its end.
+     * The adapter's provenance for Il Conto, of `about` (the run's {kind,
+     * id, version}) and `manifest`, for a server that takes `takes`: with
+     * the countries its manifest names, which Il Conto suggests for an
+     * account it doesn't know yet (its ADR-1056): it has no pack of a
+     * bundled adapter to read them from (Selfwealth's inbox row had none,
+     * 2026-11-29). Only to a server that says it takes them: an older one
+     * refuses the field, and with it the whole batch.
      */
-    async function send(report, manifest, times, runSource) {
-      const about = report.adapter;
-      // With the countries its manifest names, which Il Conto suggests for
-      // an account it doesn't know yet (its ADR-1056): it has no pack of a
-      // bundled adapter to read them from (Selfwealth's inbox row had none,
-      // 2026-11-29). Only to a server that says it takes them: an older one
-      // refuses the field, and with it the whole batch.
-      const takes = env.server.capabilities ? await env.server.capabilities() : [];
+    function provenanceOf(about, manifest, takes) {
       const countries = Array.isArray(manifest.countries) && takes.includes(CAPABILITIES.countries) ? manifest.countries : [];
-      const provenance = {
+      return {
         adapter_id: about.id,
         adapter_name: manifest.name,
         adapter_version: about.version,
         review: formats.review(about.kind),
         ...(countries.length > 0 ? { countries } : {}),
       };
-      // The site's own files as `own_files`, and the pages the adapter opened
-      // as `navigation`, only to a server that lists each: an older one
-      // refuses an unknown kind (`own_files`, 2026-11-29), and gets the
-      // institution's own site and `fetch` instead.
+    }
+
+    /**
+     * A run's network report (ADR-1037) for a server that takes `takes`,
+     * or null: the site's own files as `own_files`, and the pages the
+     * adapter opened as `navigation`, only to a server that lists each (an
+     * older one refuses an unknown kind, `own_files`, 2026-11-29, and gets
+     * the institution's own site and `fetch` instead); its blocked writes
+     * by path only to one that lists them (an older one never knew them).
+     */
+    function networkOf(report, takes) {
       const kinds = { ownFiles: takes.includes(CAPABILITIES.ownFiles), navigation: takes.includes(CAPABILITIES.navigation) };
       const full = report.network && env.activity ? env.activity.report(report.network, kinds) : null;
-      // Its blocked writes by path, only to a server that lists them (an older one never knew them).
-      const network = full === null || takes.includes(CAPABILITIES.blockedWrites)
+      return full === null || takes.includes(CAPABILITIES.blockedWrites)
         ? full
         : { ...full, blocked: full.blocked.map(({ blocked_writes: _drop, ...host }) => host) };
+    }
+
+    /**
+     * What a run read, to the person's Il Conto: rows and balances, grants,
+     * receipts, each with the adapter's provenance, and the run's network
+     * report (ADR-1037) once: with the batches (one export, so one source
+     * run), else the grants, else after a receipts file. `times` is when
+     * the run began and ended ({started_at, ended_at}): the batches and
+     * receipts carry them to a server that takes them, and the receipts
+     * file is dated by its end. `ran` is how it ended (ranAs): to a server
+     * that takes run reports (`import.source_runs`, Il Conto's ADR-1391),
+     * a run whose records nothing kept (it found nothing, or balances
+     * alone) is reported alone, and a partial one after its batches, as
+     * their export, so its source run ends as it did; `review_path` says
+     * where Il Conto shows it.
+     */
+    async function send(report, manifest, times, runSource, ran) {
+      const takes = env.server.capabilities ? await env.server.capabilities() : [];
+      const provenance = provenanceOf(report.adapter, manifest, takes);
+      const network = networkOf(report, takes);
       // Claims only to a server that takes them (ADR-1393): else nothing goes, and the run waits to be sent again.
       const { claims = [] } = report.outputs;
       if (claims.length > 0 && !takes.includes(CAPABILITIES.claims)) throw new ExportError('claims_not_taken', I18n.coded('error_claims_not_taken', { n: claims.length }));
-      const sent = { records: null, balances: 0, refused: [], review_run_ids: [], run_ids: [], source_run_ids: [], grants: null, receipts: null, network: network === null ? 'none' : null };
+      const sent = { records: null, balances: 0, refused: [], review_run_ids: [], run_ids: [], source_run_ids: [], grants: null, receipts: null, network: network === null ? 'none' : null, review_path: null };
+      /** A review path Il Conto answered: kept when it says more than the one kept (pathRank). */
+      const at = (p) => {
+        if (typeof p === 'string' && (sent.review_path === null || pathRank(p) < pathRank(sent.review_path))) sent.review_path = p;
+      };
       /**
        * `body` sent by `post` with the run's report while nothing kept or
        * refused it yet (it goes once, with the run's first data); a report
@@ -1069,67 +1257,97 @@
       // One export of the run: its batches are one source run (ADR-0996),
       // which the first one's report is kept with.
       const exportId = env.uuid();
+      const reports = takes.includes(CAPABILITIES.sourceRuns) && ran !== undefined;
+      /** The run's report, as their export (after its batches) or alone; its answer's review path kept when none said more. */
+      const reportRun = async () => at((await reported(env.server.sourceRun, runReport(provenance, ran, times, { export: exportId }))).review_path);
       // When the run began and ended, only to a server that takes them (an older one refuses the fields, and the batch).
-      const ran = takes.includes(CAPABILITIES.runTimes) ? times : {};
-      for (const batch of formats.reviewBatches(report, provenance, runSource)) {
-        const answer = await reported(env.server.reviewBatch, { ...batch, export: exportId, ...ran });
-        if (answer.source_run_id && !sent.source_run_ids.includes(answer.source_run_id)) sent.source_run_ids.push(answer.source_run_id);
-        sent.records ||= { waiting_because: [] };
-        const counts = countsOf(answer);
-        add(sent.records, counts, COUNT_KEYS);
-        for (const code of counts.waiting_because || []) {
-          if (!sent.records.waiting_because.includes(code)) sent.records.waiting_because.push(code);
+      const timed = takes.includes(CAPABILITIES.runTimes) ? times : {};
+      // Each account's name on the site, with every batch (a batch keeps the names of the accounts it brought).
+      const accounts = takes.includes(CAPABILITIES.accountNames) ? siteAccounts(report.outputs) : [];
+      const named = accounts.length > 0 ? { accounts } : {};
+      let batches = 0;
+      let recorded = false;
+      try {
+        for (const batch of formats.reviewBatches(report, provenance, runSource)) {
+          const answer = await reported(env.server.reviewBatch, { ...batch, export: exportId, ...timed, ...named });
+          batches += 1;
+          // Balances alone count no run in Il Conto.
+          if (batch.records.length > 0) recorded = true;
+          if (answer.source_run_id && !sent.source_run_ids.includes(answer.source_run_id)) sent.source_run_ids.push(answer.source_run_id);
+          at(answer.review_path);
+          sent.records ||= { waiting_because: [] };
+          const counts = countsOf(answer);
+          add(sent.records, counts, COUNT_KEYS);
+          for (const code of counts.waiting_because || []) {
+            if (!sent.records.waiting_because.includes(code)) sent.records.waiting_because.push(code);
+          }
+          // Balances of mapped accounts ride the run; the others are kept at once.
+          sent.balances += batch.balances.length - answer.balances.results.filter((b) => b.status !== 'kept').length;
+          refused(answer.results);
+          refused(answer.balances.results);
+          if (answer.review_run_id) sent.review_run_ids.push(answer.review_run_id);
+          if (answer.run_id) sent.run_ids.push(answer.run_id);
         }
-        // Balances of mapped accounts ride the run; the others are kept at once.
-        sent.balances += batch.balances.length - answer.balances.results.filter((b) => b.status !== 'kept').length;
-        refused(answer.results);
-        refused(answer.balances.results);
-        if (answer.review_run_id) sent.review_run_ids.push(answer.review_run_id);
-        if (answer.run_id) sent.run_ids.push(answer.run_id);
-      }
-      const { grants = [], receipts = [] } = report.outputs;
-      if (grants.length > formats.LIMITS.grants) {
-        throw new ExportError('too_many_grants', I18n.coded('error_too_many_grants', { n: grants.length, most: formats.LIMITS.grants }));
-      }
-      // The records' run the grants and receipts came with: that run's review lists them, and keeps the report.
-      const withRun = sent.review_run_ids[0] || sent.run_ids[0] || null;
-      const from = withRun === null ? {} : { with_run: withRun };
-      if (grants.length > 0) {
-        // The report only when the records' run didn't keep it: else it would be the grants' run's too.
-        const imported = await reported(env.server.grants, { rows: grants, provenance, run_source: runSource, ...from });
-        sent.grants = {};
-        add(sent.grants, imported, GRANT_KEYS);
-      }
-      // Benefit claims, as grants go (the report with the first, if nothing kept it yet).
-      for (let i = 0; i < claims.length; i += CLAIMS_MOST) {
-        const imported = await reported(env.server.claims, { rows: claims.slice(i, i + CLAIMS_MOST), provenance, run_source: runSource, ...from });
-        sent.claims ||= {};
-        add(sent.claims, imported, CLAIM_KEYS);
-      }
-      const query = {
-        run_source: runSource,
-        adapter_id: provenance.adapter_id,
-        adapter_name: provenance.adapter_name,
-        adapter_version: provenance.adapter_version,
-        adapter_review: provenance.review,
-        ...from,
-      };
-      for (const file of formats.receiptFiles(receiptsFor(receipts, takes), formats.receiptSource(manifest), times.ended_at)) {
-        const imported = await env.server.receipts(file, query);
-        sent.receipts ||= {};
-        add(sent.receipts, imported, RECEIPT_KEYS);
-        // A receipts file has no room for the report: sent after, with the
-        // file's own run, unless the records' or grants' run kept it (or
-        // Il Conto refused it) already.
-        if (sent.network === null && imported.run_id) {
-          try {
-            await env.server.network(imported.run_id, network);
-            sent.network = 'kept';
-          } catch (error) {
-            Object.assign(sent, { network: `not kept: ${error.message}`, network_why: wordsOf(error) });
+        const { grants = [], receipts = [] } = report.outputs;
+        if (grants.length > formats.LIMITS.grants) {
+          throw new ExportError('too_many_grants', I18n.coded('error_too_many_grants', { n: grants.length, most: formats.LIMITS.grants }));
+        }
+        // The records' run the grants and receipts came with: that run's review lists them, and keeps the report.
+        const withRun = sent.review_run_ids[0] || sent.run_ids[0] || null;
+        const from = withRun === null ? {} : { with_run: withRun };
+        if (grants.length > 0) {
+          // The report only when the records' run didn't keep it: else it would be the grants' run's too.
+          const imported = await reported(env.server.grants, { rows: grants, provenance, run_source: runSource, ...from });
+          recorded = true;
+          sent.grants = {};
+          add(sent.grants, imported, GRANT_KEYS);
+        }
+        // Benefit claims, as grants go (the report with the first, if nothing kept it yet).
+        for (let i = 0; i < claims.length; i += CLAIMS_MOST) {
+          const imported = await reported(env.server.claims, { rows: claims.slice(i, i + CLAIMS_MOST), provenance, run_source: runSource, ...from });
+          recorded = true;
+          sent.claims ||= {};
+          add(sent.claims, imported, CLAIM_KEYS);
+        }
+        const query = {
+          run_source: runSource,
+          adapter_id: provenance.adapter_id,
+          adapter_name: provenance.adapter_name,
+          adapter_version: provenance.adapter_version,
+          adapter_review: provenance.review,
+          ...from,
+          ...timed,
+        };
+        for (const file of formats.receiptFiles(receiptsFor(receipts, takes), formats.receiptSource(manifest), times.ended_at)) {
+          const imported = await env.server.receipts(file, query);
+          recorded = true;
+          sent.receipts ||= {};
+          add(sent.receipts, imported, RECEIPT_KEYS);
+          at(imported.review_path);
+          // A receipts file has no room for the report: sent after, with the
+          // file's own run, unless the records' or grants' run kept it (or
+          // Il Conto refused it) already.
+          if (sent.network === null && imported.run_id) {
+            try {
+              await env.server.network(imported.run_id, network);
+              sent.network = 'kept';
+            } catch (error) {
+              Object.assign(sent, { network: `not kept: ${error.message}`, network_why: wordsOf(error) });
+            }
           }
         }
+      } catch (error) {
+        // Il Conto took some of its batches, then not the rest: their run ended failed, said with Il Conto's code.
+        if (reports && batches > 0) {
+          ran = { ...ran, outcome: 'failed', reason: codeOf(error.code), accounts_failed: [] };
+          await reportRun().catch(() => undefined);
+        }
+        throw error;
       }
+      // Nothing kept a run of it (it found nothing, or balances alone), or it ended partial after its batches: reported.
+      // A partial run that sent only receipts or grants isn't: their runs take no export to join (Il Conto's ADR-1391).
+      // A report Il Conto didn't take changes nothing of what it did take.
+      if (reports && (!recorded || (ran.outcome !== 'complete' && batches > 0))) await reportRun().catch(() => undefined);
       return sent;
     }
 
@@ -1347,6 +1565,9 @@
     async function doneWaiting(w, said, front = true) {
       const first = waiting[0] === w;
       waiting = waiting.filter((x) => x !== w);
+      // It stopped waiting signed out: Il Conto hears its last try's end. Due at once, before anything is
+      // awaited: the export may end meanwhile (its last source no longer waits), and sends the due reports then.
+      if (said !== undefined) reportDue(w.source.key);
       const result = resultOf(w.source.key);
       result.waiting = false;
       if (said !== undefined) {
@@ -1366,6 +1587,7 @@
         await askSignIn(source, result);
         return;
       }
+      reportDue(source.key);
       await ran(source.key, result);
     }
 
@@ -1383,6 +1605,9 @@
     async function tryAgain(w, destinations, stop) {
       w.loaded = false;
       w.trying = true;
+      const before = unreported.get(w.source.key);
+      /** A try that ran nothing of its own (its tab had left its page, or closed): the report is still the signed-out try's. */
+      const keepReport = () => (before === undefined ? unreported.delete(w.source.key) : unreported.set(w.source.key, before));
       const report = await exportSource({ ...w.source, tabId: w.tabId, behind: true }, destinations, stop);
       w.trying = false;
       const result = resultOf(w.source.key);
@@ -1390,6 +1615,7 @@
       if (result.status === 'failed' && w.skipped === undefined && !(await tabOpen(w.tabId))) w.skipped = 'run_sign_in_closed';
       // Skipped (or its tab closed) while it tried, still signed out or failing on its closed tab: skipped now.
       if ((result.status === 'signed_out' || result.status === 'failed') && w.skipped !== undefined) {
+        if (result.status === 'failed') keepReport();
         await doneWaiting(w, w.skipped);
         return;
       }
@@ -1398,6 +1624,7 @@
       // closed): nothing ran, so it waits on, for its tab's next page of its hosts or its close.
       if (result.status === 'failed' && report !== undefined && OFF_THE_PAGE.has(report.result && report.result.reason)) {
         Object.assign(result, { status: 'waiting', reason: 'needs_you', detail: waitingWords(w.source.key), tab_id: w.tabId });
+        keepReport();
         return;
       }
       if (result.status === 'signed_out' && !state.stopped) {
@@ -1405,6 +1632,7 @@
         return;
       }
       await doneWaiting(w);
+      reportDue(w.source.key);
       await ran(w.source.key, result);
     }
 
@@ -1432,11 +1660,15 @@
           if (ready !== undefined) await tryAgain(ready, destinations, stop);
           else if (queue.length > 0) await runOne(queue.shift(), destinations, stop);
           else await new Promise((resolve) => { wake = resolve; });
+          // Between runs: Il Conto hears of those over that read nothing.
+          await sendReports(stop);
         }
       } finally {
         // Stopped: those left are skipped, said so.
         for (const w of [...waiting]) await doneWaiting(w, 'run_stopped_by_you', false);
         for (const source of queue) Object.assign(resultOf(source.key), { status: 'skipped', reason: null, detail: I18n.coded('run_stopped_by_you') });
+        await sendReports(stop);
+        unreported.clear();
         state.running = false;
         state.ended_at = new Date(env.now()).toISOString();
       }
@@ -1840,5 +2072,5 @@
     };
   }
 
-  return { SOURCES, UNSENT, UNSENT_CHARS, CAPABILITIES, storeStartOf, isStore, ROWS, problemsOf, receiptsFor, stepOf, OVERLAP_DAYS, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, STOPPED, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
+  return { SOURCES, UNSENT, UNSENT_CHARS, CAPABILITIES, MAX_ACCOUNTS, siteAccounts, failedAccounts, ranAs, runReport, reviewUrl, storeStartOf, isStore, ROWS, problemsOf, receiptsFor, stepOf, OVERLAP_DAYS, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, STOPPED, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
 });
