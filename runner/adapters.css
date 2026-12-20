@@ -95,3 +95,6 @@
 .be-dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 64px); overflow: auto; margin: auto; color: var(--text); }
 .be-dialog::backdrop { background: color-mix(in oklch, black 45%, transparent); }
 .be-dialog .be-row { justify-content: flex-end; margin-top: var(--space-block); }
+/* Every box, radio and file field on these pages at least 24 px (WCAG 2.5.8), with room for its label. */
+.be-page input[type="checkbox"], .be-page input[type="radio"] { width: 24px; height: 24px; vertical-align: middle; }
+.be-page input[type="file"] { min-height: 24px; }

@@ -541,6 +541,6 @@ label + input, label + select, label + textarea { margin-bottom: var(--space-blo
 
 /* A note's first sentence, the rest folded under "What's this?" (the usability review of 2026-12-11). */
 .be-why { display: inline; margin-left: 4px; }
-.be-why > summary { display: inline; cursor: pointer; color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in oklch, var(--accent) 40%, transparent); text-underline-offset: 2px; list-style: none; }
+.be-why > summary { display: inline-block; min-height: 24px; line-height: 24px; cursor: pointer; color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in oklch, var(--accent) 40%, transparent); text-underline-offset: 2px; list-style: none; }
 .be-why > summary::-webkit-details-marker { display: none; }
 .be-why[open] > .be-why-text { display: block; margin-top: 4px; }

@@ -9,7 +9,7 @@
 .be-output { display: grid; grid-template-columns: auto 1fr; column-gap: 6px; align-items: center; margin: 0 0 6px; }
 .be-output label { margin: 0; }
 /* A box 20 px square, its label 6 px off: with the spacing, a 24 px target (WCAG 2.5.8). */
-.be-output input[type="checkbox"] { width: 20px; height: 20px; margin: 0; align-self: center; }
+.be-output input[type="checkbox"] { width: 24px; height: 24px; margin: 0; align-self: center; }
 .be-output .be-note { grid-column: 2; margin: 0; font-size: 12px; color: var(--muted); }
 /* "Add sources" (ADR-1350): each adapter a row, its box and name on one line, why it is ticked and its start page under them. */
 .be-add-box { border: 0; margin: 0; padding: 0; }
@@ -18,7 +18,7 @@
 .be-add-item { display: grid; grid-template-columns: auto 1fr; column-gap: 6px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--border-soft); }
 .be-add-item > label { margin: 0; }
 /* A box 20 px square, with its row's padding a 24 px target (WCAG 2.5.8). */
-.be-add-item input[type="checkbox"], .be-source-pick input[type="checkbox"] { width: 20px; height: 20px; margin: 0; }
+.be-add-item input[type="checkbox"], .be-source-pick input[type="checkbox"] { width: 24px; height: 24px; margin: 0; }
 .be-add-item > .be-note, .be-add-page { grid-column: 2; margin: 0; }
 .be-add-item > .be-note { font-size: 12px; color: var(--muted); }
 .be-add-page { margin-top: 4px; }
@@ -71,7 +71,7 @@
 .be-settings-more { margin-top: var(--space-stack); }
 /* The theme: each choice a 24 px row, its button 20 px (WCAG 2.5.8). */
 .be-theme-choice label { display: flex; align-items: center; gap: 6px; min-height: 24px; margin: 0; }
-.be-theme-choice input[type="radio"] { width: 20px; height: 20px; margin: 0; }
+.be-theme-choice input[type="radio"] { width: 24px; height: 24px; margin: 0; }
 /* The developer pages, each with what it is for; the build's id under them. */
 .be-dev-links { list-style: none; margin: 0 0 var(--space-stack); padding: 0; }
 .be-dev-links li { padding: 4px 0; }
