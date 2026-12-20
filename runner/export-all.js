@@ -197,6 +197,8 @@
     sourceRuns: 'import.source_runs',
     // A review batch's `accounts`: each account's name on the site, shown in Il Conto instead of its id.
     accountNames: 'import.account_names',
+    // Each such account's `kind` (chequing, savings, credit_card...), shown when choosing its account (Il Conto's ADR-1404).
+    accountKinds: 'import.account_kinds',
     // `POST /api/v1/import/claims`: an adapter's benefit claims (Il Conto's ADR-1393).
     claims: 'import.claims',
   };
@@ -215,14 +217,17 @@
   /**
    * The accounts a run read, as a review batch names them under
    * `import.account_names`: `{account_id, institution_name, name}` of its
-   * `accounts` output, its other fields left out; at most MAX_ACCOUNTS.
+   * `accounts` output, with its `kind` when `kinds` (`import.account_kinds`,
+   * a code Il Conto keeps: `[a-z_]` up to 32), its other fields left out;
+   * at most MAX_ACCOUNTS.
    */
-  function siteAccounts(outputs) {
+  function siteAccounts(outputs, kinds = false) {
     const named = (v) => typeof v === 'string' && v.trim() !== '';
+    const kindOf = (v) => (typeof v === 'string' && /^[a-z_]{1,32}$/.test(v) ? { kind: v } : {});
     return ((outputs && outputs.accounts) || [])
       .filter((a) => a && named(a.account_id) && named(a.institution_name))
       .slice(0, MAX_ACCOUNTS)
-      .map((a) => ({ account_id: a.account_id, institution_name: a.institution_name, name: named(a.name) ? a.name.trim() : null }));
+      .map((a) => ({ account_id: a.account_id, institution_name: a.institution_name, name: named(a.name) ? a.name.trim() : null, ...(kinds ? kindOf(a.kind) : {}) }));
   }
 
   /**
@@ -1263,7 +1268,7 @@
       // When the run began and ended, only to a server that takes them (an older one refuses the fields, and the batch).
       const timed = takes.includes(CAPABILITIES.runTimes) ? times : {};
       // Each account's name on the site, with every batch (a batch keeps the names of the accounts it brought).
-      const accounts = takes.includes(CAPABILITIES.accountNames) ? siteAccounts(report.outputs) : [];
+      const accounts = takes.includes(CAPABILITIES.accountNames) ? siteAccounts(report.outputs, takes.includes(CAPABILITIES.accountKinds)) : [];
       const named = accounts.length > 0 ? { accounts } : {};
       let batches = 0;
       let recorded = false;
