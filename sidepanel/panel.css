@@ -396,6 +396,8 @@ article.be-run-card { margin-top: 10px; }
 .be-owner-said p, .be-owner-lines { margin: 4px 0 0; font-size: 12px; }
 .be-owner-lines { padding-left: 16px; }
 .be-owner-raw { display: inline-block; margin-top: 4px; font-size: 12px; color: var(--accent-ink); overflow-wrap: anywhere; }
+/* A run's "Copy log" and the registry's answer: 24 px high (WCAG 2.5.8). */
+.be-owner-raw, .be-copy-log { min-height: 24px; line-height: 24px; }
 .be-owner-failed { color: var(--error); }
 .be-owner button:focus-visible, .be-owner a:focus-visible, .be-activity-adapter:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* A section's title as a heading (h2, h3) looks as the titles always did. */

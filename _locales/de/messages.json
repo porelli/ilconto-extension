@@ -6263,7 +6263,7 @@
     "message": "In Il Conto prüfen"
   },
   "sources_review_in_ilconto_label": {
-    "message": "Den Lauf von $name$ in Il Conto prüfen",
+    "message": "In Il Conto prüfen: den Lauf von $name$",
     "placeholders": {
       "name": {
         "content": "$1"

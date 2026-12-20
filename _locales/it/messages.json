@@ -6263,7 +6263,7 @@
     "message": "Rivedi in Il Conto"
   },
   "sources_review_in_ilconto_label": {
-    "message": "Rivedi l'esecuzione di $name$ in Il Conto",
+    "message": "Rivedi in Il Conto: l'esecuzione di $name$",
     "placeholders": {
       "name": {
         "content": "$1"

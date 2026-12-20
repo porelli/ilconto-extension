@@ -6263,7 +6263,7 @@
     "message": "Review in Il Conto"
   },
   "sources_review_in_ilconto_label": {
-    "message": "Review $name$'s run in Il Conto",
+    "message": "Review in Il Conto: $name$'s run",
     "placeholders": {
       "name": {
         "content": "$1"

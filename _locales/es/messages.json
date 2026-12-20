@@ -6263,7 +6263,7 @@
     "message": "Revisar en Il Conto"
   },
   "sources_review_in_ilconto_label": {
-    "message": "Revisar la ejecución de $name$ en Il Conto",
+    "message": "Revisar en Il Conto: la ejecución de $name$",
     "placeholders": {
       "name": {
         "content": "$1"

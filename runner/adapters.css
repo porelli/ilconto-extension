@@ -100,3 +100,5 @@
 .be-page input[type="file"] { min-height: 24px; }
 /* The build page's status region: each phase in words, a refusal or stop as an error (runner/build-page.js). */
 .be-status.info:not(:empty) { display: block; background: var(--accent-soft); color: var(--text); overflow-wrap: anywhere; }
+/* A link alone on its line (Settings' "What the repositories list", the catalogue's "Add or remove repositories"): 24 px high (WCAG 2.5.8). */
+.be-note > a.be-link:only-child { display: inline-block; min-height: 24px; line-height: 24px; }

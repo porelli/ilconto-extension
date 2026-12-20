@@ -1260,6 +1260,8 @@ test("a finished run's line: \"Review in Il Conto\", where that Il Conto shows i
     const review = buttons(progressOf(byId).items[0])[I18n.say(lang, 'sources_review_in_ilconto')];
     assert.equal(review.attrs.lang, lang);
     assert.equal(review.attrs['aria-label'], I18n.say(lang, 'sources_review_in_ilconto_label', { name: 'Example Bank' }));
+    // Its name starts with the words it shows (WCAG 2.5.3, axe's label-content-name-mismatch).
+    assert.ok(review.attrs['aria-label'].startsWith(review.textContent), review.attrs['aria-label']);
     // The Il Conto the run went to, even once another is connected.
     await review.click();
     assert.deepEqual(api.sent.at(-1), ['tab', { url: 'https://other.example/imports?run=sr-1' }]);

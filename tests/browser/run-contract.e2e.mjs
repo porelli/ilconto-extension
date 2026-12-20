@@ -89,7 +89,7 @@ for (const name of BROWSERS) {
       try {
         await screen(world, page, key(bank));
         const press = `(() => {
-          const b = [...document.querySelectorAll('#be-source button')].find((x) => x.getAttribute('aria-label') === "Review Example Bank's run in Il Conto");
+          const b = [...document.querySelectorAll('#be-source button')].find((x) => x.getAttribute('aria-label') === "Review in Il Conto: Example Bank's run");
           if (!b) return false;
           b.click();
           return b.textContent;
