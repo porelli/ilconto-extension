@@ -461,10 +461,14 @@
       return api.windows ? (await api.windows.getCurrent()).id : undefined;
     }
 
-    /** The adapters offered, each with why it is ticked once "Add sources" is open (Il Conto is asked only then). */
+    /**
+     * The adapters offered, each with why it is ticked: asked only while
+     * "Add sources" is open (opening it asks), so a closed checklist asks
+     * nothing, of the background or Il Conto.
+     */
     async function loadChoices() {
-      const open = $('be-add').open === true;
-      choices = await ask(open ? { action: 'export-choices', suggest: true, windowId: await windowId() } : { action: 'export-choices' });
+      if ($('be-add').open !== true) return choices;
+      choices = await ask({ action: 'export-choices', suggest: true, windowId: await windowId() });
       checklist().set(choices);
       return choices;
     }
@@ -473,17 +477,17 @@
     let first = true;
 
     /**
-     * The sources, and (where the page adds them) the adapters offered.
-     * `suggest` false keeps an open "Add sources" as it is rather than
-     * asking Il Conto again: the end of an export started in another view,
-     * which each open page follows (Il Conto is asked by the page that
-     * started it).
+     * The sources, and (where the page adds them, while "Add sources" is
+     * open) the adapters offered again. `suggest` false keeps an open
+     * "Add sources" as it is rather than asking Il Conto again: the end of
+     * an export started in another view, which each open page follows (Il
+     * Conto is asked by the page that started it).
      */
     async function loadSources(suggest = true) {
       const sources = await ask({ action: 'export-sources' });
       if (has('be-add')) {
         if (first && sources.length === 0) $('be-add').open = true;
-        if (suggest || $('be-add').open !== true) await loadChoices();
+        if (suggest) await loadChoices();
       }
       first = false;
       renderSources(sources);

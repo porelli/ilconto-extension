@@ -1378,10 +1378,11 @@ test('"Add sources" (ADR-1350): those suggested first and ticked, saying why; Ad
     api.sources.push(listedSource('example.other'));
     const p = createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
     await p.show();
-    // A source already: folded, and Il Conto not asked why.
+    // A source already: folded, and nothing asked, of the background or Il Conto, nothing drawn; nor when the sources change.
     assert.equal(byId['be-add'].open, false);
-    assert.ok(api.sent.filter((m) => m.action === 'export-choices').every((m) => m.suggest === undefined));
-    assert.equal(byId['be-src-add'].textContent, I18n.plural(lang, 'sources_add_n', 0));
+    await p.loadSources();
+    assert.deepEqual(api.sent.filter((m) => m.action === 'export-choices'), []);
+    assert.deepEqual([itemsOf(byId).length, byId['be-src-add'].textContent], [0, '']);
     // Opened: asked with this window, those suggested first, ticked, each saying why.
     byId['be-add'].open = true;
     await Promise.all(byId['be-add'].listeners.toggle.map((fn) => fn()));
@@ -1436,11 +1437,17 @@ test('"Add sources" (ADR-1350): those suggested first and ticked, saying why; Ad
     await byId['be-src-add'].click();
     assert.equal(api.sent.filter((m) => m.action === 'export-source-add').length, adds + 1);
     assert.deepEqual([byId['be-status'].textContent, byId['be-src-from'].value], ['the page must be on bank.example', '2026-10-01']);
-    // Folded: asked again without the window.
+    // Refreshed while open, as the sources change: asked again with the window.
+    const asked = () => api.sent.filter((m) => m.action === 'export-choices').length;
+    const open = asked();
+    await p.loadSources();
+    assert.deepEqual([asked(), api.sent.filter((m) => m.action === 'export-choices').at(-1)], [open + 1, { action: 'export-choices', suggest: true, windowId: 7 }]);
+    // Folded: nothing asked any more, whatever changes, until it opens again.
     byId['be-add'].open = false;
     await Promise.all(byId['be-add'].listeners.toggle.map((fn) => fn()));
+    await p.loadSources();
     await p.loadChoices();
-    assert.deepEqual(api.sent.filter((m) => m.action === 'export-choices').at(-1), { action: 'export-choices' });
+    assert.equal(asked(), open + 1);
   }
   // Where the browser has no windows: none said.
   const { byId, doc } = dom();
@@ -1554,6 +1561,9 @@ test('the list is drawn again only when it changed: a button keeps its node (and
   api.sources.push(listedSource('example.example-bank'));
   const p = createPage(doc, api, fakeEnv());
   await p.show();
+  // "Add sources" open: its list drawn (a closed one asks nothing).
+  byId['be-add'].open = true;
+  await Promise.all(byId['be-add'].listeners.toggle.map((fn) => fn()));
   const [item] = byId['be-src-list'].children;
   const [row] = itemsOf(byId);
   typeIn(choiceOf(byId, 'bundled:example.example-bank').url, 'https://bank.example/typed');
