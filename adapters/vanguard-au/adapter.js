@@ -7,6 +7,13 @@
 // withdrawals) as transactions; interest, fees, buys, sells, distributions
 // and unit transfers as investment activity; the cash and the funds held as
 // balances. Ported from content/vanguard.js and its page script (ADR-1003).
+//
+// It runs in the person's own signed-in Vanguard tab (extension.json,
+// ADR-1002 decisions 32 and 37), its headers captured from the app's next
+// call there: a copy of the tab loads the single-page app again, whose Okta
+// client renews its tokens through identity.vanguard.com.au, which the guard
+// blocks (the operator's report of 2026-12-19, 1.0.1: signed out, sent to
+// identity.vanguard.com.au). Nothing here reaches the identity host.
 
 const SOURCE = "vanguard";
 const INSTITUTION = "Vanguard";

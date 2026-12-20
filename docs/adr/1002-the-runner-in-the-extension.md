@@ -879,6 +879,47 @@ calls, by decisions 32 and 34.
    value), shown on its card ("Partial: <account>: <...>"). Sending a partial run to Il Conto
    as partial waits for Il Conto's route for a run's outcome, whose fields aren't settled yet.
 
+### Amendment, 2026-12-19: ING Australia and Vanguard Australia
+
+The operator's findings from the user's retest (ING Australia 1.0.1, Vanguard Australia 1.0.1):
+both ended signed out in the run's copy of the person's signed-in tab. The designer's calls, by
+decisions 32 and 35.
+
+37. **ING and Vanguard run in the person's own tab.**
+   - **ING Australia (1.0.2).** The copy of `www.ing.com.au/securebanking/` showed ING's sign-in
+     and the run ended "the ING page holds no session", while the person's tab held
+     `ing-globals`, its client token and `ing-key-store`. The adapter reads the token from the
+     page's live components (`ing-globals.client.token`, else the `X-AuthToken` field) and signs
+     with the key store: both exist only in the page's memory, so a copy, a new document, always
+     starts signed out. The guard also blocked the copy's own POSTs `GetPublicToggleFeatures`
+     and `LoggingProxy Log`: a signed-out page starting, which the person's tab, its app long
+     loaded, doesn't send during a run. They aren't declared as writes (34 is for reads a run
+     needs; neither is).
+   - **Vanguard Australia (1.0.2).** The copy loaded `.../vanguardonline/implicit/callback`
+     (Okta's implicit-flow callback) three times, Okta's client warning that "a saved auth
+     transaction exists in storage", then went to `identity.vanguard.com.au`, Okta's host, which
+     the guard blocked (not one of its hosts): the single-page app, started again in the copy,
+     renews its tokens with a round trip there. Two ways were weighed. Letting the run's tab
+     reach the identity host as a host "for the sign-in only, nothing read" has no form today: a
+     manifest's hosts are the adapter's own (`ctx.fetch` reaches them), and a third party (31) is
+     scripts or reads, never a page or a frame, so it would take a new kind of host in Il
+     Conto's schema and the guard. The adapter needs no reload: its headers come from the app's
+     next call (`capture_header`, 60 s in the person's tab, the strip saying "If nothing
+     happens, open one of your accounts here"). So it runs in the person's tab, where the app
+     already holds its tokens; the adapter never reaches the identity host either way.
+   The browser tests (`tests/browser/bundled-x3b.e2e.mjs`, both browsers) serve a synthetic ING
+   whose session is in the first document's memory only (a copy starts at its sign-in and POSTs
+   its toggles) and a synthetic Vanguard whose app, in a copy, renews through Okta's host
+   (served by the tests' proxy, so only the guard stops it); each is run as before its fix (its
+   code under a test id, in a copy: `variants`), signed out, nothing read, Okta's host never
+   reached (Chrome saying the site sent the copy there; Firefox, whose `webRequest` doesn't hear
+   of a host the extension may not reach, that no sign-in came), and as fixed, reading what its
+   harness reads.
+   *Known limit*: Okta's client in the person's tab may renew its tokens on its own (a frame to
+   `identity.vanguard.com.au`) while a run holds the tab; the guard blocks it until the run
+   ends, so a run near the tokens' expiry may end signed out, and the person's next click
+   renews them.
+
 ## Alternatives considered
 
 - **The content script's isolated world for bundled adapters and recipes** (call 17's): see 4.

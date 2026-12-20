@@ -1796,6 +1796,17 @@
       },
       "changes": [
         {
+          "version": "1.0.2",
+          "summary": {
+            "en": "Runs in your own signed-in ING tab instead of a copy of it. ING’s site keeps your sign-in only in the open page, so a copy started at ING’s sign-in page and the run ended signed out (“the ING page holds no session”). A strip at the top of the tab says Il Conto is reading it; keep the tab open until the run ends. The tab is never closed or loaded again.",
+            "fr": "S’exécute dans votre propre onglet ING connecté plutôt que dans une copie. Le site d’ING ne garde votre connexion que dans la page ouverte : une copie démarrait donc sur la page de connexion d’ING et l’exécution se terminait déconnectée (« the ING page holds no session »). Un bandeau en haut de l’onglet indique qu’Il Conto le lit ; gardez l’onglet ouvert jusqu’à la fin de l’exécution. L’onglet n’est jamais fermé ni rechargé.",
+            "it": "Viene eseguito nella tua scheda ING già connessa invece che in una sua copia. Il sito di ING tiene l’accesso solo nella pagina aperta, quindi una copia partiva dalla pagina di accesso di ING e l’esecuzione terminava con la sessione chiusa («the ING page holds no session»). Una striscia in cima alla scheda dice che Il Conto la sta leggendo; tienila aperta finché l’esecuzione non termina. La scheda non viene mai chiusa né ricaricata.",
+            "de": "Läuft in deinem eigenen angemeldeten ING-Tab statt in einer Kopie davon. INGs Website hält deine Anmeldung nur in der geöffneten Seite, daher begann eine Kopie auf INGs Anmeldeseite und der Lauf endete abgemeldet („the ING page holds no session“). Ein Streifen oben im Tab zeigt, dass Il Conto ihn liest; lass den Tab offen, bis der Lauf endet. Der Tab wird nie geschlossen oder neu geladen.",
+            "es": "Se ejecuta en tu propia pestaña de ING con la sesión iniciada en lugar de en una copia. El sitio de ING guarda tu sesión solo en la página abierta, así que una copia empezaba en la página de inicio de sesión de ING y la ejecución terminaba con la sesión cerrada («the ING page holds no session»). Una franja en la parte superior de la pestaña indica que Il Conto la está leyendo; mantenla abierta hasta que termine la ejecución. La pestaña nunca se cierra ni se recarga.",
+            "pt": "É executado na sua própria aba do ING com login feito, em vez de numa cópia dela. O site do ING guarda o seu login só na página aberta, então uma cópia começava na página de login do ING e a execução terminava desconectada («the ING page holds no session»). Uma faixa no topo da aba indica que o Il Conto a está lendo; mantenha a aba aberta até a execução terminar. A aba nunca é fechada nem recarregada."
+          }
+        },
+        {
           "version": "1.0.1",
           "summary": {
             "en": "“Sign in” opens the institution's sign-in page.",
@@ -2251,6 +2262,17 @@
         "pt": "Vanguard Australia: posições, transações e saldos."
       },
       "changes": [
+        {
+          "version": "1.0.2",
+          "summary": {
+            "en": "Runs in your own signed-in Vanguard tab instead of a copy of it. In a copy, Vanguard’s site started again and went to identity.vanguard.com.au to renew your sign-in, which the guard blocks, so the run ended signed out. A strip at the top of the tab says Il Conto is reading it; keep the tab open until the run ends, and if nothing happens, open one of your accounts there. The tab is never closed or loaded again.",
+            "fr": "S’exécute dans votre propre onglet Vanguard connecté plutôt que dans une copie. Dans une copie, le site de Vanguard redémarrait et allait sur identity.vanguard.com.au pour renouveler votre connexion, ce que la protection bloque, si bien que l’exécution se terminait déconnectée. Un bandeau en haut de l’onglet indique qu’Il Conto le lit ; gardez l’onglet ouvert jusqu’à la fin de l’exécution et, si rien ne se passe, ouvrez-y l’un de vos comptes. L’onglet n’est jamais fermé ni rechargé.",
+            "it": "Viene eseguito nella tua scheda Vanguard già connessa invece che in una sua copia. In una copia il sito di Vanguard ripartiva e andava su identity.vanguard.com.au per rinnovare l’accesso, cosa che la protezione blocca, così l’esecuzione terminava con la sessione chiusa. Una striscia in cima alla scheda dice che Il Conto la sta leggendo; tienila aperta finché l’esecuzione non termina e, se non succede nulla, aprici uno dei tuoi conti. La scheda non viene mai chiusa né ricaricata.",
+            "de": "Läuft in deinem eigenen angemeldeten Vanguard-Tab statt in einer Kopie davon. In einer Kopie startete Vanguards Website neu und ging zu identity.vanguard.com.au, um deine Anmeldung zu erneuern; der Schutz blockiert das, sodass der Lauf abgemeldet endete. Ein Streifen oben im Tab zeigt, dass Il Conto ihn liest; lass den Tab offen, bis der Lauf endet, und öffne dort eines deiner Konten, wenn nichts passiert. Der Tab wird nie geschlossen oder neu geladen.",
+            "es": "Se ejecuta en tu propia pestaña de Vanguard con la sesión iniciada en lugar de en una copia. En una copia, el sitio de Vanguard volvía a empezar e iba a identity.vanguard.com.au para renovar tu sesión, lo que la protección bloquea, por lo que la ejecución terminaba con la sesión cerrada. Una franja en la parte superior de la pestaña indica que Il Conto la está leyendo; mantenla abierta hasta que termine la ejecución y, si no pasa nada, abre allí una de tus cuentas. La pestaña nunca se cierra ni se recarga.",
+            "pt": "É executado na sua própria aba da Vanguard com login feito, em vez de numa cópia dela. Numa cópia, o site da Vanguard recomeçava e ia a identity.vanguard.com.au para renovar o seu login, o que a proteção bloqueia, e a execução terminava desconectada. Uma faixa no topo da aba indica que o Il Conto a está lendo; mantenha a aba aberta até a execução terminar e, se nada acontecer, abra nela uma das suas contas. A aba nunca é fechada nem recarregada."
+          }
+        },
         {
           "version": "1.0.1",
           "summary": {

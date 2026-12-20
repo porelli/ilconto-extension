@@ -129,7 +129,8 @@ for (const dir of dirs) {
       assert.ok(used.has(f), `${f} is no page of the site`);
       assert.ok(fs.statSync(path.join(pages, f)).size <= 16 * 1024, `${f} is larger than a synthetic page`);
     }
-    const own = fs.readdirSync(dir).sort();
+    // extension.json, where it says where the adapter runs (ADR-1002 decision 32), is the build's, never a page.
+    const own = fs.readdirSync(dir).filter((f) => f !== 'extension.json').sort();
     assert.deepEqual(own, ['adapter.js', 'adapter.json', 'expected.json', 'harness.json', path.basename(pages)].sort());
   });
 }
