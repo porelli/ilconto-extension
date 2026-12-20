@@ -74,5 +74,39 @@
   /** Whether running source `r` reads in the person's own tab (then that tab must stay open, on its site). */
   const inOwnTab = (r) => Boolean(r) && r.own_tab === true;
 
-  return { QUIET_MS, EXPORT_KEY, NEEDS, OWN_TAB, stepText, elapsed, readText, nowText, inOwnTab };
+  /** The outputs a run's count of rows adds up (its accounts are not rows). */
+  const ROWS = ['transactions', 'investments', 'balances', 'grants', 'receipts', 'claims'];
+
+  /** The rows a run read, from its counts (none before it ended). */
+  function rowsOf(counts) {
+    if (!counts || Object.keys(counts).length === 0) return null;
+    return ROWS.reduce((n, k) => n + (counts[k] || 0), 0);
+  }
+
+  /**
+   * The shared progress model's input for export `state`: to Il Conto when
+   * it sends there (its files, if saved too, counted on each line), else to
+   * files; of one source when it was asked for one. Its lines say how each
+   * source ended, in the sources page's, the panel's and the popup's words.
+   */
+  function progressInput(state) {
+    const files = Boolean(state.destinations && state.destinations.files);
+    return {
+      destination: state.destinations && state.destinations.ilconto ? 'ilconto' : 'files',
+      one: state.one === true,
+      sources: state.results.map((r) => ({
+        key: r.key,
+        name: r.name,
+        state: r.status,
+        reason: r.reason || null,
+        rows: rowsOf(r.counts),
+        // Files only of a run that read (its data maybe not sent): one that didn't saved none.
+        files: files && r.read === true ? r.files : null,
+        // The rows Il Conto keeps until their account is mapped there: "Map them" on the line.
+        unmapped: r.sent && r.sent.records ? r.sent.records.unmapped || 0 : null,
+      })),
+    };
+  }
+
+  return { QUIET_MS, EXPORT_KEY, NEEDS, OWN_TAB, ROWS, stepText, elapsed, readText, nowText, inOwnTab, rowsOf, progressInput };
 });

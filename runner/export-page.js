@@ -78,8 +78,8 @@
   const OUTPUTS_KEY = 'ilconto.outputs';
   /** Why "Add sources" ticks an adapter (ADR-1350), its words' key (runner/add-sources-ui.js). */
   const { WHY } = AddSources;
-  /** The outputs a run's count of rows adds up (its accounts are not rows). */
-  const ROWS = ['transactions', 'investments', 'balances', 'grants', 'receipts', 'claims'];
+  /** The outputs a run's count of rows adds up, and the shared progress model's input (runner/live-line.js). */
+  const { ROWS, rowsOf, progressInput } = LiveLine;
 
   /** The words of a language (`t`), English when none is given. */
   const english = () => I18n.words(I18n.BASE);
@@ -96,36 +96,6 @@
   /** What "Export everything again" does to a source, said before the person confirms it (ADR-1052). */
   function againText(name, from, t = english()) {
     return from ? t('sources_again_from', { name, from }) : t('sources_again_all', { name });
-  }
-
-  /** The rows a run read, from its counts (none before it ended). */
-  function rowsOf(counts) {
-    if (!counts || Object.keys(counts).length === 0) return null;
-    return ROWS.reduce((n, k) => n + (counts[k] || 0), 0);
-  }
-
-  /**
-   * The shared progress model's input for export `state`: to Il Conto when
-   * it sends there (its files, if saved too, counted on each line), else to
-   * files; of one source when it was asked for one.
-   */
-  function progressInput(state) {
-    const files = Boolean(state.destinations && state.destinations.files);
-    return {
-      destination: state.destinations && state.destinations.ilconto ? 'ilconto' : 'files',
-      one: state.one === true,
-      sources: state.results.map((r) => ({
-        key: r.key,
-        name: r.name,
-        state: r.status,
-        reason: r.reason || null,
-        rows: rowsOf(r.counts),
-        // Files only of a run that read (its data maybe not sent): one that didn't saved none.
-        files: files && r.read === true ? r.files : null,
-        // The rows Il Conto keeps until their account is mapped there: "Map them" on the line.
-        unmapped: r.sent && r.sent.records ? r.sent.records.unmapped || 0 : null,
-      })),
-    };
   }
 
   /**
@@ -1220,6 +1190,10 @@
       });
       return tracking;
     }
+    /** Follows an export said to have started elsewhere: after the ask going on (it may have asked before it started), again unless that one follows it. */
+    function trackFresh() {
+      return (tracking || Promise.resolve()).catch(() => null).then(() => (following ? null : track()));
+    }
 
     async function trackOnce() {
       const state = await ask({ action: 'export-state' });
@@ -1311,7 +1285,7 @@
     // An export started or ended elsewhere (the popup, the panel of another window, the sources page): followed here too.
     if (api.storage && api.storage.onChanged) {
       api.storage.onChanged.addListener((changes, area) => {
-        if (area === 'session' && Object.prototype.hasOwnProperty.call(changes, LiveLine.EXPORT_KEY) && !following) guarded(track)();
+        if (area === 'session' && Object.prototype.hasOwnProperty.call(changes, LiveLine.EXPORT_KEY) && !following) guarded(trackFresh)();
       });
     }
     $('be-again-yes').addEventListener('click', guarded(confirmAgain));

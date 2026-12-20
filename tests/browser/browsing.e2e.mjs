@@ -58,10 +58,10 @@ for (const name of BROWSERS) {
       const from = world.sites.log.length;
       const tab = await world.browser.open(URL_);
       const tabId = await send({ ilcontoTest: 'tab', prefix: URL_ });
-      const view = await world.browser.page('sidepanel/panel.html', { window: true });
+      const view = await world.browser.page('sidepanel/panel.html');
       let panel;
       try {
-        // A panel in a window of its own shows the tab asked (as one beside it shows the active one): the pixels first, the late call live.
+        // A panel in a tab shows the tab asked (as one beside it shows the active one): the pixels first, the late call live.
         await world.browser.evaluate(view, `IlContoPanelBrowsing.show(${tabId}).then(() => true)`);
         await until(async () => /unlisted\.test/.test((await text(view, 'be-browsing-outside')) || ''), 'the pixels shown');
         assert.equal(await text(view, 'be-browsing-title'), "Sites this tab reached");
@@ -95,11 +95,11 @@ for (const name of BROWSERS) {
         assert.doesNotMatch(JSON.stringify(record), /SYNTHETIC|logo|pixel|ping|browse/);
         assert.equal(await world.browser.evaluate(view, `(globalThis.browser || globalThis.chrome).storage.local.get(null).then((all) => JSON.stringify(all).includes('outside.example'))`), false, 'nothing in the local storage');
 
-        // The side panel follows the window's active tab: the same, live.
-        panel = await world.browser.page('sidepanel/panel.html');
+        // The side panel follows its window's active tab: the same, live (the same page: Firefox's driver finds one by its address).
+        await world.browser.evaluate(view, `IlContoPanelBrowsing.show(null).then(() => true, () => true)`);
         await world.browser.front(tab);
-        await until(async () => /^Example Bank, since /.test((await text(panel, 'be-browsing-summary')) || ''), "the side panel shows the tab's domains");
-        assert.match(await text(panel, 'be-browsing-summary'), /: 2 allowed, 3 outside the list, 0 blocked\.$/);
+        await until(async () => /^Example Bank, since /.test((await text(view, 'be-browsing-summary')) || ''), "the side panel shows the tab's domains");
+        assert.match(await text(view, 'be-browsing-summary'), /: 2 allowed, 3 outside the list, 0 blocked\.$/);
 
         // Leaving the site clears the tab's domains.
         await world.browser.navigate(tab, 'https://elsewhere.example/');
@@ -121,7 +121,7 @@ for (const name of BROWSERS) {
       world.sites.state.pages.set('https://tracker.example/collect?id=SYNTHETIC-2', svg);
       const tab = await world.browser.open(accounts);
       const tabId = await send({ ilcontoTest: 'tab', prefix: accounts });
-      const view = await world.browser.page('sidepanel/panel.html', { window: true });
+      const view = await world.browser.page('sidepanel/panel.html');
       try {
         const id = await send({ ilcontoTest: 'run-start', tabId, adapter: { kind: 'bundled', id: 'test.domains' } });
         const own = await until(async () => {
@@ -167,7 +167,7 @@ for (const name of BROWSERS) {
     test('a paused site records nothing; resumed, it records again', async () => {
       const tab = await world.browser.open(URL_);
       const tabId = await send({ ilcontoTest: 'tab', prefix: URL_ });
-      const view = await world.browser.page('sidepanel/panel.html', { window: true });
+      const view = await world.browser.page('sidepanel/panel.html');
       try {
         await until(async () => ((await kept(view)) || { tabs: {} }).tabs[tabId], 'recorded before the pause');
         await send({ ilcontoTest: 'action', message: { action: 'pause', scope: 'site', tabId, until: 'resume' } });

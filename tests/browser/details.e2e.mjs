@@ -229,6 +229,11 @@ for (const name of BROWSERS) {
       let details = null;
       try {
         const link = `li[data-id="${ID}"] .be-activity .be-activity-adapter`;
+        // Its last run's domains, unfolded as a person does.
+        const fold = `li[data-id="${ID}"] details.be-adapter-activity > summary`;
+        await settled(() => evaluate(popup, `Boolean(document.querySelector(${JSON.stringify(fold)}))`));
+        await evaluate(popup, `document.querySelector(${JSON.stringify(fold)}).scrollIntoView({ block: 'center' })`);
+        await world.browser.click(popup, fold);
         await settled(() => evaluate(popup, `Boolean(document.querySelector(${JSON.stringify(link)}))`));
         assert.equal(await evaluate(popup, `document.querySelector(${JSON.stringify(link)}).textContent`), 'Example Bank');
         // The only links are to the extension's own Details page.

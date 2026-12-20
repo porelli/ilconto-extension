@@ -261,6 +261,8 @@
         $('be-open-panel').hidden = false;
         $('be-open-panel').setAttribute('class', 'be-action-btn be-quiet');
       } else {
+        // Nothing of the site it was over last.
+        $('be-popup-blocked').replaceChildren();
         said = drawOff();
       }
       // Off a site it runs on, the pause (the kill switch) unless the pause knows nothing runs on the
@@ -283,20 +285,41 @@
       here = got || { tabId: null, url: null, adapters: [] };
     }
 
-    /** The export's state, followed while it runs; once it ended, the tab's site's last run again, and how it ended said. */
-    async function follow() {
+    /** The ask of the export's state going on, and whether the next one is set (one at a time, one timer). */
+    let inFlight = null;
+    let timer = false;
+    /** The export's state, followed while it runs: after the ask going on (it may have asked before it started), again unless the timer asks next. */
+    function follow() {
+      const now = () => {
+        inFlight = followOnce().finally(() => {
+          inFlight = null;
+        });
+        return inFlight;
+      };
+      return inFlight === null ? now() : inFlight.catch(() => null).then(() => (timer ? state : now()));
+    }
+
+    /** One ask of the export's state; once it ended, the tab's site's last run again, and how it ended said. */
+    async function followOnce() {
       const was = state;
       state = await ask({ action: 'export-state' });
       const a = leadOf();
       const mine = was !== null && was.running && a !== null && was.results.some((r) => r.key === a.key);
       if (!state.running && mine) {
         await Promise.all([loadHere(), loadSources()]);
-        const ended = leadOf();
-        if (ended !== null && ended.key === a.key) note = `${ended.name}: ${pages.lastRun(language(), ended.last_run, pagesUi.timeZone()).text}`;
+        // How it ended, in the panel's words (the shared progress model's line).
+        const i = state.results.findIndex((r) => r.key === a.key);
+        if (i >= 0) note = `${a.name}: ${pages.progress(language(), LiveLine.progressInput(state)).lines[i].text}`;
       }
       draw();
       following = state.running;
-      if (following) later(() => follow().catch(() => null), FOLLOW_MS);
+      if (following && !timer) {
+        timer = true;
+        later(() => {
+          timer = false;
+          follow().catch(() => null);
+        }, FOLLOW_MS);
+      }
       return state;
     }
 
@@ -375,8 +398,8 @@
     const language = root.IlContoI18n.here();
     // The popup's static words (its data-i18n keys).
     root.IlContoI18n.localize(root.document, language);
-    // The pause, folded under "Pause..." as on the panel's screen: its controls alone (the popup has the rest).
-    const pause = root.IlContoPauseUi.createPauseUi(root.document, root.document.getElementById('be-pause-host'), api, { embedded: true, bare: true, language });
+    // The pause, folded under "Pause..." as on the panel's screen: its controls alone (the popup has the rest), no Details (the panel's).
+    const pause = root.IlContoPauseUi.createPauseUi(root.document, root.document.getElementById('be-pause-host'), api, { embedded: true, bare: true, details: false, language });
     // "Reload the extension" when the background runs another build (finding #15 of 2026-11-29).
     const stale = root.IlContoStaleUi.mount(root);
     root.IlContoPopupStale = stale.ui;

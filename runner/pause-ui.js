@@ -120,9 +120,11 @@
    * panel's screen of a source, the redesign of 2026-12-19): the controls
    * alone, the state not a status region of its own (the screen has one),
    * no notice (a run's blocked hosts are on its source's screen) and no
-   * links to Details (the screen has its own).
+   * links to the adapters page. `details` false (the popup, about its tab's
+   * source only, the redesign of 2026-12-19): no "Details of <adapter>"
+   * either (the panel has them).
    */
-  function build(doc, host, t = english(), { embedded = false, bare = false } = {}) {
+  function build(doc, host, t = english(), { embedded = false, bare = false, details = true } = {}) {
     const el = (tag, props = {}, ...kids) => {
       const node = doc.createElement(tag);
       for (const [k, v] of Object.entries(props)) {
@@ -155,7 +157,7 @@
       els.noticeText, els.hosts, els.seen);
     els.moreSummary = embedded ? el('summary', { id: 'be-pause-more-title', text: t('pause_menu') }) : null;
     els.more = embedded ? el('details', { class: 'be-fold be-pause-more', id: 'be-pause-more' }, els.moreSummary, els.choose) : null;
-    const controls = [els.state, els.resume, els.more || els.choose, els.status, els.details];
+    const controls = [els.state, els.resume, els.more || els.choose, els.status, ...(details ? [els.details] : [])];
     host.appendChild(embedded
       ? el('div', { class: 'be-pause', id: 'be-pause' }, ...controls)
       : el('section', { class: 'be-panel be-pause', id: 'be-pause', 'aria-labelledby': 'be-pause-title' },
@@ -174,9 +176,9 @@
    * block; `bare` (the side panel's screen of a source): the controls
    * alone (`build`); `language`: its words' (the browser's by default).
    */
-  function createPauseUi(doc, host, api, { follow = false, embedded = false, bare = false, language = I18n.here() } = {}) {
+  function createPauseUi(doc, host, api, { follow = false, embedded = false, bare = false, details = true, language = I18n.here() } = {}) {
     const t = I18n.words(I18n.language(language));
-    const els = build(doc, host, t, { embedded, bare });
+    const els = build(doc, host, t, { embedded, bare, details });
     /** A link to the extension's page `file`, opened in a tab of its own. */
     const link = (node, file) => {
       const url = api.runtime.getURL(file);

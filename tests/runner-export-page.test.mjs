@@ -728,6 +728,29 @@ test('an export started elsewhere (the popup, another window\'s panel): the back
   assert.equal(lines(byId['be-src-list']).includes('Running now'), false);
 });
 
+test('said to have started while the page was still asking (its answer from before the start): it asks again, and follows', async () => {
+  const { byId, doc } = dom();
+  const api = fakeApi({ connected: true });
+  api.sources.push(listedSource('example.example-bank'), listedSource('example.example-broker'));
+  const listeners = [];
+  api.storage.onChanged = { addListener: (fn) => listeners.push(fn) };
+  let answer;
+  const before = new Promise((resolve) => { answer = resolve; });
+  const running = { running: true, started_at: 's3', destinations: { ilconto: false, files: true }, results: [{ ...RESULTS[0], status: 'running', reason: null }, { ...RESULTS[1], status: 'waiting', read: false, files: 0 }] };
+  const states = [{ running: false, destinations: null, results: [] }, before, running];
+  api.answers['export-state'] = () => states.shift() || running;
+  const p = page.createPage(doc, api, fakeEnv());
+  await p.show();
+  const said = (n) => { for (const fn of listeners) fn({ [live.EXPORT_KEY]: { newValue: { started_at: 's3', running: n } } }, 'session'); };
+  // The first word: an ask goes out (its answer comes late); the second, while it is out, waits for it.
+  said(true);
+  await new Promise((r) => setImmediate(r));
+  said(true);
+  answer({ running: false, destinations: null, results: [] });
+  await eventually(() => p.state && p.state.started_at === 's3');
+  assert.equal(lines(byId['be-src-list'].children[0]).includes('Running now'), true);
+});
+
 test("while an export goes on, the source it runs says so in its row and no row's Run can be pressed; opened mid-export too", async () => {
   const { byId, doc } = dom();
   const api = fakeApi({ connected: true });

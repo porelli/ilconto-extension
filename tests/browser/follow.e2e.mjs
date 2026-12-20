@@ -9,8 +9,9 @@
 //   side panel open in another window follows it: the same export, the
 //   bank's screen saying it runs, then how it ended;
 // - started from a side panel's Export all, the popup open over the bank's
-//   tab and a second side panel (another window) follow it: the popup says
-//   it reads, then how the run there ended.
+//   tab and the sources page in another window follow it: the popup says
+//   it reads, then how the run there ended (one extension page of each
+//   address at a time: Firefox's driver finds a page by its address).
 // Every wait is on a condition, none on the clock.
 
 import assert from 'node:assert/strict';
@@ -56,10 +57,10 @@ for (const name of BROWSERS) {
       const s = await state();
       return !s.running && s;
     });
-    /** A side panel in a window of its own, its words loaded; nothing it saves is downloaded. */
-    async function panelPage() {
-      const panel = await world.browser.page('sidepanel/panel.html', { window: true });
-      await until(() => world.browser.evaluate(panel, 'Boolean(globalThis.IlContoExportPage && globalThis.IlContoPanelScreens)'));
+    /** A side panel (or `file`, the sources page) in a window of its own, its words loaded; nothing it saves is downloaded. */
+    async function panelPage(file = 'sidepanel/panel.html') {
+      const panel = await world.browser.page(file, { window: true });
+      await until(() => world.browser.evaluate(panel, 'Boolean(globalThis.IlContoExportPage && IlContoExportPage.state !== undefined)'));
       await world.browser.evaluate(panel, NO_SAVE);
       return panel;
     }
@@ -99,7 +100,7 @@ for (const name of BROWSERS) {
         });
         assert.equal(seen.started_at, going.started_at);
         // So does the popup itself: its now says it reads.
-        assert.match(await until(() => world.browser.evaluate(popup, "(document.querySelector('#be-popup-now .be-now-read') || {}).textContent")), /read so far · running for /);
+        assert.match(await until(() => world.browser.evaluate(popup, "(document.querySelector('#be-popup-now .be-now-read') || {}).textContent")), /^(Nothing read yet|\d+ rows? read so far) · running for /);
         release();
         const done = await ended();
         assert.deepEqual(done.results.map((r) => [r.key, r.status]), [[key(bank), 'complete']]);
@@ -107,16 +108,19 @@ for (const name of BROWSERS) {
         assert.match(await until(() => world.browser.evaluate(popup, "(() => { const t = document.getElementById('be-popup-status').textContent; return /^Example Bank: complete/.test(t) && t; })()")), /^Example Bank: complete/);
       } finally {
         release();
+        // The next test starts with no export going on.
+        await action(world, { action: 'export-stop' }).catch(() => null);
+        await ended();
         await world.browser.closeTab(popup);
         await world.browser.closeTab(panel);
         await world.browser.closeTab(tab);
       }
     });
 
-    test("started from a side panel's Export all, the popup over the bank's tab and the side panel of another window follow it", async () => {
+    test("started from a side panel's Export all, the popup over the bank's tab and the sources page in another window follow it", async () => {
       const release = hold();
       const panel = await panelPage();
-      const other = await panelPage();
+      const other = await panelPage('runner/export.html');
       const { tab, popup } = await popupOver();
       try {
         assert.equal(await world.browser.evaluate(popup, 'IlContoPopup.state === null || !IlContoPopup.state.running'), true);
@@ -130,8 +134,8 @@ for (const name of BROWSERS) {
         });
         // The popup follows: its state is the export, its now the bank's run read so far.
         assert.equal(await until(() => world.browser.evaluate(popup, `Boolean(IlContoPopup.state && IlContoPopup.state.running && IlContoPopup.state.started_at === ${JSON.stringify(going.started_at)})`)), true);
-        assert.match(await until(() => world.browser.evaluate(popup, "(document.querySelector('#be-popup-now .be-now-read') || {}).textContent")), /read so far · running for /);
-        // The other window's panel too.
+        assert.match(await until(() => world.browser.evaluate(popup, "(document.querySelector('#be-popup-now .be-now-read') || {}).textContent")), /^(Nothing read yet|\d+ rows? read so far) · running for /);
+        // The sources page in the other window too.
         const seen = await until(async () => {
           const got = await panelSees(other);
           return got.running && got.started_at === going.started_at && got;
@@ -139,10 +143,13 @@ for (const name of BROWSERS) {
         assert.equal(seen.started_at, going.started_at);
         release();
         await ended();
-        for (const [page, which] of [[panel, 'its panel'], [other, 'the other panel']]) assert.equal(await until(async () => !(await panelSees(page)).running), true, which);
+        for (const [page, which] of [[panel, 'its panel'], [other, 'the sources page']]) assert.equal(await until(async () => !(await panelSees(page)).running), true, which);
         assert.match(await until(() => world.browser.evaluate(popup, "(() => { const t = document.getElementById('be-popup-status').textContent; return /^Example Bank: complete/.test(t) && t; })()")), /^Example Bank: complete/);
       } finally {
         release();
+        // The next test starts with no export going on.
+        await action(world, { action: 'export-stop' }).catch(() => null);
+        await ended();
         await world.browser.closeTab(popup);
         await world.browser.closeTab(other);
         await world.browser.closeTab(panel);

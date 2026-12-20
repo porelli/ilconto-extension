@@ -1373,6 +1373,12 @@
     /** The source running now: how many rows its run read so far (news when it changed), from the runner's run. */
     function freshen() {
       const run = env.runner.current;
+      // Where the source running reads, known from its start (a run waiting in the person's own tab tells no progress yet).
+      const going = state.results.find((r) => r.status === 'running');
+      if (run && going !== undefined) {
+        if (Number.isInteger(run.tabId)) going.tab_id = run.tabId;
+        going.own_tab = run.ownTab === true;
+      }
       const result = state.results.find((r) => r.status === 'running' && r.reading);
       if (!run || result === undefined) return;
       const rows = rowsIn(run.outputs);

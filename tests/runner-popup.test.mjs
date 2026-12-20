@@ -134,7 +134,10 @@ test('over a source: its name, its last run in the shared words, what it blocked
   api.answers['export-state'] = { running: false, started_at: 'a', results: [result({ status: 'failed', reason: 'timeout' })] };
   api.answers['export-here-state'] = { tabId: 7, url: 'https://bank.example/accounts', adapters: [ended] };
   await p.follow();
-  assert.equal(text(byId('be-popup-status')), `Example Bank: ${pages.lastRun('en', ended.last_run, 'UTC').text}`);
+  // In the panel's words: the shared progress model's line for it.
+  const line = pages.progress('en', LiveLine.progressInput(api.answers['export-state'])).lines[0].text;
+  assert.equal(text(byId('be-popup-status')), `Example Bank: ${line}`);
+  assert.match(line, /^failed/);
   assert.equal(byId('be-popup-last').getAttribute('class'), 'be-adapter-meta be-source-last be-tone-error');
   assert.equal(text(buttonsOf(byId('be-popup-now'))[0]), 'Export Example Bank');
 });
@@ -367,4 +370,39 @@ test('the popup says "Reload the extension" when the background runs another bui
     assert.equal(reloaded, 1);
     assert.equal(typeof ctx.IlContoPopupStale.check, 'function');
   }
+});
+
+test('one ask of the export at a time, one timer: a word heard while an ask is out asks again after it (that ask may have come before the start), never twice', async () => {
+  const { api, p, timers } = made();
+  await p.show({ id: 7, windowId: 3 });
+  const asks = () => api.sent.filter((m) => m.action === 'export-state').length;
+  const before = asks();
+  let answer;
+  api.answers['export-state'] = () => new Promise((resolve) => { answer = resolve; });
+  const first = p.follow();
+  // Heard while the ask is out: after it, asked again.
+  const second = p.follow();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(asks(), before + 1);
+  const going = { running: true, started_at: 'b', results: [{ key: 'bundled:bank', name: 'Example Bank', status: 'running', tab_id: 12, started_at: '2026-12-20T10:00:00Z', reading: null }] };
+  api.answers['export-state'] = going;
+  answer(IDLE);
+  await first;
+  await second;
+  assert.equal(asks(), before + 2);
+  assert.equal(p.state.running, true);
+  assert.equal(timers.length, 1, 'one timer');
+  // Heard again while the timer is set and an ask is out: the timer asks next, no second loop.
+  api.answers['export-state'] = () => new Promise((resolve) => { answer = resolve; });
+  const third = p.follow();
+  const fourth = p.follow();
+  answer(going);
+  await third;
+  assert.equal((await fourth).running, true);
+  assert.equal(asks(), before + 3);
+  assert.equal(timers.length, 1);
+  api.answers['export-state'] = going;
+  await timers[0][0]();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(timers.length, 2, 'the timer set again by its own ask');
 });

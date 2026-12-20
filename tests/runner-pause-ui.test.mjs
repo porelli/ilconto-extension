@@ -113,6 +113,11 @@ test("bare, on the side panel's screen of a source: the controls alone, no notic
   assert.deepEqual(byId('be-pause-host').children.map((c) => c.id), ['be-pause']);
   assert.equal(byId('be-pause-state').getAttribute('role'), null);
   assert.equal(byId('be-pause-more-title').textContent, 'Pause…');
+  assert.deepEqual(byId('be-pause').children.map((c) => c.id), ['be-pause-state', 'be-resume', 'be-pause-more', 'be-pause-status', 'be-site-details']);
+  // The popup's: no Details either (the panel has them).
+  const popup = fakeDom(['be-pause-host']);
+  ui.createPauseUi(popup.doc, popup.byId('be-pause-host'), fakeApi(), { embedded: true, bare: true, details: false });
+  assert.deepEqual(popup.byId('be-pause').children.map((c) => c.id), ['be-pause-state', 'be-resume', 'be-pause-more', 'be-pause-status']);
 });
 
 test('where adapters\' details are: the site\'s adapters\' Details and the adapters page, each in a tab of its own', async () => {

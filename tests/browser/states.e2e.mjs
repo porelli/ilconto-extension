@@ -169,7 +169,7 @@ for (const name of BROWSERS) {
           await world.browser.evaluate(popup, `IlContoPopup.show({ id: ${tabId}, windowId: 0 }).then(() => true)`);
           assert.equal(await textOf(popup, '#be-popup-name'), 'Example Broker');
           assert.equal(await textOf(popup, '#be-pause-state'), 'The extension runs on Example Broker.');
-          assert.match(await textOf(popup, '#be-popup-last'), /^failed · /);
+          assert.match(await textOf(popup, '#be-popup-last'), /: failed \(Il Conto didn't answer\)$/);
         } finally {
           await world.browser.closeTab(popup);
         }

@@ -144,8 +144,9 @@ for (const name of BROWSERS) {
             const hosts = await world.browser.evaluate(over, "[...document.querySelectorAll('#be-popup-blocked li')].map((li) => li.textContent)");
             return hosts.length > 0 && hosts;
           });
-          assert.ok(folded.includes(`tracker.example (${NOTE})`), JSON.stringify(folded));
-          assert.ok(folded.includes('unlisted.test'), JSON.stringify(folded));
+          // Each host, its note if it has one, then "unexpected" when an earlier run didn't block it too.
+          assert.ok(folded.some((h) => h.startsWith(`tracker.example (${NOTE})`)), JSON.stringify(folded));
+          assert.ok(folded.some((h) => /^unlisted\.test(unexpected)?$/.test(h)), JSON.stringify(folded));
         } finally {
           await world.browser.closeTab(over);
         }
@@ -194,9 +195,10 @@ for (const name of BROWSERS) {
         await world.browser.closeTab(panel);
         panel = undefined;
 
-        // Its Details page: the known blocked hosts, said to stay blocked, and its last run's blocked tracker with its note.
-        const details = await world.browser.page('runner/adapter-details.html?id=test.domains');
-        try {
+        // Its Details page (the one open: Firefox's driver finds a page by its address): the known blocked hosts,
+        // said to stay blocked, and its last run's blocked tracker with its note.
+        const details = popup;
+        {
           await settled(async () => (await text(details, 'be-known-title')) === 'Known blocked hosts');
           await settled(async () => !(await world.browser.evaluate(details, "document.getElementById('be-details').hidden")));
           assert.equal(await text(details, 'be-known-title'), 'Known blocked hosts');
@@ -208,8 +210,6 @@ for (const name of BROWSERS) {
           const ran = Object.fromEntries((await rows(details, 'be-activity-blocked')).map((r) => [r[0], r]));
           assert.equal(ran['tracker.example'][2], NOTE);
           assert.match(await text(details, 'be-notice-hosts'), new RegExp(`tracker\\.example \\(${NOTE}\\): GET at `));
-        } finally {
-          await world.browser.closeTab(details);
         }
 
         // The adapters page: this adapter's last run, and another that hasn't run.
