@@ -88,14 +88,19 @@ const PROGRESS = `(() => {
   return (on ? ['be-screen-name', 'be-screen-status', 'be-result'] : ['be-home-list']).map((id) => document.getElementById(id).innerText.trim()).join(' | ').replace(/\\s+/g, ' ');
 })()`;
 
-/** The end of an export the person just started on `page`: its progress, once it differs from `before` and nothing runs. */
+/** When the export the page shows started (null: none yet), read before the person starts one. */
+const STARTED = '(IlContoExportPage.state && IlContoExportPage.state.started_at) || null';
+
+/**
+ * The end of an export the person just started on `page`: its progress, once an export started
+ * after `before` (STARTED, read before the press) has ended there (a run that ends as the one
+ * before did says the same words, so the words can't tell).
+ */
 async function ended(browser, page, before, ms = 60000) {
-  await sleep(300);
   return until(async () => {
-    const t = await browser.evaluate(page, PROGRESS);
-    const idle = await browser.evaluate(page, "!document.getElementById('be-export-all').disabled");
+    const over = await browser.evaluate(page, `(() => { const s = IlContoExportPage.state; return Boolean(s && s.started_at && s.started_at !== ${JSON.stringify(before)} && !s.running && !document.getElementById('be-export-all').disabled); })()`);
     // The panel's screen says how its run ended, once nothing runs.
-    return idle && t && t !== before ? t : null;
+    return over ? browser.evaluate(page, PROGRESS) : null;
   }, ms);
 }
 
@@ -158,36 +163,40 @@ async function measure(name) {
   };
   /**
    * Back on the panel `page`, Settings' tab `tab` closed (as a person goes back to the panel).
-   * The tab the browser brings to the front then may be the site's: the panel follows it to the
-   * site's screen (sidepanel/panel.js), so the next step waits for that before it looks.
+   * The panel stays on the screen it was on (sidepanel/panel.js: a page it opened, closed); the
+   * tabs' events settle first.
    */
   const leaveSettings = async (tab, page) => {
     await browser.closeTab(tab);
     await browser.front(page);
     await sleep(800);
   };
+  /** Whether the panel `page` shows source (or site) `k`'s screen. */
+  const onScreen = (page, k) => browser.evaluate(page, `IlContoPanelScreens.current === ${JSON.stringify(k)} && !document.getElementById('be-source').hidden`);
   /**
    * Where Export all sends set to `to` ('files' or 'ilconto'), in Settings › Updating, from the
-   * home's "Change" (a screen's Export sends there too); nothing opened when it already does.
+   * "Change" beside where it goes (the screen's, else the home's); nothing opened when it
+   * already sends there.
    */
   const boxes = async (h, page, to) => {
-    await toHome(h, page);
     const now = await browser.evaluate(page, 'IlContoExportPage.chosen()');
     if (now.ilconto === (to === 'ilconto') && now.files === (to === 'files')) return;
-    const settings = await settingsFrom(h, page, '#be-ex-change', 'updating');
+    const fromScreen = await browser.evaluate(page, "(() => { const b = document.getElementById('be-screen-change'); return Boolean(b && b.checkVisibility()); })()");
+    const settings = await settingsFrom(h, page, fromScreen ? '#be-screen-change' : '#be-ex-change', 'updating');
     const want = { 'be-to-ilconto': to === 'ilconto', 'be-to-files': to === 'files' };
     for (const [id, on] of Object.entries(want)) if ((await browser.evaluate(settings, `document.getElementById('${id}').checked`)) !== on) await h.click(settings, `#${id}`);
     await leaveSettings(settings, page);
   };
-  /** Source `k`'s screen, from its line on the home, as a person opens it. */
+  /** Source `k`'s screen, from its line on the home, as a person opens it (nothing when it shows already). */
   const openSource = async (h, page, k) => {
+    if (await onScreen(page, k)) return;
     await toHome(h, page);
     await h.click(page, `#be-home-list .be-home-source[data-key="${k}"]`);
   };
-  /** One source exported from its screen to `to`: where it sends (Settings), its line, its Export. */
+  /** One source exported from its screen to `to`: its screen, where it sends (Settings), its Export. */
   const exportSource = async (h, page, k, to) => {
-    await boxes(h, page, to);
     await openSource(h, page, k);
+    await boxes(h, page, to);
     await h.click(page, '#be-screen-go');
   };
   /** A task: `fn(hands)` done, its counts and time kept with `notes`. */
@@ -245,11 +254,16 @@ async function measure(name) {
   };
   /**
    * Where the person goes in the side panel (the redesign of 2026-12-19): 'site', the screen of
-   * the site they are on; 'sources', the home; 'network', the site's screen's history, opened.
+   * the site they are on (its line on the home once it is a source, when another screen shows);
+   * 'sources', the home; 'network', the site's screen's history, opened.
    */
   const show = async (h, page, v) => {
     if (v === 'sources') return toHome(h, page);
-    await beside(page);
+    if (!(await onScreen(page, SITE))) {
+      const line = await browser.evaluate(page, `Boolean(document.querySelector('#be-home-list .be-home-source[data-key="${SITE}"]'))`);
+      if (line) await openSource(h, page, SITE);
+      else await beside(page);
+    }
     if (v === 'network' && !(await browser.evaluate(page, "document.getElementById('be-history').open"))) await h.click(page, '#be-history > summary');
     return undefined;
   };
@@ -319,7 +333,7 @@ async function measure(name) {
     // T5: add the site you're on as a source, from its screen ("Add and export": it runs now too), then the other two by the form.
     await task('T5', 'Add the site you are on as a source (Add and export)', 'side panel', async (h) => {
       await show(h, panel, 'site');
-      const before = await browser.evaluate(panel, PROGRESS);
+      const before = await browser.evaluate(panel, STARTED);
       await h.click(panel, '#be-screen-go');
       const end = await ended(browser, panel, before);
       return [`progress: ${end}`, `screen: ${await text(panel, '#be-now')}`];
@@ -349,40 +363,18 @@ async function measure(name) {
     await surface(panel, 'panel-home', PANEL);
     await surface(panel, 'panel-home-320', NARROW, { tabs: 0 });
 
-    // T3: export the site you're on, to Il Conto: where it sends in Settings › Updating, then its screen's Export.
+    // T3: export the site you're on, to Il Conto: its screen, where it sends (Settings › Updating, when it sends elsewhere), its Export.
     await task('T3', 'Export the site you are on, to Il Conto', 'side panel', async (h) => {
-      await boxes(h, panel, 'ilconto');
       await show(h, panel, 'site');
-      const before = await browser.evaluate(panel, PROGRESS);
+      await boxes(h, panel, 'ilconto');
+      const before = await browser.evaluate(panel, STARTED);
       await h.click(panel, '#be-screen-go');
       const end = await ended(browser, panel, before);
       return [`progress: ${end}`];
     });
     await surface(panel, 'panel-exported', PANEL);
     await surface(panel, 'panel-exported-320', NARROW, { tabs: 0 });
-    await task('T3b', 'Export the site you are on, as files', 'side panel', async (h) => {
-      await boxes(h, panel, 'files');
-      await show(h, panel, 'site');
-      const before = await browser.evaluate(panel, PROGRESS);
-      await h.click(panel, '#be-screen-go');
-      const end = await ended(browser, panel, before);
-      return [`progress: ${end}`];
-    });
-
-    // T4: Export all, to Il Conto and files.
-    await task('T4', 'Export all (to Il Conto)', 'side panel', async (h) => {
-      await beside(panel);
-      await boxes(h, panel, 'ilconto');
-      // Export all is the home's (Settings closed, the panel may be on the site's screen again).
-      await toHome(h, panel);
-      const before = await browser.evaluate(panel, PROGRESS);
-      await h.click(panel, '#be-export-all');
-      const end = await ended(browser, panel, before, 90000);
-      return [`progress: ${end}`];
-    });
-    await surface(panel, 'panel-updated', PANEL);
-
-    // T6: what the site's last run contacted and blocked, and who owns a domain (its screen's history).
+    // T6: what the site's last run contacted and blocked, and who owns a domain (its screen's history), after T3's run.
     await task('T6', 'See what a run contacted and blocked, and who owns a domain', 'side panel', async (h) => {
       await show(h, panel, 'network');
       const summary = await text(panel, '#be-history-network');
@@ -396,14 +388,17 @@ async function measure(name) {
       await surface(panel, 'panel-domains-owner', PANEL, { tabs: 0 });
       return [`network: ${(summary || '').slice(0, 300)}`, `owner: ${owner}`];
     });
-    // T12: one source exported as files, from its screen, Settings › Updating set to files first (where it sends).
-    await task('T12', 'Export one source as files (its screen\'s Export)', 'side panel', async (h) => {
-      const before = await browser.evaluate(panel, PROGRESS);
-      await exportSource(h, panel, `bundled:${bank.manifest.id}`, 'files');
-      const end = await ended(browser, panel, before);
-      await surface(panel, 'panel-source-screen', PANEL, { tabs: 0 });
+    // T4: Export all, to Il Conto (where it sends since connecting).
+    await task('T4', 'Export all (to Il Conto)', 'side panel', async (h) => {
+      await boxes(h, panel, 'ilconto');
+      // Export all is the home's: from the site's screen T3 left, "All sources" first.
+      await toHome(h, panel);
+      const before = await browser.evaluate(panel, STARTED);
+      await h.click(panel, '#be-export-all');
+      const end = await ended(browser, panel, before, 90000);
       return [`progress: ${end}`];
     });
+    await surface(panel, 'panel-updated', PANEL);
 
     await browser.closeTab(panel);
   }
@@ -589,26 +584,30 @@ async function measure(name) {
 
   // T9: errors, each said where the person is, with what to do next.
   {
+    // Signed out of the bank for T9a, before the panel opens (setting it up opens a tab of the bank's, which the panel would follow).
+    await signedIn(world, bank, false);
     const panel = await panelBeside(bankTab);
     await beside(panel);
+    /** The export of the site's source, from its screen, where the person set, then its end. */
     const exportHere = async (h) => {
       await show(h, panel, 'site');
-      const before = await browser.evaluate(panel, PROGRESS);
+      const before = await browser.evaluate(panel, STARTED);
       await h.click(panel, '#be-screen-go');
       return ended(browser, panel, before);
     };
-    /** A source exported from its screen as files, then the export's end. */
+    /** A source exported from its screen, where the person set, then the export's end. */
     const runSource = async (h, ex) => {
-      const before = await browser.evaluate(panel, PROGRESS);
-      await exportSource(h, panel, `bundled:${ex.manifest.id}`, 'files');
+      const before = await browser.evaluate(panel, STARTED);
+      await openSource(h, panel, `bundled:${ex.manifest.id}`);
+      await h.click(panel, '#be-screen-go');
       return ended(browser, panel, before);
     };
     await task('T9a', 'Recover from being signed out of a site (a source run)', 'side panel', async (h) => {
-      await beside(panel);
-      await signedIn(world, bank, false);
+      const from = await browser.evaluate(panel, "document.getElementById('be-source').hidden ? 'home' : IlContoPanelScreens.current");
       // The run waits for the person to sign in, on the site's tab in front, and carries on once they are.
-      const before = await browser.evaluate(panel, PROGRESS);
-      await exportSource(h, panel, `bundled:${bank.manifest.id}`, 'files');
+      const before = await browser.evaluate(panel, STARTED);
+      await openSource(h, panel, `bundled:${bank.manifest.id}`);
+      await h.click(panel, '#be-screen-go');
       const said = await until(() => browser.evaluate(panel, "(() => { const t = document.getElementById('be-screen-status').textContent.replace(/\\s+/g, ' '); return /^Now: waiting for you/.test(t) ? t : null; })()"), 30000);
       const signInTab = await until(() => browser.find('bank.example/accounts'), 20000);
       const banner = signInTab ? await until(() => browser.evaluate(signInTab, "document.querySelector('[data-ilconto-sign-in]') !== null"), 10000) : false;
@@ -631,7 +630,7 @@ async function measure(name) {
       if (signInTab && signInTab !== bankTab) await browser.closeTab(signInTab).catch(() => null);
       await signedIn(world, bank, true);
       await browser.front(panel);
-      return [`said: ${said}`, `buttons: ${buttons.join(' | ')}`, `sign-in tab with its banner: ${Boolean(signInTab)}, ${Boolean(banner)}`, `after: ${after}`];
+      return [`said: ${said}`, `buttons: ${buttons.join(' | ')}`, `sign-in tab with its banner: ${Boolean(signInTab)}, ${Boolean(banner)}`, `after: ${after}`, `the panel showed at the start: ${from}`];
     });
     results.messages.push({ where: 'signed out (side panel)', text: results.tasks.at(-1).notes[0] });
 
@@ -647,7 +646,6 @@ async function measure(name) {
     results.messages.push({ where: 'site changed (side panel)', text: results.tasks.at(-1).notes.at(-1) });
 
     await task('T9c', 'Recover from Il Conto not answering', 'side panel', async (h) => {
-      await beside(panel);
       const port = ilconto.port;
       await ilconto.close();
       await boxes(h, panel, 'ilconto');
@@ -662,9 +660,7 @@ async function measure(name) {
     world.sites.state.loopback.add(older.port);
     older.capabilities = null;
     await task('T9d', 'Export to an Il Conto too old for the extension', 'side panel', async (h) => {
-      await beside(panel);
-      await show(h, panel, 'sources');
-      // Disconnected and connected again, in Settings › Your Il Conto (from the chip).
+      // Disconnected and connected again, in Settings › Your Il Conto (from the chip, on every screen).
       const settings = await settingsFrom(h, panel, '#be-ic-chip', 'ilconto');
       await h.click(settings, '#be-ic-disconnect');
       await h.type(settings, '#be-ic-url', older.url);
@@ -682,6 +678,25 @@ async function measure(name) {
       return [`said: ${said}`, `status: ${await text(panel, '#be-screen-status')}`];
     });
     results.messages.push({ where: 'Il Conto too old (side panel)', text: results.tasks.at(-1).notes.join(' / ') });
+
+    // As files: after the tasks that send where the person set (Il Conto), the site's and another source.
+    await task('T3b', 'Export the site you are on, as files', 'side panel', async (h) => {
+      await show(h, panel, 'site');
+      await boxes(h, panel, 'files');
+      const before = await browser.evaluate(panel, STARTED);
+      await h.click(panel, '#be-screen-go');
+      const end = await ended(browser, panel, before);
+      return [`progress: ${end}`];
+    });
+
+    // T12: one source exported as files, from its screen (Settings › Updating sends there since T3b).
+    await task('T12', 'Export one source as files (its screen\'s Export)', 'side panel', async (h) => {
+      const before = await browser.evaluate(panel, STARTED);
+      await exportSource(h, panel, `bundled:${bank.manifest.id}`, 'files');
+      const end = await ended(browser, panel, before);
+      await surface(panel, 'panel-source-screen', PANEL, { tabs: 0 });
+      return [`progress: ${end}`];
+    });
 
     // T10: find and undo: a source removed by mistake, put back.
     await task('T10', 'Undo removing a source', 'Settings', async (h) => {

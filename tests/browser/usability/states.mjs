@@ -115,7 +115,9 @@ export async function states(name, dir) {
     await browser.evaluate(panel, "(() => { const b = [...document.querySelectorAll('#be-now button')].find((x) => (x.getAttribute('aria-label') || '').startsWith('Skip')); b.setAttribute('data-ux', 'skip'); return true; })()");
     await browser.click(panel, '[data-ux="skip"]');
     await until(async () => !(await action(world, { action: 'export-state' })).running);
-    await until(() => browser.evaluate(panel, "document.querySelectorAll('#be-result [data-line]').length > 0"), 20000);
+    notes.push(`done, as the background ended it: ${await results(panel)}`);
+    // The panel told it ended (it asks at once): its screen drawn as things are then.
+    await until(() => browser.evaluate(panel, "IlContoExportPage.state.running === false && document.querySelectorAll('#be-result [data-line]').length > 0"), 20000);
     notes.push(`done: ${await results(panel)}`);
     await shot(panel, 'state-screen-done-skipped', PANEL, ['light', 'dark']);
     // A source that ran: its last run with what was blocked, its history open (its network, its earlier runs).
