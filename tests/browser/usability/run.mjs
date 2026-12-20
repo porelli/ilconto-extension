@@ -156,10 +156,15 @@ async function measure(name) {
     await browser.evaluate(tab, 'IlContoSettings.ready.then(() => true)');
     return tab;
   };
-  /** Back on the panel `page`, Settings' tab `tab` closed (as a person goes back to the panel). */
+  /**
+   * Back on the panel `page`, Settings' tab `tab` closed (as a person goes back to the panel).
+   * The tab the browser brings to the front then may be the site's: the panel follows it to the
+   * site's screen (sidepanel/panel.js), so the next step waits for that before it looks.
+   */
   const leaveSettings = async (tab, page) => {
     await browser.closeTab(tab);
     await browser.front(page);
+    await sleep(800);
   };
   /**
    * Where Export all sends set to `to` ('files' or 'ilconto'), in Settings › Updating, from the
@@ -368,6 +373,8 @@ async function measure(name) {
     await task('T4', 'Export all (to Il Conto)', 'side panel', async (h) => {
       await beside(panel);
       await boxes(h, panel, 'ilconto');
+      // Export all is the home's (Settings closed, the panel may be on the site's screen again).
+      await toHome(h, panel);
       const before = await browser.evaluate(panel, PROGRESS);
       await h.click(panel, '#be-export-all');
       const end = await ended(browser, panel, before, 90000);
