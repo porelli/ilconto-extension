@@ -218,12 +218,15 @@ for (const name of BROWSERS) {
         assert.deepEqual(after, { href: bankEx.setup.page.url, kept: 'still here' });
         assert.equal((await action(world, { action: 'export-sources' })).some((s) => s.key === key(bankEx)), false, 'Just this once adds no source');
         // Add and export: a source with this tab's page, exported now.
+        const once = await world.browser.evaluate(panel, 'IlContoExportPage.state.started_at');
         await world.browser.click(panel, '#be-screen-go');
         const added = await until(async () => (await action(world, { action: 'export-sources' })).find((s) => s.key === key(bankEx)));
         assert.equal(added.url, bankEx.setup.page.url);
         await until(async () => !(await action(world, { action: 'export-state' })).running);
         assert.equal(await until(async () => (await text('be-screen-go')) === 'Export Example Bank'), true);
         assert.equal(await until(() => world.browser.evaluate(panel, "!document.getElementById('be-manage').hidden")), true, 'a source now: Manage');
+        // The panel told that export ended too (else it follows the running source wherever the tab goes).
+        assert.equal(await until(() => world.browser.evaluate(panel, `IlContoExportPage.state.started_at !== ${JSON.stringify(once)} && IlContoExportPage.state.running === false`)), true);
         // Another site's page: the home, nothing of the bank on it but its line.
         await world.browser.navigate(tab, 'https://driver.example/');
         assert.equal(await until(() => world.browser.evaluate(panel, "!document.getElementById('be-home').hidden && document.getElementById('be-source').hidden")), true);

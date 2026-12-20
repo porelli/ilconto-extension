@@ -139,8 +139,10 @@ for (const name of BROWSERS) {
       const evaluate = (expression) => browser.evaluate(panel, expression);
       try {
         await until(() => evaluate("document.querySelectorAll('#be-home-list > li').length === 3"));
-        await action(world, { action: 'export-all', ilconto: false, files: true });
-        await until(() => evaluate("/^Now: waiting for you\\. /.test(document.getElementById('be-screen-status').textContent)"));
+        // Export all from the panel, as files (not saved by it: those of the ones that end meanwhile stay in the background).
+        await evaluate("(() => { const b = document.getElementById('be-to-ilconto'); if (b.checked) b.click(); const f = document.getElementById('be-to-files'); if (!f.checked) f.click(); HTMLAnchorElement.prototype.click = function () {}; document.getElementById('be-export-all').scrollIntoView({ block: 'center' }); return true; })()");
+        await browser.click(panel, '#be-export-all');
+        assert.equal(await until(() => evaluate("/^Now: waiting for you\\. /.test(document.getElementById('be-screen-status').textContent)")), true, 'the screen of the source waiting');
         await browser.front(panel);
         assert.deepEqual(failing(await audit(browser, panel, { name: 'waiting-320', dir, width: 320, height: 700, tabs: 20 })), CLEAN);
       } finally {
