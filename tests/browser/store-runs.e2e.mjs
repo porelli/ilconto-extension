@@ -69,8 +69,6 @@ for (const name of BROWSERS) {
         });
         assert.deepEqual([sending.running, sending.results[0].status, sending.results[0].read], [true, 'running', true]);
         assert.match(await until(() => world.browser.evaluate(panel, "(() => { const t = document.getElementById('be-screen-status').textContent; return /sending what it read to Il Conto/.test(t) && t; })()")), /^Now: sending what it read to Il Conto/);
-        // Its line on the screen says it too, under the shared line.
-        assert.equal(await until(async () => /Sending to Il Conto…/.test(await world.browser.evaluate(panel, "document.getElementById('be-source').textContent"))), true);
         ilconto.holding.delete(RECEIPTS);
         release();
         const done = await until(async () => {

@@ -67,8 +67,9 @@ for (const name of BROWSERS) {
         });
         assert.ok(live, 'its Details page shows the run live');
         assert.match(await text(popup, 'be-activity-meta'), /^Test Domains · from \d\d:\d\d:\d\d · Running$/);
-        assert.equal(await world.browser.evaluate(popup, "document.getElementById('be-activity-summary').getAttribute('role')"), 'status');
-        assert.equal(await world.browser.evaluate(popup, "document.getElementById('be-activity-summary').getAttribute('aria-live')"), 'off', 'not announced at each change while live');
+        // One status region on the page, its own (step 5): the live summary isn't announced at each change.
+        assert.deepEqual(await world.browser.evaluate(popup, "[...document.querySelectorAll('[role=status], [role=alert], [aria-live]:not([aria-live=off])')].filter((n) => !n.hidden).map((n) => n.id)"), ['be-status']);
+        assert.equal(await world.browser.evaluate(popup, "document.getElementById('be-activity-summary').getAttribute('role')"), null);
 
         const ended = await send({ ilcontoTest: 'run-wait', id });
         const sent = JSON.parse(ended.report.logs[0]);

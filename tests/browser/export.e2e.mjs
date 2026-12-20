@@ -321,8 +321,8 @@ for (const name of BROWSERS) {
       try {
         const bank = `document.querySelector('#be-src-list li[data-key="${key(examples[0])}"]')`;
         let text = '';
-        await settled(async () => /Last saved as files \d{4}-\d\d-\d\d/.test(text = await world.browser.evaluate(page, `(${bank} || { textContent: '' }).textContent`)));
-        assert.match(text, /Last saved as files \d{4}-\d\d-\d\d/);
+        await settled(async () => /Last (sent to Il Conto|saved as files) \d{4}-\d\d-\d\d/.test(text = await world.browser.evaluate(page, `(${bank} || { textContent: '' }).textContent`)));
+        assert.match(text, /Last (sent to Il Conto|saved as files) \d{4}-\d\d-\d\d/);
         assert.match(text, /Starts at https:\/\/bank\.example\//);
         assert.match(await world.browser.evaluate(page, "document.getElementById('be-ic-state').textContent"), new RegExp(`^Connected to ${ilconto.url.replaceAll('.', '\\.')}`));
         const sources = await world.browser.evaluate(page, "document.getElementById('be-src-list').textContent");

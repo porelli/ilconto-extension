@@ -105,10 +105,9 @@ for (const name of BROWSERS) {
 
     /**
      * What the audit found that breaks WCAG 2.2 AA at 320 px: axe's WCAG rules, small targets, sideways scrolling, a
-     * focus unseen. A 20 px box with its label 6 px off passes 2.5.8 by its spacing (runner/settings.css), so not counted.
+     * focus unseen. Every box and radio is 24 px (runner/settings.css), so none is let off.
      */
-    const BOX = /^input#be-(to-ilconto|to-files) /;
-    const failing = (found) => ({ axe: found.axe.filter((v) => v.wcag.length > 0), small: found.small.filter((s) => !BOX.test(s.what)), sideways: found.sideways, unseen: found.focusUnseen });
+    const failing = (found) => ({ axe: found.axe.filter((v) => v.wcag.length > 0), small: found.small, sideways: found.sideways, unseen: found.focusUnseen });
     const CLEAN = { axe: [], small: [], sideways: 0, unseen: [] };
 
     test('a source waiting for the person at 320 px: its screen in WCAG 2.2 AA, its home line in words', async () => {

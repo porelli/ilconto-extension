@@ -205,7 +205,8 @@ for (const name of BROWSERS) {
         const tiny = await size();
         assert.ok(tiny.body >= POPUP_MIN, `width ${tiny.body}`);
         assert.ok(tiny.width >= POPUP_MIN, `document width ${tiny.width}`);
-        assert.ok(tiny.height >= tiny.bottom && tiny.bottom > 120, `document height ${tiny.height}, its content ${tiny.bottom}`);
+        // scrollHeight is whole pixels (Firefox rounds a fractional bottom down).
+        assert.ok(tiny.height >= Math.floor(tiny.bottom) && tiny.bottom > 120, `document height ${tiny.height}, its content ${tiny.bottom}`);
         assert.ok(tiny.font >= 14, `font ${tiny.font}px`);
         // At 200% zoom the popup's 800x600 is 400x300 CSS pixels: it fits
         // the width, and scrolls to the rest.
