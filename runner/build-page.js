@@ -81,6 +81,16 @@
     const $ = (id) => doc.getElementById(id);
     let build = null;
 
+    /**
+     * The page's one status region (the redesign of 2026-12-19): what the build
+     * is doing, or why it stopped (`kind` error) or what it added (success).
+     */
+    function status(text, kind) {
+      const node = $('be-status');
+      node.textContent = text;
+      node.className = `be-status ${kind}`;
+    }
+
     function draw(state) {
       const w = t();
       // The site in the title; with none, where to start instead (the usability review of 2026-12-11).
@@ -95,8 +105,6 @@
       $('be-build-confirm').hidden = state.phase !== 'confirm';
       if (state.phase === 'confirm') $('be-build-confirm-text').textContent = w('build_confirm', { model: (state.build.engine || {}).model || '' });
       $('be-build-shape-text').textContent = state.payload ? shapeText(state.payload) : '';
-      $('be-build-refused').hidden = state.phase !== 'refused';
-      if (state.phase === 'refused') $('be-build-refused').textContent = w('build_refused', { parts: state.leaks.map((l) => w('build_leak', { field: l.field, rule: l.rule })).join('; ') });
       $('be-build-send').hidden = state.phase !== 'ready';
       $('be-build-send').textContent = w('build_send', { n: state.step + 1 });
       $('be-build-review').hidden = state.phase !== 'review';
@@ -106,12 +114,14 @@
         $('be-build-code').textContent = state.draft.target === 'code' ? state.draft.source : state.draft.entry.recipe;
       }
       let said = '';
-      if (state.phase === 'failed') said = state.error.word ? w.word(state.error.word) : state.error.message;
-      else if (state.phase === 'stopped') said = w(STOPS[state.stop]);
-      else if (state.phase === 'gave_up') said = w('build_phase_gave_up', { why: state.why });
-      else if (state.phase === 'added') said = w(state.added.waiting ? 'build_phase_waiting' : 'build_phase_added', { id: state.added.id });
+      let kind = 'info';
+      if (state.phase === 'refused') [said, kind] = [w('build_refused', { parts: state.leaks.map((l) => w('build_leak', { field: l.field, rule: l.rule })).join('; ') }), 'error'];
+      else if (state.phase === 'failed') [said, kind] = [state.error.word ? w.word(state.error.word) : state.error.message, 'error'];
+      else if (state.phase === 'stopped') [said, kind] = [w(STOPS[state.stop]), 'error'];
+      else if (state.phase === 'gave_up') [said, kind] = [w('build_phase_gave_up', { why: state.why }), 'error'];
+      else if (state.phase === 'added') [said, kind] = [w(state.added.waiting ? 'build_phase_waiting' : 'build_phase_added', { id: state.added.id }), 'success'];
       else if (Object.prototype.hasOwnProperty.call(PHASES, state.phase)) said = w(PHASES[state.phase]);
-      $('be-build-status').textContent = said;
+      status(said, kind);
       $('be-build-start').disabled = !state.site || state.build !== null || state.phase === 'failed';
     }
 
@@ -120,7 +130,7 @@
       const wanted = { origins: [`https://${domain}/*`, `https://*.${domain}/*`] };
       const granted = (await api.permissions.contains(wanted)) || (await api.permissions.request(wanted));
       if (!granted) {
-        $('be-build-status').textContent = t()('build_needs_permission', { domain });
+        status(t()('build_needs_permission', { domain }), 'error');
         return build.state;
       }
       return build.begin({ description: $('be-build-description').value });
@@ -133,7 +143,7 @@
       const wanted = { origins: hosts.map((h) => `https://${h}/*`) };
       const granted = (await api.permissions.contains(wanted)) || (await api.permissions.request(wanted));
       if (!granted) {
-        $('be-build-status').textContent = t()('adapters_needs_permission', { hosts: hosts.join(', ') });
+        status(t()('adapters_needs_permission', { hosts: hosts.join(', ') }), 'error');
         return build.state;
       }
       return build.approve([...hosts, ...parties]);

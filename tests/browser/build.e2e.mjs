@@ -242,7 +242,7 @@ for (const name of BROWSERS) {
         assert.equal(state.phase, 'refused');
         assert.deepEqual(state.leaks.map((l) => l.rule), ['seen']);
         assert.match(state.leaks[0].field, /^requests\[\d+\]$/);
-        assert.match(await evaluate(page, "document.getElementById('be-build-refused').textContent"), /^Nothing was sent: these parts held something that looks like a value: /);
+        assert.match(await evaluate(page, "document.getElementById('be-status').textContent"), /^Nothing was sent: these parts held something that looks like a value: /);
         assert.equal((await send(page)).phase, 'refused');
         assert.equal(ilconto.builds.steps.length, steps, 'nothing sent');
       } finally {
@@ -341,7 +341,7 @@ for (const name of BROWSERS) {
           ilconto.builds.model.push({ kind: 'look', url: `https://bank.example/__test/${where}` }, { kind: 'give_up', why: 'never asked' });
           const state = await send(page);
           assert.deepEqual([state.phase, state.stop], ['stopped', stop], where);
-          assert.match(await evaluate(page, "document.getElementById('be-build-status').textContent"), said);
+          assert.match(await evaluate(page, "document.getElementById('be-status').textContent"), said);
           await sleep(500);
           assert.equal(ilconto.builds.steps.length, steps + 1, 'no step after the stop');
           ilconto.builds.model.length = 0;
@@ -366,7 +366,7 @@ for (const name of BROWSERS) {
         const page = await buildPage(tabId);
         const state = await begin(page);
         assert.equal(state.phase, 'failed');
-        assert.match(await evaluate(page, "document.getElementById('be-build-status').textContent"), /bank\.example had 3 builds today/);
+        assert.match(await evaluate(page, "document.getElementById('be-status').textContent"), /bank\.example had 3 builds today/);
         assert.equal(ilconto.builds.started.length, started);
         await world.browser.closeTab(page);
       } finally {

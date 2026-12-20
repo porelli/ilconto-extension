@@ -25,6 +25,8 @@
     </nav>
   </header>
   <main class="be-body">
+    <!-- The page's one status region (the redesign of 2026-12-19): each phase, a refusal, a stop (runner/build-page.js) -->
+    <p class="be-status" id="be-status" role="status" aria-live="polite"></p>
     <section class="be-panel be-section" aria-labelledby="be-build-heading">
       <!-- Opened without a site: where to start (runner/build-page.js) -->
       <p class="be-note" id="be-build-site" hidden></p>
@@ -45,7 +47,6 @@
         <summary data-i18n="build_shape_title"></summary>
         <pre id="be-build-shape-text"></pre>
       </details>
-      <p class="be-status error" id="be-build-refused" role="alert" hidden></p>
       <button class="be-action-btn primary" id="be-build-send" type="button" hidden></button>
     </section>
 
@@ -56,8 +57,6 @@
       <details><summary data-i18n="build_code"></summary><pre id="be-build-code"></pre></details>
       <button class="be-action-btn primary" id="be-build-approve" type="button" data-i18n="adapters_approve_add"></button>
     </section>
-
-    <div class="be-status" id="be-build-status" role="status" aria-live="polite"></div>
   </main>
   <footer class="be-build" id="be-build"></footer>
   <script src="locales.js"></script>

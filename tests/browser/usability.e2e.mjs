@@ -20,7 +20,8 @@
 // focus seen. And the popup on the tab (step 3), in its states (over a source, over a
 // site that isn't a source yet, on a page it doesn't run on) at its 340 px and at 200%
 // zoom (400x300), in both themes: the same, and one status region. And Settings and
-// the developer pages (step 5), at 320 px in both themes: the same, one status region.
+// the developer pages (step 5, the build page among them), at 320 px in both themes: the
+// same, one status region, shown or hidden.
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -203,13 +204,16 @@ for (const name of BROWSERS) {
         ['scripts', 'runner/adapters.html', "document.querySelectorAll('.be-dev-nav a').length === 4 && document.getElementById('be-build').textContent.length > 0"],
         ['catalogue', 'runner/catalogue.html', "document.getElementById('be-entries-empty') !== null && document.getElementById('be-build').textContent.length > 0"],
         ['publish', 'runner/publish.html', "document.getElementById('be-build').textContent.length > 0"],
+        // The build page, opened without a site: its phase said in the one status region.
+        ['build', 'runner/build.html', "document.getElementById('be-build').textContent.length > 0 && document.getElementById('be-status').textContent.length > 0"],
       ];
       for (const [which, file, ready] of pages) {
         const page = await browser.page(file);
         try {
           assert.equal(await until(() => browser.evaluate(page, ready)), true, which);
           for (const theme of ['light', 'dark']) assert.deepEqual(failing(await audit(browser, page, { name: `${which}-320-${theme}`, dir, width: 320, height: 700, theme, tabs: 60 })), CLEAN, `${which}, ${theme}`);
-          assert.deepEqual(await browser.evaluate(page, "[...document.querySelectorAll('[role=status], [role=alert]:not([hidden]), [aria-live]')].filter((n) => !n.closest('[hidden]')).map((n) => n.id)"), ['be-status'], `${which}: one status region`);
+          // Shown or not (a hidden alert is a second region as soon as it shows), but the stale build's "Reload the extension", first on every surface.
+          assert.deepEqual(await browser.evaluate(page, "[...document.querySelectorAll('[role=status], [role=alert]:not(#be-stale), [aria-live]')].map((n) => n.id)"), ['be-status'], `${which}: one status region`);
         } finally {
           await browser.closeTab(page);
         }

@@ -257,7 +257,7 @@ test('a repair sends the original and its failure, digits masked; the answers ke
 });
 
 test('the build page: what goes to the AI in full, the refusal, the approval with the model\'s reasons, each stop said', async () => {
-  const ids = ['be-build-heading', 'be-build-site', 'be-build-description', 'be-build-start', 'be-build-step', 'be-build-engine', 'be-build-confirm', 'be-build-confirm-text', 'be-build-confirm-yes', 'be-build-shape-text', 'be-build-refused', 'be-build-send', 'be-build-review', 'be-build-review-lines', 'be-build-rows', 'be-build-code', 'be-build-approve', 'be-build-status'];
+  const ids = ['be-build-heading', 'be-build-site', 'be-build-description', 'be-build-start', 'be-build-step', 'be-build-engine', 'be-build-confirm', 'be-build-confirm-text', 'be-build-confirm-yes', 'be-build-shape-text', 'be-build-send', 'be-build-review', 'be-build-review-lines', 'be-build-rows', 'be-build-code', 'be-build-approve', 'be-status'];
   const { doc, byId } = fakeDom(ids);
   let granted = false;
   const requested = [];
@@ -268,11 +268,12 @@ test('the build page: what goes to the AI in full, the refusal, the approval wit
   await page.open(controller, 7, null);
   page.draw(w.build.state);
   assert.deepEqual([byId('be-build-heading').textContent, byId('be-build-site').hidden, byId('be-build-start').disabled], ['Build a site script for bank.example', true, false]);
-  assert.equal(byId('be-build-status').textContent, 'Say what it should read, then start.');
+  assert.deepEqual([byId('be-status').textContent, byId('be-status').className], ['Say what it should read, then start.', 'be-status info']);
   // The site's permission first.
   await byId('be-build-start').click();
   assert.deepEqual(requested, [{ origins: ['https://bank.example/*', 'https://*.bank.example/*'] }]);
-  assert.match(byId('be-build-status').textContent, /needs your permission to read bank\.example/);
+  assert.match(byId('be-status').textContent, /needs your permission to read bank\.example/);
+  assert.equal(byId('be-status').className, 'be-status error');
   granted = true;
   byId('be-build-description').value = 'my card';
   await page.start();
@@ -286,10 +287,11 @@ test('the build page: what goes to the AI in full, the refusal, the approval wit
   // A refusal, a confirmation, stops and ends, each said.
   const said = (state) => {
     page.draw({ ...w.build.state, ...state });
-    return byId('be-build-status').textContent;
+    return byId('be-status').textContent;
   };
-  page.draw({ ...w.build.state, phase: 'refused', leaks: [{ field: 'outline', rule: 'digits' }] });
-  assert.equal(byId('be-build-refused').textContent, 'Nothing was sent: these parts held something that looks like a value: outline (digits).');
+  // The page's one status region: a refusal there too, as an error.
+  assert.equal(said({ phase: 'refused', leaks: [{ field: 'outline', rule: 'digits' }] }), 'Nothing was sent: these parts held something that looks like a value: outline (digits).');
+  assert.equal(byId('be-status').className, 'be-status error');
   page.draw({ ...w.build.state, phase: 'confirm', build: { engine: { model: 'big', engine: 'cloud', local: false } } });
   assert.match(byId('be-build-confirm-text').textContent, /cloud model, big/);
   assert.match(byId('be-build-engine').textContent, /a cloud model/);
@@ -307,6 +309,7 @@ test('the build page: what goes to the AI in full, the refusal, the approval wit
   assert.equal(said({ phase: 'other' }), '');
   assert.match(said({ phase: 'added', added: { id: 'local.x', waiting: true } }), /waits in Waiting updates/);
   assert.equal(said({ phase: 'added', added: { id: 'local.x', waiting: false } }), 'Added local.x, a local site script.');
+  assert.equal(byId('be-status').className, 'be-status success');
   page.draw({ ...w.build.state, repair: { name: 'Example Bank' } });
   assert.equal(byId('be-build-heading').textContent, 'Repair Example Bank');
   page.draw({ ...w.build.state, site: null, build: null });
@@ -346,7 +349,7 @@ test('the build page: what goes to the AI in full, the refusal, the approval wit
   w.build.state.draft = review.draft;
   granted = false;
   await page.approve();
-  assert.match(byId('be-build-status').textContent, /needs to reach bank\.example, api\.bank\.example/);
+  assert.match(byId('be-status').textContent, /needs to reach bank\.example, api\.bank\.example/);
   granted = true;
   await page.approve();
   const install = w.sent.find((s) => s.action === 'build-install');
@@ -361,7 +364,7 @@ test('the build page: what goes to the AI in full, the refusal, the approval wit
 });
 
 test('in its page the file reads its tab and repair from the address, masks with the pin, and drops the draft on leaving', async () => {
-  const ids = ['be-build-heading', 'be-build-site', 'be-build-description', 'be-build-start', 'be-build-step', 'be-build-engine', 'be-build-confirm', 'be-build-confirm-text', 'be-build-confirm-yes', 'be-build-shape-text', 'be-build-refused', 'be-build-send', 'be-build-review', 'be-build-review-lines', 'be-build-rows', 'be-build-code', 'be-build-approve', 'be-build-status'];
+  const ids = ['be-build-heading', 'be-build-site', 'be-build-description', 'be-build-start', 'be-build-step', 'be-build-engine', 'be-build-confirm', 'be-build-confirm-text', 'be-build-confirm-yes', 'be-build-shape-text', 'be-build-send', 'be-build-review', 'be-build-review-lines', 'be-build-rows', 'be-build-code', 'be-build-approve', 'be-status'];
   const { doc } = fakeDom(ids);
   doc.querySelectorAll = () => [];
   doc.documentElement = { setAttribute() {} };

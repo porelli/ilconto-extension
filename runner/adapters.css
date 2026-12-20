@@ -98,3 +98,5 @@
 /* Every box, radio and file field on these pages at least 24 px (WCAG 2.5.8), with room for its label. */
 .be-page input[type="checkbox"], .be-page input[type="radio"] { width: 24px; height: 24px; vertical-align: middle; }
 .be-page input[type="file"] { min-height: 24px; }
+/* The build page's status region: each phase in words, a refusal or stop as an error (runner/build-page.js). */
+.be-status.info:not(:empty) { display: block; background: var(--accent-soft); color: var(--text); overflow-wrap: anywhere; }
