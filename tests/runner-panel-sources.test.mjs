@@ -144,17 +144,23 @@ test('the home: a line per source, its state in an icon and words; a line opens 
 test("a source's screen when nothing runs: Export <name> where Export all sends, Sign in after a signed-out run, its last run, Manage, Details", async () => {
   const signedOut = source('bank', 'Example Bank', { at: '2026-12-19T10:00:00Z', outcome: 'signed_out', reason: null }, { last: { ilconto: '2026-12-19T10:00:00Z', files: null }, unsent: { at: '2026-12-19T10:00:00Z', rows: 4 } });
   const page = fakePage();
-  const { $, ui, sources, doc } = mount(page);
+  const opened = [];
+  const { $, ui, sources, doc } = mount(page, { open: (p) => opened.push(p) });
   sources([signedOut]);
   ui.show('bundled:bank');
   const now = $('be-now');
-  assert.deepEqual(buttonsOf(now).map((b) => [text(b), b.getAttribute('class')]), [['Export Example Bank', 'be-action-btn primary'], ['Sign in', 'be-action-btn secondary'], ['Send Example Bank again', 'be-link']]);
+  assert.deepEqual(buttonsOf(now).map((b) => [text(b), b.getAttribute('class')]), [['Export Example Bank', 'be-action-btn primary'], ['Sign in', 'be-action-btn secondary'], ['Change', 'be-link'], ['Send Example Bank again', 'be-link']]);
+  // "Change" beside where it goes: Settings › Updating, from the screen itself (no trip to the home).
+  const change = find(now, (n) => n.getAttribute('id') === 'be-screen-change');
+  assert.deepEqual([change.getAttribute('aria-label'), change.getAttribute('lang')], ['Change where exports go, in Settings', 'en']);
+  await change.click();
+  assert.deepEqual(opened, ['runner/settings.html#updating']);
   assert.equal(find(now, (n) => n.getAttribute('id') === 'be-screen-sign-in').getAttribute('aria-label'), 'Sign in: Example Bank');
   assert.equal(text(find(now, (n) => (n.getAttribute('class') || '').includes('be-screen-goes'))), I18n.say('en', 'screen_goes_files'));
   assert.ok(all(now).some((n) => n.textContent === 'kept 4'));
   await buttonsOf(now)[0].click();
   await buttonsOf(now)[1].click();
-  await buttonsOf(now)[2].click();
+  await buttonsOf(now)[3].click();
   assert.deepEqual(page.did, [['said', ''], ['export', ['bundled:bank'], { ilconto: false, files: true }], ['sign-in', 'bundled:bank'], ['send', 'bundled:bank']]);
   // Its last run in the shared words, when it last reached Il Conto; nothing blocked known.
   assert.deepEqual($('be-result').children.map(text), [pages.lastRun('en', signedOut.row.last_run, 'UTC').text, 'Sent 2026-12-19T10:00:00Z']);
@@ -300,6 +306,13 @@ test('following: the tab\'s site, else home; an export\'s source waiting for you
   assert.equal(ui.current, 'bundled:store', 'its site read again once it ended');
   await ui.followTab(8, { activated: true });
   assert.equal(ui.current, null);
+  // Back on the site's tab from a page the panel opened (Settings closed): the home it was on stays,
+  // though nobody chose it; going to that tab is choosing its screen.
+  await ui.followTab(7, { stay: true });
+  assert.deepEqual([ui.current, ui.here.tabId], [null, 7]);
+  await ui.followTab(7, { activated: true });
+  assert.equal(ui.current, 'bundled:bank');
+  await ui.followTab(8, { activated: true });
   // The keyboard on the screen when the panel moved away from it: on the home's line of that source.
   ui.show('bundled:bank');
   $('be-source').listeners.focusin[0]();

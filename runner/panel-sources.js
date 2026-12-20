@@ -330,7 +330,10 @@
         if (row.signIn) out.push(button(row.signIn.label, () => page.signIn(sub.key), 'be-action-btn secondary', null, { lang: language(), id: 'be-screen-sign-in', 'aria-label': `${row.signIn.label}: ${sub.name}` }));
       }
       const where = to.ilconto && to.files ? 'screen_goes_both' : to.ilconto ? 'screen_goes_ilconto' : 'screen_goes_files';
-      out.push(el('p', { class: 'be-note be-screen-goes', lang: t.langOf(busy ? 'screen_busy' : where), text: t(busy ? 'screen_busy' : where) }));
+      // Where it goes, with "Change" there (Settings › Updating, as the home's line has it): no trip to the home first.
+      const goes = el('span', { class: 'be-screen-goes', lang: t.langOf(busy ? 'screen_busy' : where), text: t(busy ? 'screen_busy' : where) });
+      const change = busy ? [] : [el('span', { text: ' ' }), button(t('home_goes_change'), () => env.open('runner/settings.html#updating'), 'be-link', 'home_goes_change', { id: 'be-screen-change', 'aria-label': t('home_goes_change_label') })];
+      out.push(el('p', { class: 'be-note be-goes-line' }, goes, ...change));
       // A store's first export to Il Conto: where it starts, before it runs.
       const start = to.ilconto ? page.startText((source || adapter).start, sub.name) : null;
       if (start !== null) out.push(el('p', { class: 'be-note', 'data-line': 'start', lang: t.langOf(start[1]), text: start[0] }));
@@ -640,10 +643,12 @@
      * the person chose a screen (`activated`: they went to that tab, which
      * counts as choosing it; or the tab went to another site than the one
      * of the screen shown, not a page of it loading)
-     * or an export runs, its site's screen, else the home. Another tab
-     * followed meanwhile: its own answer draws.
+     * or an export runs, its site's screen, else the home. `stay`: the
+     * panel came back to that tab from a page it opened (Settings, Details,
+     * Il Conto's review) or a tab that closed: the screen shown stays
+     * (sidepanel/panel.js). Another tab followed meanwhile: its own answer draws.
      */
-    async function followTab(tabId, { activated = false } = {}) {
+    async function followTab(tabId, { activated = false, stay = false } = {}) {
       const before = here.tabId === tabId ? { keys: here.adapters.map((a) => a.key), host: hostOf(here.url) } : { keys: [], host: null };
       here = { ...here, tabId };
       let got = { tabId, url: null, adapters: [], ai: false, fixes: [] };
@@ -653,7 +658,7 @@
       const host = hostOf(here.url);
       const left = before.keys.includes(current) && !here.adapters.some((a) => a.key === current) && host !== null && host !== before.host;
       if (activated || left) person = false;
-      if (!person && !(state !== null && state.running)) {
+      if (!stay && !person && !(state !== null && state.running)) {
         const lead = leadOf(here, kept);
         go(lead === null ? null : lead.key, false);
       } else {

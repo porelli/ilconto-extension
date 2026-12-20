@@ -14,7 +14,9 @@
 //
 // The panel follows the window's active tab (never the panel's own, when it
 // is opened in a tab): its source's screen, else the home (until the person
-// chose a screen; going to another tab is choosing it). The pause, the tab's
+// chose a screen; going to another tab is choosing it, but going to a page the
+// panel opened, Settings say, and coming back from it is not: the screen
+// stays as it was, home staying home). The pause, the tab's
 // domains and the screen follow one tab together, so they never say
 // different things of two; when it closes (a run's copy of the person's
 // tab), the window's active tab, else the last one followed still open
@@ -135,7 +137,7 @@
      * Follows tab `tabId`: the pause, the sites it reached and its site's
      * screen, all of that one tab (S16); `activated`: the person went to it.
      */
-    const follow = async (tabId, activated = false) => {
+    const follow = async (tabId, activated = false, stay = false) => {
       if (typeof followed === 'number' && followed !== tabId) trail = [...trail.filter((id) => id !== followed), followed];
       followed = tabId;
       const tab = await ext.tabs.get(tabId).catch(() => null);
@@ -143,7 +145,7 @@
         trail = [...trail.filter((id) => id !== tabId), tabId].slice(-20);
         pause.showFrom({ id: tab.id, windowId: tab.windowId });
         browsing.show(tab.id);
-        await screens.followTab(tabId, { activated });
+        await screens.followTab(tabId, { activated, stay });
       }
     };
     /** None to follow (the panel opened in a tab of its own, alone): nothing said of any tab's site. */
@@ -151,8 +153,45 @@
       followed = null;
       await screens.followTab(null);
     };
+    /**
+     * The pages the panel opened (Settings, a Details page, Il Conto's review, a report: any tab
+     * made just after a press on the panel, and the extension's own pages), and the tab active in
+     * the panel's window before the one active now. Going to one of those pages, or coming back
+     * from one (closing it, or leaving it for another tab), leaves the panel on the screen it
+     * was on (the usability run of 2026-12-20: after Settings closed, the panel jumped to the
+     * site's screen, so the person pressed "All sources" again). Going to another tab is the
+     * person choosing it: the panel follows it, as it does when the tab goes to another site.
+     */
+    const opened = new Set();
+    const gone = new Set();
+    let pressedAt = -Infinity;
+    let lastActive = null;
+    const PRESSED_MS = 3000;
+    for (const type of ['click', 'keydown']) document.addEventListener(type, () => { pressedAt = Date.now(); }, true);
+    const extensionPage = (url) => typeof url === 'string' && url.startsWith(ext.runtime.getURL(''));
+    ext.tabs.onCreated.addListener((tab) => {
+      const mine = windowId === null || tab.windowId === windowId;
+      if (mine && (Date.now() - pressedAt < PRESSED_MS || extensionPage(tab.pendingUrl) || extensionPage(tab.url))) opened.add(tab.id);
+    });
+    const exists = (id) => ext.tabs.get(id).then(() => true, () => false);
+    /** How many of its window's tab activations the panel has handled (what the tests wait on). */
+    let seen = 0;
+    globalThis.IlContoPanelTabs = { get seen() { return seen; } };
+    const activated = async (info) => {
+      const before = lastActive;
+      lastActive = info.tabId;
+      if (own && info.tabId === own.id) return;
+      const tab = await ext.tabs.get(info.tabId).catch(() => null);
+      if (opened.has(info.tabId) || (tab && (extensionPage(tab.url) || extensionPage(tab.pendingUrl)))) {
+        opened.add(info.tabId);
+        return;
+      }
+      const back = before !== null && (opened.has(before) || gone.has(before) || !(await exists(before)));
+      if (lastActive === info.tabId) await follow(info.tabId, !back, back);
+    };
     ext.tabs.onActivated.addListener((info) => {
-      if ((windowId === null || info.windowId === windowId) && (!own || info.tabId !== own.id)) follow(info.tabId, true);
+      if (windowId !== null && info.windowId !== windowId) return;
+      activated(info).catch(() => null).finally(() => { seen += 1; });
     });
     ext.tabs.onUpdated.addListener((tabId, info) => {
       if (tabId !== followed) return;
@@ -166,16 +205,18 @@
     // The tab it follows closed (a run's copy of the person's tab, once the run ended): the window's
     // active tab, else the last one followed still open, rather than a tab that is gone.
     ext.tabs.onRemoved.addListener(async (tabId) => {
+      gone.add(tabId);
       trail = trail.filter((id) => id !== tabId);
       if (tabId !== followed) return;
       const [active] = await ext.tabs.query(windowId === null ? { active: true, currentWindow: true } : { active: true, windowId }).catch(() => []);
       if (followed !== tabId) return;
       const open = (id) => ext.tabs.get(id).then(() => true, () => false);
-      if (active && active.id !== tabId && (!own || active.id !== own.id)) return follow(active.id);
-      for (const id of [...trail].reverse()) if (await open(id)) return follow(id);
+      if (active && active.id !== tabId && (!own || active.id !== own.id) && !opened.has(active.id)) return follow(active.id, false, true);
+      for (const id of [...trail].reverse()) if (await open(id)) return follow(id, false, true);
       return none();
     });
     const [active] = await ext.tabs.query({ active: true, currentWindow: true });
+    lastActive = active ? active.id : null;
     if (active && (!own || active.id !== own.id)) await follow(active.id);
     else await none();
   })().catch(() => null);

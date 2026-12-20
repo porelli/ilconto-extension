@@ -509,6 +509,7 @@ label + input, label + select, label + textarea { margin-bottom: var(--space-blo
 .be-screen-stop { margin-inline-start: auto; }
 .be-screen-quiet { color: var(--muted); }
 .be-screen-goes, .be-screen-others { font-size: 12px; }
+.be-goes-line .be-link { font-size: 12px; }
 /* Said to assistive technology only (the ended run's line once read, which the result shows). */
 .be-sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;

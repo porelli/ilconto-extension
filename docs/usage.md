@@ -29,19 +29,22 @@ and the sections for developers below keep that word. The [README](../README.md)
   Settings › Updating) and Add sources (Settings, Add sources open); the chip in the header says
   whether you're connected and opens Settings › Your Il Conto.
   A line opens that source's screen, about it only: what it does now (what it reads, Go to its
-  tab, Skip this one, Stop; else Export <name>, and Sign in after a run that ended signed out),
+  tab, Skip this one, Stop; else Export <name> with where it goes and Change, and Sign in after a
+  run that ended signed out),
   its last run with what was blocked ("Blocked as usual: N hosts", folded; a warning only for a
   host its site script doesn't expect), its history (This tab now, the last run's network, its
   earlier runs, Details of the site script) and a link to Settings › Sources (Export everything
   again, Remove). On a
   supported site not yet a source, its screen offers "Add and export" and "Just this once". The
   panel opens on the tab's source, else the home; during Export all, on the source waiting for
-  you, else the one running, until you choose a screen. ⇪ opens the panel in a tab, ⚙ Settings,
+  you, else the one running, until you choose a screen. It follows the tab you go to, or a tab
+  that goes to another site; a page it opened (Settings, Details, Il Conto's review), gone to and
+  come back from, leaves it on the screen it was on. ⇪ opens the panel in a tab, ⚙ Settings,
   ◐ changes the theme. Each screen has one status region, which says what your last step did.
 - **Settings** (a page in a tab, the panel's ⚙): Your Il Conto (Connect, Disconnect), Sources
   (each with its start page and last exports, Export everything again, Remove with Undo, Select
   for Remove N sources, and Add sources), Updating (where Export all and a source's own export
-  send: To Il Conto, Save files), Pause (what is paused, each with Resume, and Pause everywhere
+  send: To Il Conto, Save files; once connected, To Il Conto alone unless you chose files), Pause (what is paused, each with Resume, and Pause everywhere
   for how long), Catalogue (updates waiting for your approval, your repositories), Look (the
   theme; the words follow the browser's language) and For developers (the Site scripts,
   Catalogue and Publish pages, and the build id). One status region, under its header.

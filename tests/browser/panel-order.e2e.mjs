@@ -13,7 +13,10 @@
 //   until connected, To Il Conto once it is;
 // - the connection a chip beside the panel's name, opening Settings at Your
 //   Il Conto (the redesign of 2026-12-19, step 5), where Connect and
-//   Disconnect are; the chip follows a connection changed there.
+//   Disconnect are; the chip follows a connection changed there;
+// - a page the panel opened (Settings, from ⚙ or a screen's "Change"), gone to
+//   and come back from, leaves the panel on the screen it was on, the home too;
+//   going to another tab follows it.
 
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
@@ -119,6 +122,58 @@ for (const name of BROWSERS) {
           await world.browser.closeTab(settings);
         }
       } finally {
+        await world.browser.closeTab(panel);
+        await world.browser.closeTab(bank);
+      }
+    });
+
+    test("a page the panel opened (Settings), gone to and come back from: the screen it was on stays, the home staying the home; going to another tab follows it", async () => {
+      const { panel, evaluate, click } = await openPanel({ window: false });
+      const bank = await world.browser.open(examples[0].setup.page.url);
+      const bankKey = JSON.stringify(key(examples[0]));
+      /** How many of its window's tab activations the panel has handled; until it handled more than `n`. */
+      const seen = () => evaluate('globalThis.IlContoPanelTabs ? IlContoPanelTabs.seen : -1');
+      const handled = (n) => until(async () => (await seen()) > n);
+      let settings = null;
+      try {
+        await until(() => evaluate(`globalThis.IlContoPanelScreens && IlContoPanelScreens.current === ${bankKey}`));
+        // The bank's screen: "Change" beside where its Export goes opens Settings › Updating.
+        await world.browser.front(panel);
+        await until(() => evaluate("Boolean(document.getElementById('be-screen-change'))"));
+        assert.deepEqual(await evaluate("(() => { const b = document.getElementById('be-screen-change'); return [b.textContent, b.getAttribute('aria-label')]; })()"), ['Change', 'Change where exports go, in Settings']);
+        let n = await seen();
+        await click('#be-screen-change');
+        settings = await until(() => world.browser.find('runner/settings.html#updating'));
+        await handled(n);
+        // Closed: the bank's screen still.
+        n = await seen();
+        await world.browser.closeTab(settings);
+        settings = null;
+        await handled(n);
+        assert.deepEqual([await evaluate(SHOWN), await evaluate('IlContoPanelScreens.current')], [['be-source'], key(examples[0])]);
+        // The home, by "All sources"; then Settings (⚙), in a tab in front: the home stays.
+        await world.browser.front(panel);
+        await click('#be-back');
+        assert.deepEqual(await evaluate(SHOWN), ['be-home']);
+        n = await seen();
+        await click('#be-settings');
+        settings = await until(() => world.browser.find('runner/settings.html'));
+        await handled(n);
+        assert.deepEqual(await evaluate(SHOWN), ['be-home'], 'Settings in front');
+        // From Settings to the bank's tab, back to Settings, then Settings closed: the home each time.
+        for (const step of [() => world.browser.front(bank), () => world.browser.front(settings), () => world.browser.closeTab(settings)]) {
+          n = await seen();
+          await step();
+          await handled(n);
+          assert.deepEqual(await evaluate(SHOWN), ['be-home']);
+        }
+        settings = null;
+        // Going to the bank's tab from another one: the panel follows it, to its screen.
+        await world.browser.front(panel);
+        await world.browser.front(bank);
+        assert.equal(await until(() => evaluate(`!document.getElementById('be-source').hidden && IlContoPanelScreens.current === ${bankKey}`)), true);
+      } finally {
+        if (settings !== null) await world.browser.closeTab(settings);
         await world.browser.closeTab(panel);
         await world.browser.closeTab(bank);
       }
