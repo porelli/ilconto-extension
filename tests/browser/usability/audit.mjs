@@ -42,7 +42,10 @@ const FOCUSED = `(() => {
   const s = getComputedStyle(n);
   const ring = (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || (s.boxShadow && s.boxShadow !== 'none');
   const name = (n.getAttribute('aria-label') || n.textContent || n.value || n.id || '').trim().slice(0, 40);
-  return { what: n.tagName.toLowerCase() + (n.id ? '#' + n.id : '') + ' ' + name, visible: Boolean(ring) };
+  // The page's last control in its order (none with a positive tabindex here): the walk stops on it.
+  const sel = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+  const tabbable = [...document.querySelectorAll(sel)].filter((x) => x.checkVisibility && x.checkVisibility({ visibilityProperty: true }) && x.tabIndex >= 0);
+  return { what: n.tagName.toLowerCase() + (n.id ? '#' + n.id : '') + ' ' + name, visible: Boolean(ring), last: tabbable.at(-1) === n };
 })()`;
 
 /**
@@ -51,6 +54,8 @@ const FOCUSED = `(() => {
  * none). Answers what it found.
  */
 export async function audit(browser, page, { name, dir, width, height, theme = 'light', tabs = 25 }) {
+  // In front first: one audit after another's walk.
+  await browser.front(page);
   await browser.viewport(page, width, height);
   await browser.evaluate(page, `(() => { document.documentElement.dataset.theme = ${JSON.stringify(theme)}; return true; })()`);
   // Past the theme's transitions (a colour read mid-way fails contrast that doesn't).
@@ -95,6 +100,8 @@ export async function audit(browser, page, { name, dir, width, height, theme = '
       first.add(f.what);
       reached += 1;
       if (!f.visible) unseen.push(f.what);
+      // Never past it: Firefox under BiDi may stop answering for a page whose focus went on to the browser's own controls.
+      if (f.last) break;
     }
   }
   return { name, width, height, theme, shot, axe, small: targets.small, sideways: targets.sideways, pageHeight: targets.height, focusReached: reached, focusUnseen: unseen };

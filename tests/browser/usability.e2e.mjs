@@ -109,27 +109,6 @@ for (const name of BROWSERS) {
     const failing = (found) => ({ axe: found.axe.filter((v) => v.wcag.length > 0), small: found.small.filter((s) => !BOX.test(s.what)), sideways: found.sideways, unseen: found.focusUnseen });
     const CLEAN = { axe: [], small: [], sideways: 0, unseen: [] };
 
-    test("the home and a source's screen at 320 px, in both themes, its history open: WCAG 2.2 AA, every focus seen", async () => {
-      const { browser } = world;
-      const examples = serve(world);
-      await addSources(world, examples);
-      await exportAll(world, { ilconto: false, files: true });
-      const panel = await browser.page('sidepanel/panel.html', { window: true });
-      const evaluate = (expression) => browser.evaluate(panel, expression);
-      try {
-        await until(() => evaluate("document.querySelectorAll('#be-home-list > li').length === 3"));
-        await browser.front(panel);
-        for (const theme of ['light', 'dark']) assert.deepEqual(failing(await audit(browser, panel, { name: `home-320-${theme}`, dir, width: 320, height: 700, theme, tabs: 40 })), CLEAN, `home, ${theme}`);
-        await screen(world, panel, key(examples[2]));
-        await evaluate("(() => { document.getElementById('be-history').open = true; document.getElementById('be-manage').open = true; return true; })()");
-        await until(() => evaluate("document.querySelectorAll('#be-result [data-line]').length > 0"));
-        for (const theme of ['light', 'dark']) assert.deepEqual(failing(await audit(browser, panel, { name: `screen-320-${theme}`, dir, width: 320, height: 700, theme, tabs: 40 })), CLEAN, `screen, ${theme}`);
-        assert.deepEqual(await evaluate("[...document.querySelectorAll('#be-source [role=status]')].filter((n) => !n.matches('.be-log-status, .be-owner-said')).map((n) => n.id)"), ['be-screen-status']);
-      } finally {
-        await browser.closeTab(panel);
-      }
-    });
-
     test('a source waiting for the person at 320 px: its screen in WCAG 2.2 AA, its home line in words', async () => {
       const { browser } = world;
       const examples = serve(world);
@@ -149,6 +128,27 @@ for (const name of BROWSERS) {
         await action(world, { action: 'export-stop' }).catch(() => null);
         await until(async () => !(await action(world, { action: 'export-state' })).running);
         await signedIn(world, examples[0]);
+        await browser.closeTab(panel);
+      }
+    });
+
+    test("the home and a source's screen at 320 px, in both themes, its history open: WCAG 2.2 AA, every focus seen", async () => {
+      const { browser } = world;
+      const examples = serve(world);
+      await addSources(world, examples);
+      await exportAll(world, { ilconto: false, files: true });
+      const panel = await browser.page('sidepanel/panel.html', { window: true });
+      const evaluate = (expression) => browser.evaluate(panel, expression);
+      try {
+        await until(() => evaluate("document.querySelectorAll('#be-home-list > li').length === 3"));
+        await browser.front(panel);
+        for (const theme of ['light', 'dark']) assert.deepEqual(failing(await audit(browser, panel, { name: `home-320-${theme}`, dir, width: 320, height: 700, theme, tabs: 40 })), CLEAN, `home, ${theme}`);
+        await screen(world, panel, key(examples[2]));
+        await evaluate("(() => { document.getElementById('be-history').open = true; document.getElementById('be-manage').open = true; return true; })()");
+        await until(() => evaluate("document.querySelectorAll('#be-result [data-line]').length > 0"));
+        for (const theme of ['light', 'dark']) assert.deepEqual(failing(await audit(browser, panel, { name: `screen-320-${theme}`, dir, width: 320, height: 700, theme, tabs: 40 })), CLEAN, `screen, ${theme}`);
+        assert.deepEqual(await evaluate("[...document.querySelectorAll('#be-source [role=status]')].filter((n) => !n.matches('.be-log-status, .be-owner-said')).map((n) => n.id)"), ['be-screen-status']);
+      } finally {
         await browser.closeTab(panel);
       }
     });
