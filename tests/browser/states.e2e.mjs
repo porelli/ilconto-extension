@@ -12,8 +12,8 @@
 //   fail the same way;
 // - S16: after an export from the screen of the tab's site, with Il Conto not
 //   answering, the panel is back on that site's screen, beside the pause that
-//   says it runs there, saying what failed; the popup's sites are the tab its
-//   pause is over;
+//   says it runs there, saying what failed; the popup over that tab names
+//   the same source, with its pause and how its last run ended;
 // - S27: the popup doesn't scroll sideways when it scrolls down, its
 //   content all in sight;
 // - S29: at 320 px, in French, the panel's name fits, the connection is said
@@ -139,7 +139,7 @@ for (const name of BROWSERS) {
       }
     });
 
-    test("S16: after an export from the screen of the tab's site with Il Conto not answering, the panel is back on its screen beside its pause, saying what failed; the popup's sites are its tab's", async () => {
+    test("S16: after an export from the screen of the tab's site with Il Conto not answering, the panel is back on its screen beside its pause, saying what failed; the popup over that tab says the same", async () => {
       const broker = examples[1];
       const panel = await world.browser.page('sidepanel/panel.html');
       const tab = await world.browser.open(broker.setup.page.url);
@@ -162,15 +162,14 @@ for (const name of BROWSERS) {
         assert.equal(await textOf(panel, '#be-screen-name'), 'Example Broker');
         assert.equal(await textOf(panel, '#be-pause-state'), 'The extension runs on Example Broker.');
         assert.match(await textOf(panel, '#be-screen-status'), /^Example Broker: failed · /);
-        // The popup over the broker's tab: its pause and the sites that tab reached, the same tab's.
+        // The popup over the broker's tab: the same source, its pause, how its last run ended.
         const popup = await world.browser.page('runner/popup.html');
         try {
           const tabId = (await world.browser.send({ ilcontoTest: 'tab', prefix: broker.setup.page.url })).value;
           await world.browser.evaluate(popup, `IlContoPopup.show({ id: ${tabId}, windowId: 0 }).then(() => true)`);
+          assert.equal(await textOf(popup, '#be-popup-name'), 'Example Broker');
           assert.equal(await textOf(popup, '#be-pause-state'), 'The extension runs on Example Broker.');
-          const sites = await eventually(() => textOf(popup, '#be-browsing-host'), 'the popup showed no sites');
-          assert.doesNotMatch(sites, /isn't on a site an installed site script supports/, sites);
-          assert.match(sites, /^Sites this tab reached ?Example Broker, since /);
+          assert.match(await textOf(popup, '#be-popup-last'), /^failed · /);
         } finally {
           await world.browser.closeTab(popup);
         }
@@ -183,7 +182,8 @@ for (const name of BROWSERS) {
     test('S27: the popup scrolls down without scrolling sideways', async () => {
       const popup = await world.browser.page('runner/popup.html');
       try {
-        await world.browser.viewport(popup, 340, 300);
+        // Short enough to scroll whatever it shows (the popup over its own tab says the least: nothing to do here).
+        await world.browser.viewport(popup, 340, 150);
         await eventually(() => world.browser.evaluate(popup, 'document.documentElement.scrollHeight > document.documentElement.clientHeight'), 'the popup never scrolled down');
         // Nothing to scroll sideways to: the popup keeps its width (it opens at it), what a scroll bar
         // takes comes out of its padding, and all its content is in sight.

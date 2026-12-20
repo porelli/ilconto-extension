@@ -80,6 +80,8 @@
    * nothing ("Send again" sends it without running the site again).
    */
   const UNSENT = 'ilconto.unsent';
+  /** Where the background says an export started or ended, in the session's storage: every open page follows it from there (runner/live-line.js's EXPORT_KEY). */
+  const CHANGED = 'ilconto.export';
   /** The most of a run's outputs kept to send again, as JSON characters (`storage.local` holds 10 MiB in Chrome). */
   const UNSENT_CHARS = 8 * 1024 * 1024;
   /** How far before its last export a source's next export starts. */
@@ -961,13 +963,14 @@
         report = await env.runner.start({ ...where, adapter, since, trigger: 'all', known: knows(source, destinations) }, (p) => {
           result.progress = p;
           heard(result, p);
-          // The run's own tab, for "Go to its tab" (ADR-1351).
+          // The run's own tab, for "Go to its tab" (ADR-1351); the person's own, for "Reading in your tab" (ADR-1002 decision 32).
           const run = env.runner.current;
           if (run && Number.isInteger(run.tabId)) result.tab_id = run.tabId;
+          if (run) result.own_tab = run.ownTab === true;
         });
       } catch (error) {
         const why = reasonOf(error.code, wordsOf(error), formats.REASONS);
-        Object.assign(result, { status: 'failed', reason: why.shared, detail: why.detail, tab_id: null, ended_at: new Date(env.now()).toISOString() });
+        Object.assign(result, { status: 'failed', reason: why.shared, detail: why.detail, tab_id: null, own_tab: false, ended_at: new Date(env.now()).toISOString() });
         // It couldn't run here: Il Conto hears of it, with the adapter as the source names it.
         if (destinations.ilconto && typeof manifest.version === 'string') {
           const about = { kind: adapter.kind, id: manifest.id, version: manifest.version };
@@ -978,6 +981,7 @@
       const at = new Date(env.now()).toISOString();
       result.ended_at = at;
       result.tab_id = null;
+      result.own_tab = false;
       const finish = ended(report, formats, manifest.name);
       Object.assign(result, { stopped: null, field: null }, finish, {
         counts: (report.result && report.result.counts) || {},
@@ -1089,7 +1093,7 @@
     }
 
     /** A source's line before its run: waiting, nothing read. */
-    const blankResult = (key, name) => ({ key, name, status: 'waiting', reason: null, detail: null, read: false, counts: {}, files: 0, saved: false, sent: null, sent_line: null, send_error: null, send_code: null, unsent: null, notice: null, logs: [], tab_id: null, waiting: false, started_at: null, ended_at: null, reading: null, review_url: null });
+    const blankResult = (key, name) => ({ key, name, status: 'waiting', reason: null, detail: null, read: false, counts: {}, files: 0, saved: false, sent: null, sent_line: null, send_error: null, send_code: null, unsent: null, notice: null, logs: [], tab_id: null, own_tab: false, waiting: false, started_at: null, ended_at: null, reading: null, review_url: null });
 
     /**
      * "Send again": what source `held.key`'s run read and Il Conto didn't
@@ -1373,6 +1377,18 @@
       if (!run || result === undefined) return;
       const rows = rowsIn(run.outputs);
       if (rows !== result.reading.rows) Object.assign(result.reading, { rows, news_at: new Date(env.now()).toISOString() });
+    }
+
+    /**
+     * Every open page of the extension is told an export started or ended
+     * (`env.changed`, the background's), whichever page or window started
+     * it: each then follows its state (the operator's finding of 2026-12-20,
+     * a panel that missed an export started elsewhere). What it says never
+     * stops the export.
+     */
+    function told() {
+      if (!env.changed) return;
+      Promise.resolve().then(() => env.changed({ started_at: state.started_at, running: state.running })).catch(() => {});
     }
 
     const snapshot = () => {
@@ -1676,6 +1692,7 @@
         unreported.clear();
         state.running = false;
         state.ended_at = new Date(env.now()).toISOString();
+        told();
       }
     }
 
@@ -1930,6 +1947,7 @@
           };
           waiting = [];
           done = exportThese(list, state.destinations);
+          told();
         } finally {
           starting = false;
         }
@@ -1962,7 +1980,9 @@
           done = resend(held).finally(() => {
             state.running = false;
             state.ended_at = new Date(env.now()).toISOString();
+            told();
           });
+          told();
         } finally {
           starting = false;
         }
@@ -2077,5 +2097,5 @@
     };
   }
 
-  return { SOURCES, UNSENT, UNSENT_CHARS, CAPABILITIES, MAX_ACCOUNTS, siteAccounts, failedAccounts, ranAs, runReport, reviewUrl, storeStartOf, isStore, ROWS, problemsOf, receiptsFor, stepOf, OVERLAP_DAYS, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, STOPPED, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
+  return { SOURCES, UNSENT, CHANGED, UNSENT_CHARS, CAPABILITIES, MAX_ACCOUNTS, siteAccounts, failedAccounts, ranAs, runReport, reviewUrl, storeStartOf, isStore, ROWS, problemsOf, receiptsFor, stepOf, OVERLAP_DAYS, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, STOPPED, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
 });

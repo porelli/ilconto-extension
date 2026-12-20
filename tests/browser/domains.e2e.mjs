@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A run's domains in both browsers (ADR-1002, decision 14; the user's
 // request of 2026-11-25): live while the run goes on, then kept as the
-// adapter's last run, in the toolbar popup, the side panel (its Network
-// section, tests/browser/network.e2e.mjs) and the adapters page. The synthetic bank is contacted; two of the adapter's declared
+// adapter's last run, on its Details page, the side panel (its Network
+// section, tests/browser/network.e2e.mjs) and the adapters page; what it
+// blocked, folded under its last run in the toolbar popup over its site
+// (the popup shows no run card since the redesign of 2026-12-19). The synthetic bank is contacted; two of the adapter's declared
 // hosts are not; a synthetic tracker the extension may reach, a host it
 // may not (*.test) and a write to the bank are blocked, the write said as
 // such. Each domain says what it is; nothing but hosts, kinds of method,
-// counts and times is kept; the popup holds it at 340px and at 200% zoom.
+// counts and times is kept; the card holds at 320px and at 200% zoom.
 
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -48,11 +50,12 @@ for (const name of BROWSERS) {
     const unused = async (page, id) => (await rows(page, id)).map((r) => [r[0], r[2]]);
     const kept = (page) => world.browser.evaluate(page, `(globalThis.browser || globalThis.chrome).storage.local.get(${JSON.stringify(KEY)}).then((got) => got[${JSON.stringify(KEY)}] || null)`);
 
-    test('live while the run goes on, then kept as its last run, in the popup, the side panel and the adapters page', async () => {
+    test('live while the run goes on, then kept as its last run, on its Details page, in the side panel and the adapters page; the popup folds what it blocked', async () => {
       const tab = await world.browser.open(URL_);
       const from = world.sites.log.length;
       const found = await send({ ilcontoTest: 'tab', prefix: URL_ });
-      const popup = await world.browser.page('runner/popup.html');
+      // Its Details page: its last run's card, live.
+      const popup = await world.browser.page('runner/adapter-details.html?id=test.domains');
       let panel;
       try {
         const id = await send({ ilcontoTest: 'run-start', tabId: found, adapter: { kind: 'bundled', id: 'test.domains' } });
@@ -62,7 +65,7 @@ for (const name of BROWSERS) {
           const blocked = await text(popup, 'be-activity-blocked');
           return title === 'Sites in this run' && /tracker\.example/.test(blocked || '');
         });
-        assert.ok(live, 'the popup shows the run live');
+        assert.ok(live, 'its Details page shows the run live');
         assert.match(await text(popup, 'be-activity-meta'), /^Test Domains · from \d\d:\d\d:\d\d · Running$/);
         assert.equal(await world.browser.evaluate(popup, "document.getElementById('be-activity-summary').getAttribute('role')"), 'status');
         assert.equal(await world.browser.evaluate(popup, "document.getElementById('be-activity-summary').getAttribute('aria-live')"), 'off', 'not announced at each change while live');
@@ -103,7 +106,7 @@ for (const name of BROWSERS) {
         assert.deepEqual(run.outcome, { outcome: 'complete', reason: null });
         assert.doesNotMatch(JSON.stringify(record), /SYNTHETIC|collect|pixel|amount/, 'no path of the page\'s reads, no query or body');
 
-        // The popup: the three groups, their counts in the headings, what each domain is.
+        // The card: the three groups, their counts in the headings, what each domain is.
         await settled(async () => (await text(popup, 'be-activity-title')) === 'Sites in the last run');
         assert.equal(await text(popup, 'be-activity-title'), 'Sites in the last run');
         assert.match(await text(popup, 'be-activity-meta'), /^Test Domains · \d\d:\d\d:\d\d to \d\d:\d\d:\d\d · Complete$/);
@@ -133,10 +136,19 @@ for (const name of BROWSERS) {
         assert.deepEqual(shown['tracker.example'][3], ['blocked, as expected']);
         assert.match(shown['unlisted.test'][1], /^\d+ unseen$/);
         assert.equal(shown['unlisted.test'][2], UNLISTED, 'one the manifest names nothing of, the fallback');
-        // The run's notice, in the popup: the known host with its note.
-        await world.browser.evaluate(popup, `IlContoPopup.show({ id: ${found}, windowId: 0 }).then(() => true)`);
-        assert.match(await text(popup, 'be-notice-hosts'), new RegExp(`tracker\\.example \\(${NOTE}\\): GET at \\d\\d:\\d\\d:\\d\\d`));
-        assert.match(await text(popup, 'be-notice-hosts'), /unlisted\.test: a request at /);
+        // What it blocked, folded under its last run in the popup over its tab: the known host with its note.
+        const over = await world.browser.page('runner/popup.html');
+        try {
+          await world.browser.evaluate(over, `IlContoPopup.show({ id: ${found}, windowId: 0 }).then(() => true)`);
+          const folded = await settled(async () => {
+            const hosts = await world.browser.evaluate(over, "[...document.querySelectorAll('#be-popup-blocked li')].map((li) => li.textContent)");
+            return hosts.length > 0 && hosts;
+          });
+          assert.ok(folded.includes(`tracker.example (${NOTE})`), JSON.stringify(folded));
+          assert.ok(folded.includes('unlisted.test'), JSON.stringify(folded));
+        } finally {
+          await world.browser.closeTab(over);
+        }
         assert.equal(shown['bank.example'][1], '1 write');
         assert.deepEqual(shown['bank.example'][3], ['1 write blocked'], 'a write is a badge of its own');
         assert.equal(shown['bank.example'][2], 'Example Bank');
@@ -146,23 +158,22 @@ for (const name of BROWSERS) {
         assert.deepEqual(cdn.slice(1, 3), ["The site's own files (bank.example)", cdn[2]]);
         assert.match(cdn[2], /^\d+ reads$/);
         assert.equal(cdn.filter((t) => t === "The site's own files (bank.example)").length, 1);
-        // Nothing links out: the adapter's name links to its Details page, the extension's own.
-        assert.deepEqual(await world.browser.evaluate(popup, "[...document.querySelectorAll('#be-activity a')].map((a) => [a.textContent, a.protocol.startsWith('http'), new URL(a.href).pathname + new URL(a.href).search])"),
-          [['Test Domains', false, '/runner/adapter-details.html?id=test.domains']]);
+        // Nothing links out (on its own Details page, nor to it).
+        assert.deepEqual(await world.browser.evaluate(popup, "[...document.querySelectorAll('#be-activity a')].map((a) => a.href)"), []);
         // Headings for each group, lists named by them.
         assert.deepEqual(await world.browser.evaluate(popup, "[...document.querySelectorAll('#be-activity ul')].map((u) => document.getElementById(u.getAttribute('aria-labelledby')).tagName)"), ['H4', 'H4', 'H4', 'H4']);
 
-        // In the popup's 340px, and at 200% zoom (its 800x600 as 400x300):
+        // At 320px, and at 200% zoom of a popup's 800x600 (400x300):
         // every row fits its width, and the page doesn't scroll sideways.
         const fits = () => world.browser.evaluate(popup, `(() => {
           const section = document.getElementById('be-activity');
           const wide = [...section.querySelectorAll('*')].filter((n) => n.getBoundingClientRect().right > section.getBoundingClientRect().right + 0.5).length;
           return { body: document.body.getBoundingClientRect().width, section: section.scrollWidth <= section.clientWidth, wide, width: document.scrollingElement.scrollWidth, client: document.scrollingElement.clientWidth };
         })()`);
-        await world.browser.viewport(popup, 25, 25);
+        await world.browser.viewport(popup, 320, 600);
         const narrow = await fits();
-        assert.equal(narrow.body, 340);
-        assert.deepEqual([narrow.section, narrow.wide], [true, 0], 'every row fits the popup');
+        assert.deepEqual([narrow.section, narrow.wide], [true, 0], 'every row fits at 320px');
+        assert.ok(narrow.width <= narrow.client, `no sideways scroll at 320px: ${narrow.width} in ${narrow.client}`);
         await world.browser.viewport(popup, 400, 300);
         const zoomed = await fits();
         assert.deepEqual([zoomed.section, zoomed.wide], [true, 0]);

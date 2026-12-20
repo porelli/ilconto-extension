@@ -6,16 +6,23 @@ and the sections for developers below keep that word. The [README](../README.md)
 
 ## The popup, the panel and the Site scripts page
 
-- **The toolbar button** opens the popup: what the extension does on the current tab's site,
-  the pause, the last run's domains, "Open the panel" and "Export all" ("Reload the
-  extension" first when it and the background run different builds).
+- **The toolbar button** opens the popup, about the current tab only ("Reload the extension"
+  first when it and the background run different builds). On a supported site: its source by
+  name, its last run and what that run blocked (folded), and "Export <name>"; a site that isn't
+  a source yet has "Add and export", and a quieter "Just this once" that exports it without
+  adding it. While it runs, what it reads, the rows so far and for how long, and "Go to its
+  tab"; when it reads in your own tab, "Reading in your tab": keep that tab open, on its site,
+  until it ends. Its pause is under "Pause...". On a page it doesn't run on: how many sources
+  you have and how many need you, and "Open the panel", whose home has Export all. Not
+  connected yet: "Set up", which opens the panel. An export started anywhere (the popup, a
+  panel in any window, the sources page) shows in every one of them that is open.
 - **A site script's details** (the domains it may reach, what it may send and do, its code): in
-  the popup, "Details of <site script>" under "On this site" when the tab's
-  site has a site script (in the side panel, in its source's history), and "Site scripts and their details" below it, which opens the Site
+  the side panel, "Details of <site script>" on the screen of the tab's site (in its source's
+  history), and its ⚙, which opens the Site
   scripts page; there each site script has a "Details" button, and a filter above the list finds one by
   name or domain, by where it comes from (bundled, Il Conto's catalogue, someone's
   repository, your local ones) or among those that need an update. After a run, the site script's name in its
-  domains opens its Details too. In the side panel the ⚙ also opens the Site scripts page.
+  domains opens its Details too.
 - **The side panel** (Chrome) or **sidebar** (Firefox), by source: its home lists your sources, one
   line each with its state in an icon and words (running for how long, waiting for you, up next,
   its last run), then Export all with To Il Conto and Save files, Add sources and your Il Conto.
@@ -103,7 +110,8 @@ tests/adapter-*.test.mjs` to rewrite it), data-only ones from Il Conto's catalog
 on the Site scripts page (the ⚙ in the panel), once you approved the domains each may reach,
 which run as user scripts once you allow them (Chrome asks once; the page shows how). A run
 works in a tab of its own, closed when it ends, and its notice lists what the guard blocked;
-the toolbar popup, the panel and the Site scripts page show its domains, live while it runs:
+the panel, the Site scripts page and its Details page show its domains, live while it runs
+(the popup, what its last run blocked, folded):
 contacted, not contacted and blocked, and what each is (ADR-1002, decision 14; a blocked host
 the adapter's manifest lists as known blocked says its note, and stays blocked, decision 18).
 Beyond the manifest's `hosts`, a run lets through only the page's own files and reads: GETs of
@@ -124,7 +132,7 @@ lists come whole only to a page you open) opens pages of its own domains in the 
 one at a time, as you would, and reads each once it loaded: the run's tab is its own copy of
 yours, so your tab stays where it was, and each page is checked as its other requests are.
 Each site script has a Details page (its "Details" button on the Site scripts page, "Details of
-<site script>" in the popup and the side panel on its site, or its name in a run's domains): who made it and where it came from, the SHA-256 of its installed adapter.js
+<site script>" in the side panel on its site, or its name in a run's domains): who made it and where it came from, the SHA-256 of its installed adapter.js
 and adapter.json to compare with the catalogue's signed entry or the repository's files, the
 domains it may reach and why, what it may send, what each of its capabilities lets it do,
 what it produces, its code (read-only, with a Copy button) and its last run (decision 15).
@@ -156,7 +164,7 @@ site runs as its site script, under the guard.
 
 ## Export all, to Il Conto or as files
 
-The sources page (the side panel, and Export all in the toolbar popup) keeps your sources: the
+The sources page (the side panel, and `runner/export.html`) keeps your sources: the
 site scripts to export, each with the page its export starts on. "Add sources" adds them in one
 screen ([ADR-1350](adr/1350-adding-sources-in-one-screen.md)): every site script not yet a
 source, grouped by country, then by type (banks, credit cards, investments, pensions, stock

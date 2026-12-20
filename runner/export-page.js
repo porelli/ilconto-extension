@@ -56,17 +56,17 @@
 // (ADR-1002, amendment of 2026-11-29). The page's own words are the
 // extension's tables' (runner/i18n.js), in the page's language.
 (function (root, factory) {
-  // runner/stale-ui.js and runner/add-sources-ui.js load before it, as runner/i18n.js does.
-  const api = factory(root.IlContoI18n, root.IlContoStaleUi, root.IlContoAddSources);
+  // runner/stale-ui.js, runner/add-sources-ui.js and runner/live-line.js load before it, as runner/i18n.js does.
+  const api = factory(root.IlContoI18n, root.IlContoStaleUi, root.IlContoAddSources, root.IlContoLiveLine);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else api.start(root);
-})(globalThis, (I18n, Stale, AddSources) => {
+})(globalThis, (I18n, Stale, AddSources, LiveLine) => {
   'use strict';
 
   /** How often the page asks how the export goes. */
   const FOLLOW_MS = 700;
-  /** How long a running source goes without news (progress, or rows read) before the pinned line says it may need the person in its tab. */
-  const QUIET_MS = 60_000;
+  /** How long a running source goes without news (progress, or rows read) before the pinned line says it may need the person in its tab (runner/live-line.js). */
+  const { QUIET_MS } = LiveLine;
   /** What the pinned line says of a source whose adapter waits for the person in its tab (its progress's `needs_you`). */
   const NEEDS_KEYS = { sign_in: 'pinned_running_needs_sign_in', check: 'pinned_running_needs_check', you: 'pinned_running_needs_you' };
   /** What the Network section says before any export, and before the export's first run (their words' keys). */
@@ -1113,23 +1113,10 @@
       return 'pinned_running';
     }
 
-    /** How long source `r` has been running, in the page's words. */
-    function elapsed(r, t) {
-      const s = Math.max(0, Math.floor((clock() - Date.parse(r.started_at)) / 1000));
-      return s < 60 ? t('pinned_for_seconds', { s }) : t('pinned_for_minutes', { m: Math.floor(s / 60), s: s % 60 });
-    }
-
-    /** What running source `r` reads now (its adapter's message, else its step), from which day: the words and their key. */
-    function stepText(reading, t) {
-      const { step } = reading;
-      if (reading.sending === true) return [t('pinned_now', { what: t('pinned_step_sending') }), 'pinned_now'];
-      let what;
-      if (step === null || (step.message === null && step.total === null)) what = t('pinned_step_starting');
-      else if (step.message !== null) what = step.message;
-      else what = step.done < step.total ? t('pinned_step', { n: step.done + 1, total: step.total }) : t('pinned_step_finishing');
-      const key = reading.since ? 'pinned_now_since' : 'pinned_now';
-      return [t(key, { what, since: reading.since }), key];
-    }
+    /** How long source `r` has been running, in the page's words (runner/live-line.js). */
+    const elapsed = (r, t) => LiveLine.elapsed(r, t, clock());
+    /** What running source `r` reads now, from which day: the words and their key (runner/live-line.js). */
+    const stepText = (reading, t) => LiveLine.stepText(reading, t);
 
     /** The running source's part of the pinned bar, as last drawn: its key, whether it had a tab, its two lines. */
     let nowDrawn = null;
@@ -1225,8 +1212,16 @@
       }
     }
 
-    /** Follows the export until it ends. */
-    async function track() {
+    /** Follows the export until it ends: one ask at a time, whoever asks meanwhile told its answer. */
+    let tracking = null;
+    function track() {
+      tracking ||= trackOnce().finally(() => {
+        tracking = null;
+      });
+      return tracking;
+    }
+
+    async function trackOnce() {
       const state = await ask({ action: 'export-state' });
       await renderState(state);
       if (state.running) {
@@ -1312,6 +1307,12 @@
     if ($('be-pinned') !== null) {
       $('be-pinned-see').addEventListener('click', seeResults);
       $('be-pinned-dismiss').addEventListener('click', dismiss);
+    }
+    // An export started or ended elsewhere (the popup, the panel of another window, the sources page): followed here too.
+    if (api.storage && api.storage.onChanged) {
+      api.storage.onChanged.addListener((changes, area) => {
+        if (area === 'session' && Object.prototype.hasOwnProperty.call(changes, LiveLine.EXPORT_KEY) && !following) guarded(track)();
+      });
     }
     $('be-again-yes').addEventListener('click', guarded(confirmAgain));
     $('be-again-no').addEventListener('click', closeAgain);

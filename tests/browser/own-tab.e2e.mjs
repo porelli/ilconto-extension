@@ -19,12 +19,17 @@
 //   (as BMO's getMySummary) goes through where the adapter declares it, and
 //   where it doesn't, the guard's refusal ends the session there too;
 // - a run there that fails, or that is stopped by a pause while it waits,
-//   leaves the person's tab open.
+//   leaves the person's tab open;
+// - exported as a source, the popup over that tab and the source's screen
+//   in the side panel say "Reading in your tab" while it runs (ADR-1002
+//   decisions 32 to 38: keep that tab open, on its site), and no longer
+//   once it ended.
 
 import assert from 'node:assert/strict';
 import { after, afterEach, before, describe, test } from 'node:test';
 
 import { BROWSERS, eventually, suite } from './harness.mjs';
+import { screen } from './exporting.mjs';
 
 const HOME = 'https://session.example/';
 
@@ -202,6 +207,39 @@ for (const name of BROWSERS) {
       const { report } = await send({ ilcontoTest: 'run-wait', id });
       assert.equal(report.result.outcome, 'complete', JSON.stringify(report.result));
       assert.deepEqual(await look(tab), { state: 'signed in', kept: 'still here', banner: false });
+    });
+
+    test("exported as a source, the popup over the person's tab and its screen in the side panel say it reads in that tab while it runs", async () => {
+      const act = (message) => send({ ilcontoTest: 'action', message });
+      // Not signed in: the run waits for the page's call, long enough to be seen.
+      const tab = await world.browser.open(HOME);
+      await eventually(async () => (await world.browser.evaluate(tab, "document.getElementById('state').textContent")) === 'signed out');
+      const tabId = (await send({ ilcontoTest: 'tabs' })).filter((t) => t.url === HOME).map((t) => t.id).sort((a, b) => b - a)[0];
+      const source = await act({ action: 'export-source-add', adapter: { kind: 'bundled', id: 'test.session-tab' }, url: HOME });
+      const panel = await world.browser.page('sidepanel/panel.html', { window: true });
+      const popup = await world.browser.page('runner/popup.html');
+      const note = (page) => world.browser.evaluate(page, "(document.querySelector('[data-line=\"own-tab\"]') || { textContent: null }).textContent");
+      const SAID = 'Reading in your tab: keep it open, and on this site, until the run ends.';
+      try {
+        await act({ action: 'export-all', keys: [source.key], files: true, ilconto: false });
+        const running = await eventually(async () => (await act({ action: 'export-state' })).results.find((r) => r.own_tab === true), 'never said to run in the own tab');
+        assert.equal(running.tab_id, tabId, "it runs in the person's tab");
+        await world.browser.evaluate(popup, `IlContoPopup.show({ id: ${tabId}, windowId: 0 }).then(() => true)`);
+        assert.equal(await eventually(async () => (await note(popup)) === SAID && SAID, 'the popup never said it'), SAID);
+        // No "Go to its tab" there: it is the tab the popup is over.
+        assert.equal(await world.browser.evaluate(popup, "document.getElementById('be-popup-front')"), null);
+        await screen(world, panel, source.key);
+        assert.equal(await eventually(async () => (await note(panel)) === SAID && SAID, 'the panel never said it'), SAID);
+        // The person signs in there: the run reads, ends, and neither says it any more.
+        await world.browser.evaluate(tab, '(async () => { await window.__signIn(); return true; })()');
+        await eventually(async () => !(await act({ action: 'export-state' })).running, 'the export never ended');
+        for (const [page, which] of [[popup, 'popup'], [panel, 'panel']]) await eventually(async () => (await note(page)) === null, `${which} still says it`);
+      } finally {
+        await world.browser.closeTab(popup);
+        await world.browser.closeTab(panel);
+        await act({ action: 'export-stop' }).catch(() => null);
+        await act({ action: 'export-source-remove', key: source.key }).catch(() => null);
+      }
     });
 
     test("a run in the person's tab that fails, or that a pause stops while it waits, leaves the tab open", async () => {

@@ -28,6 +28,8 @@ globalThis.IlContoPacks = load('runner/packs.js');
 globalThis.IlContoStaleUi = load('runner/stale-ui.js');
 // "Add sources"'s checklist (runner/add-sources-ui.js), which it loads before its own script too.
 globalThis.IlContoAddSources = load('runner/add-sources-ui.js');
+// A running source's live line (runner/live-line.js), which it, the side panel's screens and the popup load before their own scripts.
+globalThis.IlContoLiveLine = load('runner/live-line.js');
 
 /**
  * Scripts run as the browser runs them: in a context of their own (its own

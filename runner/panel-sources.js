@@ -35,25 +35,104 @@
 // site script" (AI on) are on the screen of the tab's site only (ADR-1180,
 // ADR-1181). Nothing of another source or site is on a screen.
 (function (root, factory) {
-  const api = factory(root.IlContoI18n);
+  // runner/live-line.js loads before it, as runner/i18n.js does.
+  const api = factory(root.IlContoI18n, root.IlContoLiveLine);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.IlContoPanelSources = api;
-})(globalThis, (I18n) => {
+})(globalThis, (I18n, LiveLine) => {
   'use strict';
 
   /** A state's icon on its line (its words beside it): running, up next, waiting for you, then the shared tones. */
   const ICONS = { live: '●', next: '◌', you: '!', ok: '✓', warn: '!', error: '✕', pending: '●', none: '○' };
   /** A result still to come in the export going on. */
   const TO_GO = ['running', 'waiting'];
-  /** What the screen says of a run whose adapter waits for the person in its tab (its progress's `needs_you`), or that went quiet. */
-  const NEEDS = { sign_in: 'screen_needs_sign_in', check: 'screen_needs_check', you: 'screen_needs_you' };
-  /** How long a running source goes without news before the screen says it may need the person (runner/export-page.js's QUIET_MS). */
-  const QUIET_MS = 60_000;
+  /** What the screen says of a run whose adapter waits for the person in its tab, and how long without news before it may need them (runner/live-line.js). */
+  const { NEEDS, QUIET_MS } = LiveLine;
 
   /** `ms` as minutes and seconds ("1:20"). */
   function minutes(ms) {
     const s = Math.max(0, Math.floor(ms / 1000));
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  /**
+   * The tab's site script a screen (or the popup) is about, of those that
+   * run (not replaced by a repair): a source first, else the one that ran
+   * here last (its last export, or its last run in this browser, `kept`:
+   * runner/activity.js's), else the first; one replaced alone, its own.
+   * Null when none serves the tab (`tab.adapters`, the background's
+   * `export-here-state`).
+   */
+  function leadOf(tab, kept = null) {
+    const runnable = tab.adapters.filter((a) => !a.replaced_by);
+    const ranAt = (a) => {
+      const record = lastRecordOf(kept, a.id);
+      return record === null ? -Infinity : Date.parse(record.ended);
+    };
+    const at = (a) => Math.max(a.last_run && a.last_run.at ? Date.parse(a.last_run.at) : -Infinity, ranAt(a));
+    const ran = runnable.filter((a) => at(a) > -Infinity).sort((a, b) => at(b) - at(a));
+    return runnable.find((a) => a.source) || ran[0] || runnable[0] || tab.adapters[0] || null;
+  }
+
+  /** How a source stands in the export shown (its result `r`, or none): running, waiting for you, up next, else idle. */
+  function kindOf(r) {
+    if (r === undefined) return 'idle';
+    if (r.status === 'running') return 'running';
+    if (r.waiting === true) return 'you';
+    return r.status === 'waiting' ? 'next' : 'idle';
+  }
+
+  /** Of the adapters' kept runs (runner/activity.js's record, or null), adapter `id`'s last, ended (none while it runs, or before any). */
+  function lastRecordOf(kept, id) {
+    const record = kept && kept.runs ? kept.runs[id] : undefined;
+    return record !== undefined && !record.live && record.ended ? record : null;
+  }
+
+  /**
+   * What the guard blocked in adapter `id`'s last run in this browser
+   * (ADR-1002, ADR-1037: the notice moved here, not dropped), drawn in
+   * `doc` in words `t` from the kept runs `kept` (with runner/activity.js,
+   * `activity`): one muted folded line, "Blocked as usual: N hosts", or a
+   * warning for the hosts its site script doesn't expect, each host listed
+   * under it with its note. Null when it blocked nothing. On the side
+   * panel's screen of a source and in the popup over its site.
+   */
+  function blockedNode(doc, kept, id, t, activity) {
+    const el = (tag, props = {}, ...kids) => {
+      const node = doc.createElement(tag);
+      for (const [k, v] of Object.entries(props)) {
+        if (k === 'text') node.textContent = v;
+        else node.setAttribute(k, v);
+      }
+      for (const kid of kids) node.appendChild(kid);
+      return node;
+    };
+    const record = lastRecordOf(kept, id);
+    if (record === null || record.blocked.length === 0) return null;
+    const before = activity.blockedBefore(kept.past ? kept.past[id] : []);
+    const { usual, unexpected } = activity.blockedSplit(record, before);
+    const warn = unexpected.length > 0;
+    const key = warn ? 'screen_blocked_unexpected' : 'screen_blocked_usual';
+    const summary = el('summary', { lang: t.langOf(`${key}_other`) },
+      ...(warn ? [el('span', { class: 'be-blocked-icon', 'aria-hidden': 'true', text: '⚠ ' })] : []),
+      el('span', { text: t.plural(key, warn ? unexpected.length : usual.length) }));
+    const host = (e, isNew) => el('li', { class: isNew ? 'be-blocked-new' : '' }, el('span', { class: 'be-activity-host', text: e.host }),
+      ...(typeof e.note === 'string' ? [el('span', { class: 'be-activity-what', text: ` (${e.note})` })] : []),
+      ...(isNew ? [el('span', { class: 'be-tag', lang: t.langOf('screen_blocked_new'), text: t('screen_blocked_new') })] : []));
+    return el('details', { class: `be-fold be-blocked ${warn ? 'be-blocked-warn' : 'be-blocked-usual'}`, id: 'be-screen-blocked' }, summary,
+      el('ul', { class: 'be-notice-hosts', 'aria-label': t('pause_blocked_list') }, ...unexpected.map((e) => host(e, true)), ...usual.map((e) => host(e, false))),
+      ...(warn && usual.length > 0 ? [el('p', { class: 'be-note', lang: t.langOf('screen_blocked_usual_other'), text: t.plural('screen_blocked_usual', usual.length) })] : []),
+      el('p', { class: 'be-note', lang: t.langOf('screen_blocked_note'), text: t('screen_blocked_note') }));
+  }
+
+  /** "Reading in your tab": a run in the person's own tab says to keep that tab open, on its site (ADR-1002 decision 32), drawn in `doc` in words `t`. */
+  function ownTabNote(doc, t) {
+    const note = doc.createElement('p');
+    note.setAttribute('class', 'be-note be-own-tab');
+    note.setAttribute('data-line', 'own-tab');
+    note.setAttribute('lang', t.langOf(LiveLine.OWN_TAB));
+    note.textContent = t(LiveLine.OWN_TAB);
+    return note;
   }
 
   /**
@@ -130,18 +209,6 @@
       return { key, source, adapter, result: result || null, id, name };
     }
 
-    /**
-     * The tab's site script the panel opens on, of those that run (not
-     * replaced by a repair): a source first, else the one that ran here last,
-     * else the first; one replaced alone, its own.
-     */
-    function leadOf(tab) {
-      const runnable = tab.adapters.filter((a) => !a.replaced_by);
-      const at = (a) => (a.last_run && a.last_run.at ? Date.parse(a.last_run.at) : -Infinity);
-      const ran = runnable.filter((a) => at(a) > -Infinity).sort((a, b) => at(b) - at(a));
-      return runnable.find((a) => a.source) || ran[0] || runnable[0] || tab.adapters[0] || null;
-    }
-
     /** Where an export from a screen sends: where Export all's two boxes say (To Il Conto only while connected), files when nothing else. */
     function destinations() {
       const ilconto = page.connected && $('be-to-ilconto').checked;
@@ -215,23 +282,9 @@
     /** The running source's two changing lines, as drawn. */
     let nowLines = null;
 
-    /** How the screen's subject stands now: running, waiting for you, up next in the export, else idle. */
-    function kindOf(r) {
-      if (r === undefined) return 'idle';
-      if (r.status === 'running') return 'running';
-      if (r.waiting === true) return 'you';
-      return r.status === 'waiting' ? 'next' : 'idle';
-    }
-
-    /** What the status region says of running source `r`: what it reads now, from which day, and that it waits for the person in its tab. */
+    /** What the status region says of running source `r`: what it reads now, from which day, and that it waits for the person in its tab (runner/live-line.js). */
     function runningText(r, t) {
-      const [said] = r.reading ? page.stepText(r.reading) : [t('pinned_now', { what: t('pinned_step_starting') })];
-      const reading = r.reading || null;
-      const needs = reading && reading.step && reading.step.needs_you ? reading.step.needs_you : null;
-      let more = null;
-      if (needs !== null) more = t(NEEDS[needs] || NEEDS.you);
-      else if (reading && reading.sending !== true && clock() - Date.parse(reading.news_at) >= QUIET_MS) more = t('screen_quiet');
-      return more === null ? said : `${said} ${more}`;
+      return LiveLine.nowText(r, t, clock(), (reading) => page.stepText(reading));
     }
 
     /** "Stop", quiet: nothing more of the export starts, what runs ends first (ADR-1351). */
@@ -384,7 +437,7 @@
       const r = liveOf(sub.key);
       const kind = kindOf(r);
       const onTab = sub.adapter !== null;
-      const from = JSON.stringify([sub.key, kind, kind === 'idle' ? [sub.source, sub.adapter, state !== null && state.running, page.connected, destinations(), onTab && [here.ai, here.fixes, [...checked]]] : [Number.isInteger(r.tab_id), r.waiting]]);
+      const from = JSON.stringify([sub.key, kind, kind === 'idle' ? [sub.source, sub.adapter, state !== null && state.running, page.connected, destinations(), onTab && [here.ai, here.fixes, [...checked]]] : [Number.isInteger(r.tab_id), r.waiting, LiveLine.inOwnTab(r)]]);
       const status = $('be-screen-status');
       if (from !== nowFrom) {
         nowFrom = from;
@@ -392,7 +445,8 @@
         const out = [];
         if (kind === 'running') {
           nowLines = { read: el('p', { class: 'be-now-read' }) };
-          out.push(nowLines.read, el('div', { class: 'be-now-actions' }, ...(Number.isInteger(r.tab_id) ? [page.goButton(r)] : []), stopButton()));
+          // "Reading in your tab": its own tab must stay open, on its site, until the run ends.
+          out.push(nowLines.read, ...(LiveLine.inOwnTab(r) ? [ownTabNote(doc, t)] : []), el('div', { class: 'be-now-actions' }, ...(Number.isInteger(r.tab_id) ? [page.goButton(r)] : []), stopButton()));
         } else if (kind === 'you') {
           const go = page.goButton(r);
           go.setAttribute('class', 'be-action-btn primary');
@@ -428,33 +482,7 @@
 
     /** The adapter's last run in this browser, ended (none while it runs, or before any). */
     function lastRecord(id) {
-      const record = kept && kept.runs ? kept.runs[id] : undefined;
-      return record !== undefined && !record.live && record.ended ? record : null;
-    }
-
-    /**
-     * What the guard blocked in that run (ADR-1002, ADR-1037: the notice
-     * moved here, not dropped): one muted folded line, "Blocked as usual: N
-     * hosts", or a warning for the hosts its site script doesn't expect,
-     * each host listed under it with its note.
-     */
-    function blockedNode(id, t) {
-      const record = lastRecord(id);
-      if (record === null || record.blocked.length === 0) return null;
-      const before = activity.blockedBefore(kept.past ? kept.past[id] : []);
-      const { usual, unexpected } = activity.blockedSplit(record, before);
-      const warn = unexpected.length > 0;
-      const key = warn ? 'screen_blocked_unexpected' : 'screen_blocked_usual';
-      const summary = el('summary', { lang: t.langOf(`${key}_other`) },
-        ...(warn ? [el('span', { class: 'be-blocked-icon', 'aria-hidden': 'true', text: '⚠ ' })] : []),
-        el('span', { text: t.plural(key, warn ? unexpected.length : usual.length) }));
-      const host = (e, isNew) => el('li', { class: isNew ? 'be-blocked-new' : '' }, el('span', { class: 'be-activity-host', text: e.host }),
-        ...(typeof e.note === 'string' ? [el('span', { class: 'be-activity-what', text: ` (${e.note})` })] : []),
-        ...(isNew ? [el('span', { class: 'be-tag', lang: t.langOf('screen_blocked_new'), text: t('screen_blocked_new') })] : []));
-      return el('details', { class: `be-fold be-blocked ${warn ? 'be-blocked-warn' : 'be-blocked-usual'}`, id: 'be-screen-blocked' }, summary,
-        el('ul', { class: 'be-notice-hosts', 'aria-label': t('pause_blocked_list') }, ...unexpected.map((e) => host(e, true)), ...usual.map((e) => host(e, false))),
-        ...(warn && usual.length > 0 ? [el('p', { class: 'be-note', lang: t.langOf('screen_blocked_usual_other'), text: t.plural('screen_blocked_usual', usual.length) })] : []),
-        el('p', { class: 'be-note', lang: t.langOf('screen_blocked_note'), text: t('screen_blocked_note') }));
+      return lastRecordOf(kept, id);
     }
 
     /**
@@ -481,7 +509,7 @@
         out.push(el('p', { class: `be-adapter-meta be-source-last be-tone-${last.tone}`, lang: language(), 'data-line': '', text: last.text }));
         if (sub.source !== null) out.push(el('p', { class: 'be-note', lang: t.langOf('sources_last_none'), text: page.lastText(sub.source.last) }));
       }
-      const blocked = blockedNode(sub.id, t);
+      const blocked = blockedNode(doc, kept, sub.id, t, activity);
       if (blocked !== null) out.push(blocked);
       $('be-result').replaceChildren(...out);
     }
@@ -609,7 +637,7 @@
       const left = before.keys.includes(current) && !here.adapters.some((a) => a.key === current) && host !== null && host !== before.host;
       if (activated || left) person = false;
       if (!person && !(state !== null && state.running)) {
-        const lead = leadOf(here);
+        const lead = leadOf(here, kept);
         go(lead === null ? null : lead.key, false);
       } else {
         follow();
@@ -676,5 +704,5 @@
     };
   }
 
-  return { ICONS, TO_GO, NEEDS, QUIET_MS, minutes, createPanelSources };
+  return { ICONS, TO_GO, NEEDS, QUIET_MS, minutes, leadOf, kindOf, lastRecordOf, blockedNode, ownTabNote, createPanelSources };
 });

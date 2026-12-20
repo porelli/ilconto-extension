@@ -447,6 +447,35 @@ test('Export all to Il Conto and files: every source in turn, its data sent with
   assert.equal(exporter.knows({}, { ilconto: true }), false);
 });
 
+test('the background says when an export starts and ends (every open view then follows it); a run in the person\'s own tab says so', async () => {
+  const w = world();
+  await withSources(w, ['example.example-bank']);
+  const said = [];
+  w.env.changed = (s) => said.push(s);
+  let during = null;
+  const start = w.env.runner.start;
+  w.env.runner.start = (request, onProgress) => {
+    w.env.runner.current = { tabId: 9, ownTab: true };
+    onProgress({ step: 'reading' });
+    during = w.exporter.state().results[0];
+    w.env.runner.current = null;
+    return start.call(w.env.runner, request, () => {});
+  };
+  const started = await w.exporter.start({ ilconto: false, files: true });
+  await w.exporter.settled();
+  await until(() => said.length === 2);
+  assert.deepEqual(said, [{ started_at: started.started_at, running: true }, { started_at: started.started_at, running: false }]);
+  assert.equal(exporter.CHANGED, 'ilconto.export');
+  assert.deepEqual([during.tab_id, during.own_tab], [9, true]);
+  assert.equal(w.exporter.state().results[0].own_tab, false, 'ended, no tab to keep');
+  // A view that can't be told never stops the export.
+  w.env.changed = () => { throw new Error('no session storage'); };
+  w.env.runner.start = start;
+  await w.exporter.start({ ilconto: false, files: true });
+  await w.exporter.settled();
+  assert.equal(w.exporter.state().results[0].status, 'complete');
+});
+
 test("a run the extension stopped says so in plain words, its field named; the page's blocked hosts only as usual, and nothing sent", async () => {
   const stopped = {
     ...reportOf({ kind: 'bundled', id: 'example.example-bank' }),

@@ -22,6 +22,12 @@ const wordsOf = (lang) => ({
 });
 
 const page = load('runner/export-page.js');
+const live = load('runner/live-line.js');
+/** Waits (a few turns of the event loop) for `fn` to hold. */
+async function eventually(fn) {
+  for (let i = 0; i < 200 && !fn(); i += 1) await new Promise((r) => setImmediate(r));
+  assert.ok(fn(), 'never came');
+}
 const server = load('runner/ilconto.js');
 
 const IDS = ['be-ic', 'be-ic-foot', 'be-ic-foot-text', 'be-ic-state', 'be-ic-connect', 'be-ic-url', 'be-ic-will', 'be-ic-go', 'be-ic-pending', 'be-ic-code', 'be-ic-open', 'be-ic-cancel', 'be-ic-disconnect',
@@ -574,7 +580,7 @@ test('in its page the file shows everything, with the browser\'s own blobs and t
   const created = [];
   const stored = {};
   const windowListeners = [];
-  const ctx = inBrowser(['vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/ilconto.js', 'runner/stale-ui.js', 'runner/add-sources-ui.js', 'runner/export-page.js'], {
+  const ctx = inBrowser(['vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/ilconto.js', 'runner/stale-ui.js', 'runner/add-sources-ui.js', 'runner/live-line.js', 'runner/export-page.js'], {
     document: doc,
     chrome: api,
     Blob: class { constructor(parts) { this.parts = parts; } },
@@ -686,6 +692,41 @@ const listedSource = (id) => {
     row: { key, name: id, kind: 'adapter', outputs: ['transactions'], countries: [], places: ['extension'], sign_in_url: null, last_run: null, updating: false },
   };
 };
+
+test('an export started elsewhere (the popup, another window\'s panel): the background\'s word in the session storage, and the page follows it', async () => {
+  const { byId, doc } = dom();
+  const api = fakeApi({ connected: true });
+  api.sources.push(listedSource('example.example-bank'), listedSource('example.example-broker'));
+  const listeners = [];
+  api.storage.onChanged = { addListener: (fn) => listeners.push(fn) };
+  const running = { running: true, started_at: 's2', destinations: { ilconto: false, files: true }, results: [{ ...RESULTS[0], status: 'running', reason: null }, { ...RESULTS[1], status: 'waiting', read: false, files: 0 }] };
+  const states = [{ running: false, destinations: null, results: [] }, running, running];
+  api.answers['export-state'] = () => states.shift() || { running: false, started_at: 's2', destinations: { ilconto: false, files: true }, results: [{ ...RESULTS[0] }, { ...RESULTS[1], files: 0 }] };
+  const env = fakeEnv();
+  const p = page.createPage(doc, api, env);
+  await p.show();
+  const asked = () => api.sent.filter((m) => m.action === 'export-state').length;
+  const before = asked();
+  const row = (i) => byId['be-src-list'].children[i];
+  assert.equal(lines(row(0)).includes('Running now'), false);
+  // Another key, or the local area: nothing asked.
+  for (const fn of listeners) fn({ other: { newValue: 1 } }, 'session');
+  for (const fn of listeners) fn({ [live.EXPORT_KEY]: { newValue: { started_at: 's2', running: true } } }, 'local');
+  await new Promise((r) => setImmediate(r));
+  assert.equal(asked(), before);
+  // Started elsewhere: followed from then on.
+  for (const fn of listeners) fn({ [live.EXPORT_KEY]: { newValue: { started_at: 's2', running: true } } }, 'session');
+  await eventually(() => lines(row(0)).includes('Running now'));
+  const following = asked();
+  // Said again while followed: nothing asked twice.
+  for (const fn of listeners) fn({ [live.EXPORT_KEY]: { newValue: { started_at: 's2', running: true } } }, 'session');
+  await new Promise((r) => setImmediate(r));
+  assert.equal(asked(), following);
+  assert.equal(p.state.started_at, 's2');
+  await env.run();
+  await env.run();
+  assert.equal(lines(byId['be-src-list']).includes('Running now'), false);
+});
 
 test("while an export goes on, the source it runs says so in its row and no row's Run can be pressed; opened mid-export too", async () => {
   const { byId, doc } = dom();
@@ -934,7 +975,7 @@ test('in its page the build compared is the page\'s build-info.json\'s id; none 
     const api = fakeApi({ connected: true });
     api.answers['build-id'] = () => 'bbbb000011112222';
     const asked = [];
-    inBrowser(['vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/ilconto.js', 'runner/stale-ui.js', 'runner/add-sources-ui.js', 'runner/export-page.js'], {
+    inBrowser(['vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/ilconto.js', 'runner/stale-ui.js', 'runner/add-sources-ui.js', 'runner/live-line.js', 'runner/export-page.js'], {
       document: doc,
       chrome: api,
       fetch: async (url) => { asked.push(url); return file; },

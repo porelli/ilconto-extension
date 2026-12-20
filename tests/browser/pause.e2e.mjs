@@ -6,10 +6,12 @@
 // paused by the person), a run going on there stops at once, and Resume
 // gives both back. "Pause everywhere" covers every adapter. The toolbar
 // popup says so, with Resume, and the badge shows it; the popup opens at
-// its size. The side panel has the same controls (runner/pause-ui.js) on the
-// screen of the tab's site (the redesign of 2026-12-19), and each shows at
-// once what the other did; both can be used by keyboard. The last run's
-// blocked hosts: the popup's notice, and in the panel that source's screen.
+// its size. The popup and the side panel have the same controls
+// (runner/pause-ui.js, folded under "Pause...") on the tab's site (the
+// redesign of 2026-12-19), and each shows at once what the other did; both
+// can be used by keyboard. The last run's blocked hosts: folded under its
+// last run, in the popup over its site (which sees its notice: the badge's
+// "!" goes) and on that source's screen in the panel.
 
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -191,7 +193,7 @@ for (const name of BROWSERS) {
       const popup = await world.browser.page('runner/popup.html');
       const size = () => world.browser.evaluate(popup, `(() => {
         const doc = document.documentElement;
-        const last = document.getElementById('be-open-export').getBoundingClientRect();
+        const last = document.getElementById('be-build').getBoundingClientRect();
         return { body: document.body.getBoundingClientRect().width, width: doc.scrollWidth, height: doc.scrollHeight, client: doc.clientWidth, view: innerHeight, bottom: last.bottom + scrollY, font: parseFloat(getComputedStyle(document.body).fontSize) };
       })()`);
       try {
@@ -202,15 +204,15 @@ for (const name of BROWSERS) {
         const tiny = await size();
         assert.ok(tiny.body >= POPUP_MIN, `width ${tiny.body}`);
         assert.ok(tiny.width >= POPUP_MIN, `document width ${tiny.width}`);
-        assert.ok(tiny.height >= tiny.bottom && tiny.bottom > 200, `document height ${tiny.height}, its content ${tiny.bottom}`);
+        assert.ok(tiny.height >= tiny.bottom && tiny.bottom > 120, `document height ${tiny.height}, its content ${tiny.bottom}`);
         assert.ok(tiny.font >= 14, `font ${tiny.font}px`);
         // At 200% zoom the popup's 800x600 is 400x300 CSS pixels: it fits
         // the width, and scrolls to the rest.
         await world.browser.viewport(popup, 400, 300);
         const zoomed = await size();
         assert.ok(zoomed.width <= zoomed.client, `no sideways scroll: ${zoomed.width} in ${zoomed.client}`);
-        const bottom = await world.browser.evaluate(popup, `(() => { document.scrollingElement.scrollTop = 1e6; return document.getElementById('be-open-export').getBoundingClientRect().bottom; })()`);
-        assert.ok(bottom <= zoomed.view, `the last button is reached: ${bottom} in ${zoomed.view}`);
+        const bottom = await world.browser.evaluate(popup, `(() => { document.scrollingElement.scrollTop = 1e6; return document.getElementById('be-build').getBoundingClientRect().bottom; })()`);
+        assert.ok(bottom <= zoomed.view, `its foot is reached: ${bottom} in ${zoomed.view}`);
       } finally {
         await world.browser.closeTab(popup);
       }
@@ -238,7 +240,7 @@ for (const name of BROWSERS) {
       }
     });
 
-    test("the popup shows the last run's notice until it is dismissed", async () => {
+    test("the popup over the site shows what its last run blocked, folded under that run, and the badge's \"!\" goes", async () => {
       const page = await visit(URL_);
       const report = await send({ ilcontoTest: 'run', tabId: page.id, adapter: { kind: 'bundled', id: 'test.page-trackers' } });
       assert.ok(report.notice);
@@ -246,12 +248,18 @@ for (const name of BROWSERS) {
       const popup = await world.browser.page('runner/popup.html');
       try {
         await world.browser.evaluate(popup, `IlContoPopup.show({ id: ${page.id}, windowId: 0 }).then(() => true)`);
-        assert.equal(await world.browser.evaluate(popup, "document.getElementById('be-notice').hidden"), false);
-        assert.equal(await world.browser.evaluate(popup, "document.getElementById('be-notice-text').textContent"), report.notice.text);
-        assert.match(await world.browser.evaluate(popup, "document.getElementById('be-notice-hosts').textContent"), /tracker\.example: GET at \d\d:\d\d:\d\d/);
-        await world.browser.evaluate(popup, 'IlContoPopup.seen().then(() => true)');
-        assert.equal(await world.browser.evaluate(popup, "document.getElementById('be-notice').hidden"), true);
+        // The site script that ran there last is the popup's: its name, then what its run blocked, folded.
+        assert.equal(await world.browser.evaluate(popup, "document.getElementById('be-popup-name').textContent"), 'Test: a page with trackers');
+        const blocked = await settled(() => world.browser.evaluate(popup, `(() => {
+          const d = document.querySelector('#be-popup-blocked > details');
+          return d && { open: d.open, summary: d.querySelector('summary').textContent, hosts: [...d.querySelectorAll('li .be-activity-host')].map((n) => n.textContent) };
+        })()`));
+        assert.equal(blocked.open, false);
+        assert.match(blocked.summary, /^(Blocked as usual: \d+ hosts?|⚠\u00a0\d+ unexpected hosts? blocked)$/);
+        assert.ok(blocked.hosts.includes('tracker.example'), JSON.stringify(blocked.hosts));
+        // Shown: its notice is seen, the badge's "!" goes; nothing of the old notice's own block in the popup.
         assert.equal(await badge(page.id, ''), '');
+        assert.equal(await world.browser.evaluate(popup, "document.getElementById('be-notice') === null"), true);
       } finally {
         await world.browser.closeTab(popup);
         await world.browser.closeTab(page.tab);
@@ -271,8 +279,8 @@ for (const name of BROWSERS) {
       await world.browser.evaluate(panel, `IlContoPanelPause.show({ id: ${tabId}, windowId: 0 }).then(() => IlContoPanelScreens.followTab(${tabId}, { activated: true })).then(() => true)`);
       await world.browser.evaluate(popup, `IlContoPopup.show({ id: ${tabId}, windowId: 0 }).then(() => true)`);
       await settled(() => world.browser.evaluate(panel, "!document.getElementById('be-screen-pause').hidden && document.getElementById('be-screen-pause').offsetParent !== null"));
-      // Its "Pause..." opened, as a person would (the usability review of 2026-12-11).
-      await world.browser.evaluate(panel, "(() => { const m = document.getElementById('be-pause-more'); return m.hidden || m.open; })()") || await world.browser.click(panel, '#be-pause-more-title');
+      // Their "Pause..." opened, as a person would (the usability review of 2026-12-11).
+      for (const page of [panel, popup]) await world.browser.evaluate(page, "(() => { const m = document.getElementById('be-pause-more'); return m.hidden || m.open; })()") || await world.browser.click(page, '#be-pause-more-title');
       return { panel, popup, close: async () => { await world.browser.closeTab(popup); await world.browser.closeTab(panel); } };
     }
     const textOf = (tab, id) => world.browser.evaluate(tab, `document.getElementById(${JSON.stringify(id)}).textContent`);
@@ -316,15 +324,14 @@ for (const name of BROWSERS) {
       }
     });
 
-    test("the last run's blocked hosts: the popup's notice, and in the side panel only on that source's screen, folded", async () => {
+    test("the last run's blocked hosts: under its last run in the popup, and in the side panel only on that source's screen, folded", async () => {
       const page = await visit(URL_);
       const report = await send({ ilcontoTest: 'run', tabId: page.id, adapter: { kind: 'bundled', id: 'test.page-trackers' } });
       assert.ok(report.notice);
       const { panel, popup, close } = await both(page.id);
       try {
-        assert.equal(await hiddenOf(popup, 'be-notice'), false);
-        assert.equal(await textOf(popup, 'be-notice-text'), report.notice.text);
-        // The panel has no notice of its own: the run's screen says what was blocked, under its result.
+        assert.equal(await settled(() => world.browser.evaluate(popup, "Boolean(document.querySelector('#be-popup-blocked > details'))")), true);
+        // Neither has a notice of its own: what was blocked is said under the run's result.
         assert.equal(await world.browser.evaluate(panel, "document.getElementById('be-notice') === null"), true);
         await screen(world, panel, 'bundled:test.page-trackers');
         const blocked = await settled(() => world.browser.evaluate(panel, `(() => {
@@ -338,9 +345,8 @@ for (const name of BROWSERS) {
         // Another source's screen: nothing of it.
         await home(world, panel);
         assert.equal(await world.browser.evaluate(panel, "document.getElementById('be-screen-blocked') === null || document.getElementById('be-source').hidden"), true);
-        // Seen, in the popup: its notice goes (the screen keeps what was blocked, folded).
-        await world.browser.click(popup, '#be-notice-seen');
-        assert.equal(await settled(() => hiddenOf(popup, 'be-notice')), true);
+        // Seen, the popup having shown it: the badge's "!" goes (the screen keeps what was blocked, folded).
+        assert.equal(await badge(page.id, ''), '');
       } finally {
         await close();
         await world.browser.closeTab(page.tab);
@@ -373,36 +379,22 @@ for (const name of BROWSERS) {
           const labels = await world.browser.evaluate(tab, `(() => {
             const named = (id) => (document.getElementById(id).textContent || '').trim();
             const pause = document.getElementById('be-pause');
-            const notice = document.getElementById('be-notice');
-            // The popup's own section; in the panel, the screen's Now, named by its source (its one status region the screen's).
+            const section = pause.closest('section');
+            // The panel's screen's Now, named by its source (its one status region the screen's); the popup's own region.
             return {
-              section: named(pause.closest('section').getAttribute('aria-labelledby')),
+              section: section && named(section.getAttribute('aria-labelledby')),
               select: [...document.getElementById('be-until').labels].map((l) => l.textContent),
               status: document.getElementById('be-pause-state').getAttribute('role'),
               buttons: [...pause.querySelectorAll('button')].filter((b) => !b.hidden).map((b) => b.textContent.trim()),
-              notice: notice && named(notice.getAttribute('aria-labelledby')),
+              notice: document.getElementById('be-notice'),
             };
           })()`);
           const screenName = tab === panel ? await textOf(panel, 'be-screen-name') : null;
-          assert.deepEqual(labels, tab === popup
-            ? { section: 'On this site', select: ['For how long'], status: 'status', buttons: ['Pause on Example Bank', 'Pause everywhere'], notice: 'The last run' }
-            : { section: screenName, select: ['For how long'], status: null, buttons: ['Pause on Example Bank', 'Pause everywhere'], notice: null });
+          assert.deepEqual(labels, { section: screenName, select: ['For how long'], status: null, buttons: ['Pause on Example Bank', 'Pause everywhere'], notice: null });
         }
-        // Then the site's adapters' Details (links without ids: '' here) and the adapters page.
-        const sites = await world.browser.evaluate(popup, "document.querySelectorAll('#be-site-details a').length");
-        assert.ok(sites >= 1, 'Example Bank has an adapter');
-        const details = [...Array(sites)].map(() => '');
-        // The panel and Export all right after the pause (the usability assessment of 2026-11-29); then a run's
-        // summary, once there was one: the adapter's name links to its Details, "See in the panel", then its folded
-        // requests and sites (a summary without an id: '' here; its log's "Copy log" inside, out of the order while
-        // folded: the usability review of 2026-12-11).
-        const ran = await world.browser.evaluate(popup, "Boolean(document.getElementById('be-activity-adapter'))");
-        const domains = ran ? ['be-activity-adapter', 'be-activity-see-panel', ''] : [];
-        // Before it, the sites the pause's tab reached, their groups folded (summaries without ids), when it reached any (S16).
-        const reached = await world.browser.evaluate(popup, "[...document.querySelectorAll('#be-browsing-host summary')].filter((n) => n.offsetParent !== null && !n.parentElement.parentElement.closest('details:not([open])')).length");
-        const browsed = [...Array(reached)].map(() => '');
-        assert.deepEqual(await order(popup, 'be-until', 6 + sites + browsed.length + domains.length), ['be-until', 'be-pause-site', 'be-pause-all', ...details, 'be-open-adapters', 'be-open-panel', 'be-open-export', ...browsed, ...domains]);
-        assert.deepEqual(await order(panel, 'be-until', 3 + sites), ['be-until', 'be-pause-site', 'be-pause-all', ...details]);
+        // The popup: Open the panel, then "Pause..." and what it folds, last (the redesign of 2026-12-19).
+        assert.deepEqual(await order(popup, 'be-open-panel', 5), ['be-open-panel', 'be-pause-more-title', 'be-until', 'be-pause-site', 'be-pause-all']);
+        assert.deepEqual(await order(panel, 'be-until', 3), ['be-until', 'be-pause-site', 'be-pause-all']);
         // Paused by keyboard: the keyboard goes to Resume, first in the order; Enter resumes.
         for (const [tab, other, which] of [[popup, panel, 'popup'], [panel, popup, 'panel']]) {
           await world.browser.front(tab);
@@ -412,8 +404,8 @@ for (const name of BROWSERS) {
           assert.match(await becomes(tab, 'be-pause-state', /^Paused/), /^Paused on Example Bank/, which);
           assert.match(await becomes(other, 'be-pause-state', /^Paused/), /^Paused on Example Bank/);
           assert.equal(await focusGoes(tab, 'be-resume'), 'be-resume');
-          // In the panel, "Pause..." (open) comes before what it folds.
-          assert.deepEqual(await order(tab, 'be-resume', 3), which === 'panel' ? ['be-resume', 'be-pause-more-title', 'be-until'] : ['be-resume', 'be-until', 'be-pause-all']);
+          // In both, "Pause..." (open) comes before what it folds.
+          assert.deepEqual(await order(tab, 'be-resume', 3), ['be-resume', 'be-pause-more-title', 'be-until'], which);
           await world.browser.evaluate(tab, "document.getElementById('be-resume').focus(); true");
           await world.browser.press(tab, 'Enter');
           assert.match(await becomes(tab, 'be-pause-state', RUNS), RUNS);

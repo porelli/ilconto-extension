@@ -16,7 +16,9 @@
 // And the panel by source (the redesign of 2026-12-19, step 2): its home and a
 // source's screen at 320 px, ended and while Export all waits for the person, with no
 // axe violation of WCAG 2.2 AA, no target under 24 px, no sideways scrolling, every
-// focus seen.
+// focus seen. And the popup on the tab (step 3), in its states (over a source, over a
+// site that isn't a source yet, on a page it doesn't run on) at its 340 px and at 200%
+// zoom (400x300), in both themes: the same, and one status region.
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -150,6 +152,46 @@ for (const name of BROWSERS) {
         assert.deepEqual(await evaluate("[...document.querySelectorAll('#be-source [role=status]')].filter((n) => !n.matches('.be-log-status, .be-owner-said')).map((n) => n.id)"), ['be-screen-status']);
       } finally {
         await browser.closeTab(panel);
+      }
+    });
+
+    test("the popup's states, at its width and at 200% zoom, in both themes: WCAG 2.2 AA, every focus seen, one status region", async () => {
+      const { browser } = world;
+      const examples = serve(world);
+      await addSources(world, [examples[0]]);
+      // The broker's site, not a source: "Add and export".
+      await action(world, { action: 'export-source-remove', key: key(examples[1]) }).catch(() => null);
+      const tabs = [];
+      const popup = await browser.page('runner/popup.html');
+      const evaluate = (expression) => browser.evaluate(popup, expression);
+      const over = async (ex) => {
+        tabs.push(await browser.open(ex.setup.page.url));
+        const tabId = (await browser.send({ ilcontoTest: 'tab', prefix: ex.setup.page.url })).value;
+        await evaluate(`IlContoPopup.show({ id: ${tabId}, windowId: 0 }).then(() => true)`);
+      };
+      try {
+        const states = [
+          ['source', () => over(examples[0]), "document.getElementById('be-popup-go').textContent === 'Export Example Bank'"],
+          ['not-a-source', () => over(examples[1]), "document.getElementById('be-popup-go').textContent === 'Add and export' && Boolean(document.getElementById('be-popup-once'))"],
+          // Its own tab: a page it doesn't run on, not connected.
+          ['off', () => evaluate('(globalThis.browser || globalThis.chrome).tabs.getCurrent().then((t) => IlContoPopup.show({ id: t.id, windowId: t.windowId })).then(() => true)'), "!document.getElementById('be-popup-off').hidden && Boolean(document.getElementById('be-popup-setup')) && document.getElementById('be-popup-pause').hidden"],
+        ];
+        for (const [state, show, ready] of states) {
+          await show();
+          assert.equal(await until(() => evaluate(ready)), true, state);
+          // Its pause folded open, as a person would, where it shows.
+          await evaluate("(() => { const m = document.getElementById('be-pause-more'); if (m && !m.hidden && m.offsetParent !== null) m.open = true; return true; })()");
+          await browser.front(popup);
+          for (const theme of ['light', 'dark']) {
+            for (const [width, height] of [[340, 600], [400, 300]]) {
+              assert.deepEqual(failing(await audit(browser, popup, { name: `popup-${state}-${width}-${theme}`, dir, width, height, theme, tabs: 20 })), CLEAN, `${state}, ${width}x${height}, ${theme}`);
+            }
+          }
+          assert.deepEqual(await evaluate("[...document.querySelectorAll('[role=status]')].map((n) => n.id)"), ['be-popup-status'], `${state}: one status region`);
+        }
+      } finally {
+        await browser.closeTab(popup);
+        for (const tab of tabs) await browser.closeTab(tab);
       }
     });
   });

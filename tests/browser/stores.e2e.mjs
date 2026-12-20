@@ -130,7 +130,7 @@ function fontsApp(world, fonts) {
   return { s, undo: () => { world.sites.state.inject = null; world.sites.state.hosts = null; } };
 }
 
-/** The popup's row for `host` in its `list` box (`#be-activity-<list>`), waiting for it: its text, or null. */
+/** The last run's card's row for `host` in its `list` box (`#be-activity-<list>`, on the adapter's Details page), waiting for it: its text, or null. */
 async function popupRow(world, popup, list, host) {
   const row = () => world.browser.evaluate(popup, `(([...document.querySelectorAll(${JSON.stringify(`#be-activity-${list} li`)})].find((li) => li.firstElementChild && li.firstElementChild.textContent === ${JSON.stringify(host)})) || { textContent: null }).textContent`);
   return settled(row);
@@ -421,7 +421,7 @@ for (const name of BROWSERS) {
         const contacted = new Set(report.network.contacted.map((c) => c.host));
         assert.ok(contacted.has('assets.loblaws.ca') && contacted.has('assets.shop.loblaws.ca'), [...contacted].join());
         assert.deepEqual(report.network.own_domains.sort(), ['atlanticsuperstore.ca', 'dominionstores.ca', 'fortinos.ca', 'independentcitymarket.ca', 'loblaws.ca', 'maxi.ca', 'nofrills.ca', 'pcexpress.ca', 'provigo.ca', 'realcanadiansuperstore.ca', 'valumart.ca', 'wholesaleclub.ca', 'yourindependentgrocer.ca', 'zehrs.ca']);
-        const popup = await world.browser.page('runner/popup.html');
+        const popup = await world.browser.page(`runner/adapter-details.html?id=${s.manifest.id}`);
         try {
           const row = (host) => world.browser.evaluate(popup, `[...document.querySelectorAll('#be-activity-contacted li')].map((li) => li.textContent).find((t) => t.startsWith(${JSON.stringify(host)})) || null`);
           const line = await settled(() => row('assets.shop.loblaws.ca'));
@@ -501,7 +501,7 @@ for (const name of BROWSERS) {
           { domain: '*.online-metrix.net', purpose: "ThreatMetrix (LexisNexis Risk Solutions), the anti-fraud check of your device that PC iD's sign-in runs", may: ['scripts'] },
           { domain: 'dis-prod.assetful.loblaw.ca', purpose: "Loblaw's own host of the site's product pictures", may: ['images'] },
         ]);
-        const popup = await world.browser.page('runner/popup.html');
+        const popup = await world.browser.page(`runner/adapter-details.html?id=${s.manifest.id}`);
         try {
           const row = (list, host) => world.browser.evaluate(popup, `(([...document.querySelectorAll(${JSON.stringify(`#be-activity-${list} li`)})].find((li) => li.firstElementChild && li.firstElementChild.textContent === ${JSON.stringify(host)})) || { textContent: null }).textContent`);
           const line = await settled(() => row('contacted', 'p11.techlab-cdn.com'));
@@ -546,7 +546,7 @@ for (const name of BROWSERS) {
         // The run's domains: the style host contacted, said as allowed by the adapter, and what
         // of each stayed blocked. (The synthetic font isn't one: the browsers leave a font they
         // can't decode out of the page's timing, so only the sites' log shows it came.)
-        const popup = await world.browser.page('runner/popup.html');
+        const popup = await world.browser.page(`runner/adapter-details.html?id=${s.manifest.id}`);
         try {
           assert.match(await popupRow(world, popup, 'contacted', 'fonts.googleapis.com') || '', /Allowed by the site script: the site's fonts/);
           assert.match(await popupRow(world, popup, 'blocked', 'fonts.googleapis.com') || '', /Allowed by the site script: the site's fonts \(its style sheets only; the rest stays blocked\)/);
@@ -699,7 +699,7 @@ for (const name of BROWSERS) {
       assert.equal(report.network.contacted.some((e) => REFUSING.includes(e.host)), false);
       // The third party's script, which it may not load: the guard's, blocked.
       assert.deepEqual(report.network.blocked.filter((e) => REFUSING.includes(e.host)).map((e) => [e.host, e.reads]), [['styles.refused.example', 1]]);
-      const popup = await world.browser.page('runner/popup.html');
+      const popup = await world.browser.page('runner/adapter-details.html?id=test.refused');
       try {
         assert.match(await popupRow(world, popup, 'refused-network', 'api.refused.example') || '', /^api\.refused\.examplerefused by your networkOne of Test Refused's sites/);
         assert.match(await popupRow(world, popup, 'refused-network', 'styles.refused.example') || '', /^styles\.refused\.examplerefused by your networkAllowed by the site script: a synthetic style host/);

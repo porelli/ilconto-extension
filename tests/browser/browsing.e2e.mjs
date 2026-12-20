@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A tab's domains while the person browses a supported site, with no run
-// (ADR-1021), in both browsers: live in the toolbar popup and the side
-// panel, allowed (the site's adapters' hosts), outside the list (a host the
+// (ADR-1021), in both browsers: live in the side panel's "This tab now"
+// (the popup is about its tab's source only, since the redesign of
+// 2026-12-19), allowed (the site's adapters' hosts), outside the list (a host the
 // extension may reach and one it may not, *.test: neither blocked, both
 // reach their site), kept in the session only, cleared when the tab leaves
 // the site; each request counted once; during a run, what the guard blocked
@@ -52,46 +53,47 @@ for (const name of BROWSERS) {
     const kept = (page) => world.browser.evaluate(page, `(globalThis.browser || globalThis.chrome).storage.session.get(${JSON.stringify(KEY)}).then((got) => got[${JSON.stringify(KEY)}] || null)`);
     const until = (fn, what) => eventually(fn, `never: ${what}`);
 
-    test('live in the popup and the side panel: allowed and outside the list, nothing blocked; cleared when the tab leaves the site', async () => {
+    test('live in the side panel: allowed and outside the list, nothing blocked; cleared when the tab leaves the site', async () => {
       assert.equal(await send({ ilcontoTest: 'ready' }), true);
       const from = world.sites.log.length;
       const tab = await world.browser.open(URL_);
       const tabId = await send({ ilcontoTest: 'tab', prefix: URL_ });
-      const popup = await world.browser.page('runner/popup.html');
+      const view = await world.browser.page('sidepanel/panel.html', { window: true });
       let panel;
       try {
-        // The popup shows its tab (as it shows the active one): the pixels first, the late call live.
-        await world.browser.evaluate(popup, `IlContoPopupBrowsing.show(${tabId}).then(() => true)`);
-        await until(async () => /unlisted\.test/.test((await text(popup, 'be-browsing-outside')) || ''), 'the pixels shown');
-        assert.equal(await text(popup, 'be-browsing-title'), "Sites this tab reached");
-        assert.equal(await world.browser.evaluate(popup, "document.getElementById('be-browsing-summary').getAttribute('role')"), 'status');
-        await until(async () => /late\.test/.test((await text(popup, 'be-browsing-outside')) || ''), 'the late call shown, live');
-        assert.match(await text(popup, 'be-browsing-summary'), /^Example Bank, since \d\d:\d\d:\d\d: 2 allowed, 3 outside the list, 0 blocked\.$/);
-        const allowed = Object.fromEntries((await rows(popup, 'be-browsing-allowed')).map((r) => [r[0], r]));
+        // A panel in a window of its own shows the tab asked (as one beside it shows the active one): the pixels first, the late call live.
+        await world.browser.evaluate(view, `IlContoPanelBrowsing.show(${tabId}).then(() => true)`);
+        await until(async () => /unlisted\.test/.test((await text(view, 'be-browsing-outside')) || ''), 'the pixels shown');
+        assert.equal(await text(view, 'be-browsing-title'), "Sites this tab reached");
+        // No status region of its own: the screen's one says the run's state.
+        assert.equal(await world.browser.evaluate(view, "document.getElementById('be-browsing-summary').getAttribute('role')"), null);
+        await until(async () => /late\.test/.test((await text(view, 'be-browsing-outside')) || ''), 'the late call shown, live');
+        assert.match(await text(view, 'be-browsing-summary'), /^Example Bank, since \d\d:\d\d:\d\d: 2 allowed, 3 outside the list, 0 blocked\.$/);
+        const allowed = Object.fromEntries((await rows(view, 'be-browsing-allowed')).map((r) => [r[0], r]));
         assert.deepEqual(Object.keys(allowed).sort(), ['bank.example', 'cdn.bank.example']);
         // Each request once, from one source (webRequest, as the extension may reach the page and them): the page and its CDN's logo.
         const counted = (row) => Number(/^(\d+) requests?, /.exec(row[1])[1]);
         assert.equal(counted(allowed['bank.example']), world.sites.reached('bank.example', from).length, 'as many as the site answered (its page, its icon)');
         assert.match(allowed['cdn.bank.example'][1], /^1 request, at /);
         assert.equal(allowed['bank.example'][2], "Example Bank's own site");
-        const outside = Object.fromEntries((await rows(popup, 'be-browsing-outside')).map((r) => [r[0], r]));
+        const outside = Object.fromEntries((await rows(view, 'be-browsing-outside')).map((r) => [r[0], r]));
         assert.deepEqual(Object.keys(outside).sort(), ['late.test', 'outside.example', 'unlisted.test']);
         assert.match(outside['outside.example'][1], /^1 request, not blocked, at \d\d:\d\d:\d\d$/);
         assert.equal(outside['unlisted.test'][2], UNLISTED);
-        assert.equal(await text(popup, 'be-browsing-outside-title'), 'Not listed for this site (3)');
-        assert.equal(await text(popup, 'be-browsing-blocked'), null, 'a group with no domain left out');
+        assert.equal(await text(view, 'be-browsing-outside-title'), 'Not listed for this site (3)');
+        assert.equal(await text(view, 'be-browsing-blocked'), null, 'a group with no domain left out');
         // Not blocked: each reached its site.
         for (const host of ['outside.example', 'unlisted.test', 'late.test', 'cdn.bank.example']) assert.equal(world.sites.reached(host, from).length, 1, host);
         // "Who owns it?" on each row, asked only on a click.
-        assert.equal(await world.browser.evaluate(popup, "document.querySelectorAll('#be-browsing .be-owner-button').length"), 5);
+        assert.equal(await world.browser.evaluate(view, "document.querySelectorAll('#be-browsing .be-owner-button').length"), 5);
 
         // Kept in the session only: hosts, counts and times, no path or query.
-        const record = (await kept(popup)).tabs[tabId];
+        const record = (await kept(view)).tabs[tabId];
         assert.deepEqual(record.seen.map((e) => [e.host, e.status]).sort(), [
           ['bank.example', 'allowed'], ['cdn.bank.example', 'allowed'], ['late.test', 'outside'], ['outside.example', 'outside'], ['unlisted.test', 'outside'],
         ]);
         assert.doesNotMatch(JSON.stringify(record), /SYNTHETIC|logo|pixel|ping|browse/);
-        assert.equal(await world.browser.evaluate(popup, `(globalThis.browser || globalThis.chrome).storage.local.get(null).then((all) => JSON.stringify(all).includes('outside.example'))`), false, 'nothing in the local storage');
+        assert.equal(await world.browser.evaluate(view, `(globalThis.browser || globalThis.chrome).storage.local.get(null).then((all) => JSON.stringify(all).includes('outside.example'))`), false, 'nothing in the local storage');
 
         // The side panel follows the window's active tab: the same, live.
         panel = await world.browser.page('sidepanel/panel.html');
@@ -101,12 +103,12 @@ for (const name of BROWSERS) {
 
         // Leaving the site clears the tab's domains.
         await world.browser.navigate(tab, 'https://elsewhere.example/');
-        await until(async () => ((await kept(popup)) || { tabs: {} }).tabs[tabId] === undefined, 'cleared off the site');
-        await world.browser.evaluate(popup, `IlContoPopupBrowsing.show(${tabId}).then(() => true)`);
-        assert.match(await text(popup, 'be-browsing-empty'), /^This tab isn't on a site an installed site script supports, so nothing is recorded here\./);
+        await until(async () => ((await kept(view)) || { tabs: {} }).tabs[tabId] === undefined, 'cleared off the site');
+        await world.browser.evaluate(view, `IlContoPanelBrowsing.show(${tabId}).then(() => true)`);
+        assert.match(await text(view, 'be-browsing-empty'), /^This tab isn't on a site an installed site script supports, so nothing is recorded here\./);
       } finally {
         if (panel) await world.browser.closeTab(panel);
-        await world.browser.closeTab(popup);
+        await world.browser.closeTab(view);
         await world.browser.closeTab(tab);
       }
     });
@@ -119,7 +121,7 @@ for (const name of BROWSERS) {
       world.sites.state.pages.set('https://tracker.example/collect?id=SYNTHETIC-2', svg);
       const tab = await world.browser.open(accounts);
       const tabId = await send({ ilcontoTest: 'tab', prefix: accounts });
-      const popup = await world.browser.page('runner/popup.html');
+      const view = await world.browser.page('sidepanel/panel.html', { window: true });
       try {
         const id = await send({ ilcontoTest: 'run-start', tabId, adapter: { kind: 'bundled', id: 'test.domains' } });
         const own = await until(async () => {
@@ -127,7 +129,7 @@ for (const name of BROWSERS) {
           return typeof running === 'number' ? running : null;
         }, "the run's own tab");
         const record = await until(async () => {
-          const r = ((await kept(popup)) || { tabs: {} }).tabs[own];
+          const r = ((await kept(view)) || { tabs: {} }).tabs[own];
           // The tracker's block and the blocked write are reported apart: wait for both.
           const write = r && r.seen.some((e) => e.host === 'bank.example' && e.status === 'blocked' && e.writes >= 1);
           return write && r.seen.some((e) => e.host === 'tracker.example' && e.status === 'blocked') ? r : null;
@@ -136,7 +138,7 @@ for (const name of BROWSERS) {
         // The page's CDN only the site's other adapter lists: its logo, a file under the bank's own
         // domain, the guard lets through in the run's tab (ADR-1002 decision 29), and the tab says so.
         const cdn = await until(async () => {
-          const r = ((await kept(popup)) || { tabs: {} }).tabs[own];
+          const r = ((await kept(view)) || { tabs: {} }).tabs[own];
           return r && r.seen.some((e) => e.host === 'cdn.bank.example') ? r : null;
         }, "the CDN in the run's tab");
         assert.deepEqual(cdn.seen.filter((e) => e.host === 'cdn.bank.example').map((e) => e.status), ['allowed']);
@@ -144,20 +146,20 @@ for (const name of BROWSERS) {
         const opened = await world.browser.open(URL_);
         const openedId = (await send({ ilcontoTest: 'tabs' })).filter((t) => t.url === URL_).map((t) => t.id).find((t) => t !== tabId && t !== own);
         const held = await until(async () => {
-          const r = ((await kept(popup)) || { tabs: {} }).tabs[openedId];
+          const r = ((await kept(view)) || { tabs: {} }).tabs[openedId];
           return r && r.seen.some((e) => e.host === 'outside.example') ? r : null;
         }, 'the pixel blocked in the tab opened during the run');
         assert.deepEqual(held.seen.filter((e) => e.host === 'outside.example').map((e) => e.status), ['blocked']);
         assert.deepEqual(held.seen.filter((e) => e.status === 'outside' && e.host !== 'late.test'), [], 'nothing outside the list goes unblocked there (the late call may come once the run ended)');
         await world.browser.closeTab(opened);
-        await world.browser.evaluate(popup, `IlContoPopupBrowsing.show(${own}).then(() => true)`);
-        assert.match(await text(popup, 'be-browsing-blocked-title'), /^Blocked \(\d+\)$/);
-        const mine = ((await kept(popup)) || { tabs: {} }).tabs[tabId];
+        await world.browser.evaluate(view, `IlContoPanelBrowsing.show(${own}).then(() => true)`);
+        assert.match(await text(view, 'be-browsing-blocked-title'), /^Blocked \(\d+\)$/);
+        const mine = ((await kept(view)) || { tabs: {} }).tabs[tabId];
         assert.deepEqual(mine.seen.filter((e) => e.status === 'blocked'), [], "nothing blocked on the person's own tab");
         await send({ ilcontoTest: 'run-wait', id });
-        await until(async () => ((await kept(popup)) || { tabs: {} }).tabs[own] === undefined, "the run's tab closed, its domains gone");
+        await until(async () => ((await kept(view)) || { tabs: {} }).tabs[own] === undefined, "the run's tab closed, its domains gone");
       } finally {
-        await world.browser.closeTab(popup);
+        await world.browser.closeTab(view);
         await world.browser.closeTab(tab);
       }
     });
@@ -165,26 +167,26 @@ for (const name of BROWSERS) {
     test('a paused site records nothing; resumed, it records again', async () => {
       const tab = await world.browser.open(URL_);
       const tabId = await send({ ilcontoTest: 'tab', prefix: URL_ });
-      const popup = await world.browser.page('runner/popup.html');
+      const view = await world.browser.page('sidepanel/panel.html', { window: true });
       try {
-        await until(async () => ((await kept(popup)) || { tabs: {} }).tabs[tabId], 'recorded before the pause');
+        await until(async () => ((await kept(view)) || { tabs: {} }).tabs[tabId], 'recorded before the pause');
         await send({ ilcontoTest: 'action', message: { action: 'pause', scope: 'site', tabId, until: 'resume' } });
-        await until(async () => ((await kept(popup)) || { tabs: {} }).tabs[tabId] === undefined, 'cleared once paused');
+        await until(async () => ((await kept(view)) || { tabs: {} }).tabs[tabId] === undefined, 'cleared once paused');
         const paused = await world.browser.open(URL_);
         const pausedId = (await send({ ilcontoTest: 'tabs' })).filter((t) => t.url === URL_).map((t) => t.id).find((id) => id !== tabId);
         await wait(3500);
-        const now = (await kept(popup)) || { tabs: {} };
+        const now = (await kept(view)) || { tabs: {} };
         assert.equal(now.tabs[pausedId], undefined, 'nothing on a paused site');
         assert.equal(now.tabs[tabId], undefined);
-        await world.browser.evaluate(popup, `IlContoPopupBrowsing.show(${pausedId}).then(() => true)`);
-        assert.equal(await text(popup, 'be-browsing-empty'), "Paused on Example Bank: nothing is recorded here while the extension is paused. Resume to see the sites this tab reaches.");
+        await world.browser.evaluate(view, `IlContoPanelBrowsing.show(${pausedId}).then(() => true)`);
+        assert.equal(await text(view, 'be-browsing-empty'), "Paused on Example Bank: nothing is recorded here while the extension is paused. Resume to see the sites this tab reaches.");
         await send({ ilcontoTest: 'resume-all' });
         // Resumed, its pages load again and are recorded.
-        await until(async () => ((await kept(popup)) || { tabs: {} }).tabs[pausedId], 'recorded again once resumed');
+        await until(async () => ((await kept(view)) || { tabs: {} }).tabs[pausedId], 'recorded again once resumed');
         await world.browser.closeTab(paused);
       } finally {
         await send({ ilcontoTest: 'resume-all' });
-        await world.browser.closeTab(popup);
+        await world.browser.closeTab(view);
         await world.browser.closeTab(tab);
       }
     });

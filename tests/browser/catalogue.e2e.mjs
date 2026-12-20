@@ -167,17 +167,15 @@ for (const name of BROWSERS) {
         const badge = async () => (await world.browser.send({ ilcontoTest: 'badge' })).value;
         await until(async () => (await badge()) === '1', 'no count on the badge');
         const block = (tab) => world.browser.evaluate(tab, "(() => { const h = document.getElementById('be-waiting-host'); return h.hidden ? null : document.getElementById('be-waiting-text').textContent; })()");
-        const popup = await world.browser.page('runner/popup.html');
+        // The side panel says it (the popup, about its tab's source only since the redesign of 2026-12-19, doesn't).
         const panel = await world.browser.page('sidepanel/panel.html');
         const details = await world.browser.page(`runner/adapter-details.html?id=${ID}`);
         let reviewed = null;
         try {
-          for (const tab of [popup, panel]) {
-            await until(async () => (await block(tab)) === '1 site script update waits for your approval: Example Bank.', 'not said in the popup or the panel');
-          }
+          await until(async () => (await block(panel)) === '1 site script update waits for your approval: Example Bank.', 'not said in the panel');
           await until(async () => /^An update of Example Bank waits for your approval: version 1\.1\.0 asks for more than 1\.0\.0/.test(await block(details) || ''), 'not said on its Details');
-          // Review, from the popup: the catalogue at that entry's approval, its button focused.
-          await world.browser.click(popup, '#be-waiting-review');
+          // Review, from the panel: the catalogue at that entry's approval, its button focused.
+          await world.browser.click(panel, '#be-waiting-review');
           await until(async () => (reviewed = await world.browser.find('review=catalogue.example-bank')) !== null, 'Review opened nothing');
           await until(async () => world.browser.evaluate(reviewed, "document.getElementById('be-approve') && document.getElementById('be-approve').hidden === false"), 'the approval not open');
           assert.equal(await world.browser.evaluate(reviewed, 'document.activeElement.id'), 'be-approve-ok');
@@ -190,9 +188,9 @@ for (const name of BROWSERS) {
           assert.deepEqual((await world.browser.send({ ilcontoTest: 'catalogue-kept', id: 'catalogue.example-bank' })).value, { version: '1.1.0', hosts: [...base.hosts, 'api.bank.example'] });
           // Approved: gone from the badge, and from the pages still open.
           await until(async () => (await badge()) === '', 'the badge still counts it');
-          for (const tab of [popup, panel, details]) await until(async () => (await block(tab)) === null, 'still said after approval');
+          for (const tab of [panel, details]) await until(async () => (await block(tab)) === null, 'still said after approval');
         } finally {
-          for (const tab of [popup, panel, details, reviewed]) if (tab) await world.browser.closeTab(tab);
+          for (const tab of [panel, details, reviewed]) if (tab) await world.browser.closeTab(tab);
         }
       } finally {
         await world.browser.closeTab(page);

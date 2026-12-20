@@ -4781,14 +4781,55 @@
       }
     }
   },
+  "popup_connect_first": {
+    "message": "Primero conéctate a tu Il Conto."
+  },
+  "popup_needs_you_one": {
+    "message": "$n$ te necesita",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "popup_needs_you_other": {
+    "message": "$n$ te necesitan",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "popup_no_sources": {
+    "message": "Todavía no hay fuentes: añádelas en el panel."
+  },
+  "popup_nothing_here": {
+    "message": "Nada que hacer en esta página."
+  },
   "popup_open_panel": {
     "message": "Abrir el panel"
   },
-  "popup_update": {
-    "message": "Exportar todo…"
+  "popup_set_up": {
+    "message": "Configurar"
   },
-  "popup_update_hint": {
-    "message": "Abre tus fuentes en una pestaña, para exportarlas todas"
+  "popup_set_up_label": {
+    "message": "Configurar: conéctate a tu Il Conto en el panel"
+  },
+  "popup_sources_one": {
+    "message": "Tus fuentes: $n$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "popup_sources_other": {
+    "message": "Tus fuentes: $n$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
   },
   "publish_about": {
     "message": "Publicar crea un repositorio firmado de los scripts del sitio que creaste o reparaste, con sus sitios de prueba sintéticos, para que otros lo añadan con su dirección y su clave. No se envía nada a ningún sitio: la extensión prepara los archivos como zip, y tú los subes a cualquier lugar que sirva archivos por https sin inicio de sesión (un sitio estático, los archivos sin procesar de una forja Git, un servicio de alojamiento de archivos). Los demás ven tus scripts del sitio como “No revisado por Il Conto”, con el nombre de tu repositorio, y aprueban cada instalación y actualización."
@@ -5662,6 +5703,9 @@
   },
   "screen_others": {
     "message": "Otros scripts para este sitio:"
+  },
+  "screen_own_tab": {
+    "message": "Leyendo en tu pestaña: mantenla abierta, y en este sitio, hasta que termine la ejecución."
   },
   "screen_past_counts": {
     "message": "alcanzados $reached$ · bloqueados $blocked$",

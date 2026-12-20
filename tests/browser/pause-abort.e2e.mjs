@@ -74,7 +74,9 @@ for (const name of BROWSERS) {
       // its "Pause..." opened, as a person would (the usability review of 2026-12-11).
       await world.browser.evaluate(panel, `IlContoPanelScreens.followTab(${tabId}, { activated: true }).then(() => true)`);
       await settled(() => world.browser.evaluate(panel, "document.getElementById('be-screen-pause').offsetParent !== null"));
-      await world.browser.evaluate(panel, "(() => { const m = document.getElementById('be-pause-more'); return m.hidden || m.open; })()") || await world.browser.click(panel, '#be-pause-more-title');
+      // The popup's pause shows on the tab (folded under "Pause..." too) even when it can't name the tab's site.
+      await settled(() => world.browser.evaluate(popup, "!document.getElementById('be-popup-pause').hidden"));
+      for (const page of [panel, popup]) await world.browser.evaluate(page, "(() => { const m = document.getElementById('be-pause-more'); return m.hidden || m.open; })()") || await world.browser.click(page, '#be-pause-more-title');
       return { popup, panel, close: async () => { await world.browser.closeTab(popup); await world.browser.closeTab(panel); } };
     }
     async function bankPage() {

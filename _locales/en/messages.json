@@ -4781,14 +4781,55 @@
       }
     }
   },
+  "popup_connect_first": {
+    "message": "Connect to your Il Conto first."
+  },
+  "popup_needs_you_one": {
+    "message": "$n$ needs you",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "popup_needs_you_other": {
+    "message": "$n$ need you",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "popup_no_sources": {
+    "message": "No sources yet: add them in the panel."
+  },
+  "popup_nothing_here": {
+    "message": "Nothing to do on this page."
+  },
   "popup_open_panel": {
     "message": "Open the panel"
   },
-  "popup_update": {
-    "message": "Export all…"
+  "popup_set_up": {
+    "message": "Set up"
   },
-  "popup_update_hint": {
-    "message": "Opens your sources in a tab, to export them all"
+  "popup_set_up_label": {
+    "message": "Set up: connect to your Il Conto in the panel"
+  },
+  "popup_sources_one": {
+    "message": "Your sources: $n$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "popup_sources_other": {
+    "message": "Your sources: $n$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
   },
   "publish_about": {
     "message": "Publishing makes a signed repository of the site scripts you built or repaired, with their synthetic test sites, for others to add by its address and key. Nothing is sent anywhere: the extension prepares the files as a zip, and you upload them wherever files are served over https without a sign-in (a static site, a Git forge's raw files, a file host). Others see your site scripts as \"Not reviewed by Il Conto\", with your repository's name, and approve each install and update."
@@ -5662,6 +5703,9 @@
   },
   "screen_others": {
     "message": "Other site scripts for this site:"
+  },
+  "screen_own_tab": {
+    "message": "Reading in your tab: keep it open, and on this site, until the run ends."
   },
   "screen_past_counts": {
     "message": "reached $reached$ · blocked $blocked$",

@@ -183,8 +183,12 @@ async function measure(name) {
   const popupOn = async (url) => {
     const popup = await browser.page('runner/popup.html');
     await browser.viewport(popup, ...POPUP);
-    if (url) await browser.evaluate(popup, `IlContoPopup.show({ id: ${await tabId(url)}, windowId: 0 }).then(() => IlContoPopupBrowsing.show(${await tabId(url)})).then(() => true)`);
+    if (url) await browser.evaluate(popup, `IlContoPopup.show({ id: ${await tabId(url)}, windowId: 0 }).then(() => true)`);
     return popup;
+  };
+  /** The popup's pause, unfolded ("Pause..."), as a person opens it. */
+  const pauseOpen = async (h, popup) => {
+    if (!(await browser.evaluate(popup, "document.getElementById('be-pause-more').open"))) await h.click(popup, '#be-pause-more-title');
   };
   /** The side panel beside `tab`: opened in its window, following the tab at the front. */
   const panelBeside = async (tab) => {
@@ -251,7 +255,7 @@ async function measure(name) {
     const off = await browser.open('https://driver.example/');
     const popupOff = await popupOn('https://driver.example/');
     await surface(popupOff, 'popup-unsupported', POPUP, { tabs: 0 });
-    results.messages.push({ where: 'popup, unsupported page', text: await text(popupOff, '#be-pause') });
+    results.messages.push({ where: 'popup, unsupported page', text: await text(popupOff, '#be-popup-off') });
     await browser.closeTab(popupOff);
     await browser.closeTab(off);
     for (const [file, label] of [['runner/export.html', 'export-fresh'], ['runner/adapters.html', 'adapters'], [`runner/adapter-details.html?id=${bank.manifest.id}`, 'details-bank-fresh'], ['runner/catalogue.html', 'catalogue']]) {
@@ -369,10 +373,18 @@ async function measure(name) {
 
   // T2: pause on the site for an hour, then resume; pause everywhere until resumed, then resume.
   {
+    // Connected, over a page it doesn't run on: how the sources stand, and "Open the panel".
+    const off = await browser.open('https://driver.example/');
+    const popupOff = await popupOn('https://driver.example/');
+    await surface(popupOff, 'popup-unsupported-connected', POPUP, { tabs: 0 });
+    results.messages.push({ where: 'popup, unsupported page, connected', text: await text(popupOff, '#be-popup-off') });
+    await browser.closeTab(popupOff);
+    await browser.closeTab(off);
     const popup = await popupOn(bankUrl);
     await surface(popup, 'popup-after-run', POPUP);
-    results.messages.push({ where: `popup on ${site.manifest.name}, its last run card`, text: await text(popup, '#be-activity-meta') });
+    results.messages.push({ where: `popup on ${site.manifest.name}, its last run`, text: await text(popup, '#be-popup-site') });
     await task('T2', 'Pause on the site for 1 hour, then resume', 'popup', async (h) => {
+      await pauseOpen(h, popup);
       await h.type(popup, '#be-until', 'hour');
       await h.click(popup, '#be-pause-site');
       const paused = await until(async () => { const t = await text(popup, '#be-pause-state'); return /^Paused on/.test(t || '') ? t : null; });
@@ -382,6 +394,7 @@ async function measure(name) {
       return [`paused: ${paused}`, `resumed: ${resumed}`];
     });
     await task('T2b', 'Pause everywhere until resumed, then resume', 'popup', async (h) => {
+      await pauseOpen(h, popup);
       await h.type(popup, '#be-until', 'resume');
       await h.click(popup, '#be-pause-all');
       const paused = await until(async () => { const t = await text(popup, '#be-pause-state'); return /^Paused everywhere/.test(t || '') ? t : null; });
@@ -403,6 +416,8 @@ async function measure(name) {
         await h.key(popup, 'Tab');
         at = await browser.evaluate(popup, 'document.activeElement && document.activeElement.id');
         order.push(at || await browser.evaluate(popup, "document.activeElement.textContent.trim().slice(0, 30)"));
+        // "Pause..." folds the controls: Enter opens it.
+        if (at === 'be-pause-more-title' && !(await browser.evaluate(popup, "document.getElementById('be-pause-more').open"))) await h.key(popup, 'Enter');
       }
       await h.key(popup, 'Enter');
       const paused = await until(async () => /^Paused on/.test((await text(popup, '#be-pause-state')) || ''));
@@ -417,9 +432,15 @@ async function measure(name) {
       return [`order: ${order.join(' > ')}`, `paused: ${Boolean(paused)}`, `focus after pausing: ${focusAfter}`, `Tabs from there to Resume: ${tabsToResume}`, `resumed: ${Boolean(resumed)}`];
     });
 
-    // T7: read an adapter's details from the popup: what it does and its domains.
-    await task('T7', "Read an adapter's details (what it does, its domains)", 'popup', async (h) => {
-      await h.click(popup, '#be-site-details a, #be-site-details button');
+    // T7: read an adapter's details: the popup has none (the redesign of 2026-12-19), so from the
+    // side panel it opens, on the site's screen.
+    await task('T7', "Read an adapter's details (what it does, its domains)", 'side panel', async (h) => {
+      await h.click(popup, '#be-open-panel');
+      const panel = await panelBeside(bankTab);
+      await beside(panel);
+      await unfold(h, panel, '#be-site-details a, #be-site-details button');
+      await h.click(panel, '#be-site-details a, #be-site-details button');
+      await browser.closeTab(panel);
       const details = await until(() => browser.find('adapter-details.html?id='));
       await until(() => text(details, '#be-hosts'));
       await browser.viewport(details, ...PAGE);
@@ -430,13 +451,16 @@ async function measure(name) {
       return notes;
     });
 
-    // T8: approve an adapter update that adds a domain (a local adapter), from the popup's "Site scripts and their details".
+    // T8: approve an adapter update that adds a domain (a local adapter), from the side panel's ⚙ ("Site scripts and their details").
     await task('T8', 'Approve an adapter update that adds a domain', 'adapters page', async (h) => {
       const manifest = { ...store.manifest, id: 'local.example-store', name: 'Example Store (local)' };
       const source = fs.readFileSync(path.join(store.dir, 'adapter.js'), 'utf8');
       await browser.send({ ilcontoTest: 'install', manifest, source });
       if (name === 'chromium') await browser.allowUserScripts();
-      await h.click(popup, '#be-open-adapters');
+      await h.click(popup, '#be-open-panel');
+      const panel = await panelBeside(null);
+      await h.click(panel, '#be-adapters');
+      await browser.closeTab(panel);
       const adapters = await until(() => browser.find('runner/adapters.html'));
       await until(() => browser.evaluate(adapters, "document.getElementById('be-list').children.length > 0"));
       const wider = { ...manifest, version: '1.1.0', hosts: [...manifest.hosts, 'cdn.store.example'] };
@@ -452,7 +476,8 @@ async function measure(name) {
       return [`approval: ${lines}`, `status: ${status}`];
     });
 
-    // T11: a catalogue update that asks for more waits for approval: seen and approved from the popup.
+    // T11: a catalogue update that asks for more waits for approval: seen and approved from the side
+    // panel the popup opens (the popup, about its tab, says nothing of it but the badge).
     // Set up as a person did before: a signed repository added, its Example Bank added, then a
     // version 1.1.0 reaching one more domain published and the repository refreshed.
     {
@@ -482,18 +507,19 @@ async function measure(name) {
       await browser.reload(popup);
       await browser.evaluate(popup, `IlContoPopup.show({ id: ${await tabId(bankUrl)}, windowId: 0 }).then(() => true)`);
       await sleep(600);
-      await task('T11', 'See and approve a catalogue update that waits for approval', 'popup', async (h) => {
-        const said = await until(() => browser.evaluate(popup, "(() => { const n = document.getElementById('be-waiting'); return n && n.checkVisibility() ? n.innerText.replace(/\\s+/g, ' ') : null; })()"), 3000);
+      await task('T11', 'See and approve a catalogue update that waits for approval', 'side panel', async (h) => {
         const badge = await browser.send({ ilcontoTest: 'badge', tabId: await tabId(bankUrl) }).then((a) => (a && a.ok ? a.value : null), () => null);
         await surface(popup, 'popup-update-waiting', POPUP, { tabs: 0 });
+        await h.click(popup, '#be-open-panel');
+        const panel = await panelBeside(null);
+        const said = await until(() => browser.evaluate(panel, "(() => { const n = document.getElementById('be-waiting'); return n && n.checkVisibility() ? n.innerText.replace(/\\s+/g, ' ') : null; })()"), 3000);
         let catalogue;
         if (said) {
-          await h.click(popup, '#be-waiting-review');
+          await h.click(panel, '#be-waiting-review');
+          await browser.closeTab(panel);
           catalogue = await until(() => browser.find('runner/catalogue.html'));
         } else {
           // Nothing says one waits: the person finds it in the catalogue, from the panel's ☰.
-          await h.click(popup, '#be-open-panel');
-          const panel = await panelBeside(null);
           await h.click(panel, '#be-catalogue');
           catalogue = await until(() => browser.find('runner/catalogue.html'));
           await browser.closeTab(panel);
@@ -505,7 +531,7 @@ async function measure(name) {
         await h.click(catalogue, '#be-approve-ok');
         const status = await until(async () => /^Updated/.test((await text(catalogue, '#be-approve-status')) || '') && text(catalogue, '#be-approve-status'));
         await browser.closeTab(catalogue);
-        return [`said in the popup: ${said || 'nothing'}`, `badge: ${JSON.stringify(badge)}`, `status: ${status}`];
+        return [`said in the panel: ${said || 'nothing'}`, `badge: ${JSON.stringify(badge)}`, `status: ${status}`];
       });
     }
     await browser.closeTab(popup);

@@ -552,7 +552,7 @@ test("Il Conto's own fix of a repaired site script, or its version of the person
 
 test('minutes, and in its page the file gives the panel IlContoPanelSources', () => {
   assert.deepEqual([screens.minutes(0), screens.minutes(80_000), screens.minutes(-5), screens.minutes(3_600_000)], ['0:00', '1:20', '0:00', '60:00']);
-  const ctx = inBrowser(['runner/panel-sources.js'], {});
+  const ctx = inBrowser(['runner/live-line.js', 'runner/panel-sources.js'], {});
   assert.equal(typeof ctx.IlContoPanelSources.createPanelSources, 'function');
   // Every new word in the six languages, the English ones as English writes them.
   for (const lang of ['en', 'fr', 'it', 'de', 'es', 'pt']) {
@@ -638,4 +638,15 @@ test('the tab leaving the site of the screen shown: the panel follows it, though
   site = { tabId: 6, url: 'https://driver.example/', adapters: [] };
   await ui.followTab(6);
   assert.equal(ui.current, 'bundled:store');
+});
+
+test("the tab's lead site script: a source first, else the one that ran here last (exported, or run in this browser), else the first", () => {
+  const one = (id, extra = {}) => ({ kind: 'bundled', id, key: `bundled:${id}`, name: id, source: false, last_run: null, replaced_by: null, ...extra });
+  const tab = { adapters: [one('a'), one('b'), one('c', { last_run: { at: '2026-12-19T09:00:00Z', outcome: 'complete', reason: null } })] };
+  assert.equal(screens.leadOf(tab).id, 'c', 'its last export');
+  const kept = { latest: 'b', runs: { b: { ended: '2026-12-19T10:00:00Z' }, a: { live: true, ended: null } } };
+  assert.equal(screens.leadOf(tab, kept).id, 'b', 'its run in this browser, later');
+  assert.equal(screens.leadOf({ adapters: [one('a'), one('b')] }, { runs: {} }).id, 'a', 'none ran: the first');
+  assert.equal(screens.leadOf({ adapters: [one('a'), one('b', { source: true })] }, kept).id, 'b', 'a source first');
+  assert.equal(screens.leadOf({ adapters: [] }), null);
 });

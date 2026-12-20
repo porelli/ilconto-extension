@@ -4781,14 +4781,55 @@
       }
     }
   },
+  "popup_connect_first": {
+    "message": "Primeiro conecte-se ao seu Il Conto."
+  },
+  "popup_needs_you_one": {
+    "message": "$n$ precisa de você",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "popup_needs_you_other": {
+    "message": "$n$ precisam de você",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "popup_no_sources": {
+    "message": "Nenhuma fonte ainda: adicione-as no painel."
+  },
+  "popup_nothing_here": {
+    "message": "Nada a fazer nesta página."
+  },
   "popup_open_panel": {
     "message": "Abrir o painel"
   },
-  "popup_update": {
-    "message": "Exportar tudo…"
+  "popup_set_up": {
+    "message": "Configurar"
   },
-  "popup_update_hint": {
-    "message": "Abre suas fontes em uma aba, para exportar todas"
+  "popup_set_up_label": {
+    "message": "Configurar: conecte-se ao seu Il Conto no painel"
+  },
+  "popup_sources_one": {
+    "message": "Suas fontes: $n$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "popup_sources_other": {
+    "message": "Suas fontes: $n$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
   },
   "publish_about": {
     "message": "Publicar cria um repositório assinado dos scripts de sites que você criou ou reparou, com os sites de teste sintéticos deles, para que outras pessoas o adicionem pelo endereço e pela chave. Nada é enviado a lugar nenhum: a extensão prepara os arquivos em um zip, e você os envia para qualquer lugar que sirva arquivos por https sem login (um site estático, os arquivos raw de uma forja Git, um serviço de hospedagem de arquivos). Outras pessoas veem os seus scripts de sites como “Não revisado pelo Il Conto”, com o nome do seu repositório, e aprovam cada instalação e atualização."
@@ -5662,6 +5703,9 @@
   },
   "screen_others": {
     "message": "Outros scripts para este site:"
+  },
+  "screen_own_tab": {
+    "message": "Lendo na sua aba: mantenha-a aberta, e neste site, até a execução terminar."
   },
   "screen_past_counts": {
     "message": "alcançados $reached$ · bloqueados $blocked$",

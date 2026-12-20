@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An adapter's Details page in both browsers (ADR-1002, decision 15; the
 // user's request of 2026-11-25): opened from the adapters page ("Details")
-// and from a run's domains (the adapter's name), it shows the installed
+// and from a run's domains there (the adapter's name), it shows the installed
 // adapter.js as it is, with line numbers, and SHA-256s that are the
 // installed files'; it makes no network request; its sections have
 // headings, its code block is reached by the keyboard and scrolls inside
-// itself, and the page holds at 320px and at 200% zoom. The popup and the
-// side panel show where the details are (the user's request of 2026-11-25):
-// "Site scripts and their details" opens the adapters page, whose "Details" are
-// buttons, and "Details of <adapter>" on the adapter's site opens its
-// Details. Il Conto's synthetic examples only.
+// itself, and the page holds at 320px and at 200% zoom. The side panel
+// shows where the details are (the user's request of 2026-11-25): its ⚙
+// opens the adapters page, whose "Details" are buttons, and "Details of
+// <adapter>" on the screen of the adapter's site opens its Details. The
+// popup, about its tab's source only (the redesign of 2026-12-19), names
+// that source and its last run, never another site's, and links to no
+// Details: they are a click away in the panel. Il Conto's synthetic
+// examples only.
 
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -189,7 +192,7 @@ for (const name of BROWSERS) {
       }
     });
 
-    test("the popup over a site shows that site's adapter's last run, not another site's run since (the usability assessment of 2026-11-29)", async () => {
+    test("the popup over a site names that site's source and its last run, never another site's run since (the usability assessment of 2026-11-29); no Details there", async () => {
       const broker = { ...RECORD, adapter: { kind: 'bundled', id: 'example.example-broker', version: '1.0.0', name: 'Example Broker' }, institutions: [{ name: 'Example Broker', domain: 'broker.example' }], hosts: ['broker.example'], started: '2026-11-25T11:00:00.000Z', ended: '2026-11-25T11:00:10.000Z' };
       const popup = await world.browser.page('runner/popup.html');
       const tab = await world.browser.open('https://bank.example/accounts');
@@ -197,16 +200,19 @@ for (const name of BROWSERS) {
         await evaluate(popup, `(globalThis.browser || globalThis.chrome).storage.local.set(${JSON.stringify({ 'ilconto.activity': { latest: 'example.example-broker', runs: { [ID]: RECORD, 'example.example-broker': broker } } })}).then(() => true)`);
         const tabs = (await world.browser.send({ ilcontoTest: 'tabs' })).value;
         const bankTab = tabs.filter((t) => t.url === 'https://bank.example/accounts').sort((a, b) => b.id - a.id)[0].id;
-        const meta = () => evaluate(popup, "(document.getElementById('be-activity-meta') || { textContent: '' }).textContent");
         await evaluate(popup, `IlContoPopup.show({ id: ${bankTab}, windowId: 0 }).then(() => true)`);
-        assert.match(await meta(), /^Example Bank · /, "over the bank: the bank's run, though the broker ran since");
-        // Over a page no adapter serves: the latest run of any.
+        assert.equal(await text(popup, 'be-popup-name'), 'Example Bank', "over the bank: the bank's, though the broker ran since");
+        assert.equal(await evaluate(popup, "document.getElementById('be-popup-site').hidden"), false);
+        // What the bank's own last run blocked, folded: its tracker, not the broker's run.
+        assert.match(await settled(() => text(popup, 'be-screen-blocked')) || '', /tracker\.example/);
+        // Over a page no adapter serves: nothing of another site.
         const driver = tabs.find((t) => t.url.startsWith('https://driver.example/')).id;
         await evaluate(popup, `IlContoPopup.show({ id: ${driver}, windowId: 0 }).then(() => true, () => true)`);
-        assert.match(await meta(), /^Example Broker · /);
-        // "Export all…" says it leads on to the sources, and sits right after the pause, before the domains.
-        assert.deepEqual(await evaluate(popup, "(() => { const u = document.getElementById('be-open-export'); const a = document.getElementById('be-activity-host'); return [u.textContent, u.title, Boolean(u.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING)]; })()"),
-          ['Export all…', 'Opens your sources in a tab, to export them all', true]);
+        assert.deepEqual(await evaluate(popup, "[document.getElementById('be-popup-site').hidden, document.getElementById('be-popup-off').hidden, document.getElementById('be-popup-blocked').textContent]"), [true, false, '']);
+        assert.equal(await evaluate(popup, "document.body.textContent.includes('Example Broker')"), false);
+        // No Export all, no run card, no Details: the panel has them, "Open the panel" away.
+        assert.deepEqual(await evaluate(popup, "[...document.querySelectorAll('#be-open-export, #be-activity, a[href*=\"adapter-details\"]')].length"), 0);
+        assert.equal(await text(popup, 'be-open-panel'), 'Open the panel');
       } finally {
         await evaluate(popup, "(globalThis.browser || globalThis.chrome).storage.local.remove(['ilconto.activity']).then(() => true)");
         await world.browser.closeTab(tab);
@@ -214,16 +220,19 @@ for (const name of BROWSERS) {
       }
     });
 
-    test("from a run's domains: the adapter's name opens its Details, which shows that run and its notice", async () => {
-      const popup = await world.browser.page('runner/popup.html');
+    test("from a run's domains on the adapters page: the adapter's name opens its Details, which shows that run and its notice", async () => {
+      // The run kept first, then the adapters page that shows it.
+      const setter = await world.browser.page('runner/adapters.html');
+      await evaluate(setter, `(globalThis.browser || globalThis.chrome).storage.local.set(${JSON.stringify({ 'ilconto.activity': { latest: ID, runs: { [ID]: RECORD } }, 'ilconto.notice': NOTICE })}).then(() => true)`);
+      await world.browser.closeTab(setter);
+      const popup = await world.browser.page('runner/adapters.html');
       let details = null;
       try {
-        await evaluate(popup, `(globalThis.browser || globalThis.chrome).storage.local.set(${JSON.stringify({ 'ilconto.activity': { latest: ID, runs: { [ID]: RECORD } }, 'ilconto.notice': NOTICE })}).then(() => true)`);
-        const link = '#be-activity .be-activity-adapter';
+        const link = `li[data-id="${ID}"] .be-activity .be-activity-adapter`;
         await settled(() => evaluate(popup, `Boolean(document.querySelector(${JSON.stringify(link)}))`));
         assert.equal(await evaluate(popup, `document.querySelector(${JSON.stringify(link)}).textContent`), 'Example Bank');
         // The only links are to the extension's own Details page.
-        assert.deepEqual(await evaluate(popup, "[...document.querySelectorAll('#be-activity a')].map((a) => new URL(a.href).pathname)"), ['/runner/adapter-details.html']);
+        assert.deepEqual(await evaluate(popup, `[...document.querySelectorAll(${JSON.stringify(`li[data-id="${ID}"] .be-activity a`)})].map((a) => new URL(a.href).pathname)`), ['/runner/adapter-details.html']);
         const from = world.sites.log.length;
         await evaluate(popup, `document.querySelector(${JSON.stringify(link)}).scrollIntoView({ block: 'center' })`);
         await world.browser.click(popup, link);
@@ -259,11 +268,11 @@ for (const name of BROWSERS) {
       return { popup, panel };
     };
 
-    test('from the popup and the side panel: "Site scripts and their details" (the panel\'s ⚙) opens the adapters page, its Details buttons', async () => {
+    test('from the side panel: its ⚙ ("Site scripts and their details") opens the adapters page, its Details buttons; the popup has none', async () => {
       const { popup, panel } = await both();
       try {
-        assert.equal(await text(popup, 'be-open-adapters'), 'Site scripts and their details');
-        for (const [which, page, button] of [['popup', popup, '#be-open-adapters'], ['side panel', panel, '#be-adapters']]) {
+        assert.equal(await evaluate(popup, "document.getElementById('be-open-adapters')"), null);
+        for (const [which, page, button] of [['side panel', panel, '#be-adapters']]) {
           await world.browser.click(page, button);
           const adapters = await opened('runner/adapters.html');
           try {
@@ -286,7 +295,7 @@ for (const name of BROWSERS) {
       }
     });
 
-    test('on the adapter\'s site: "Details of Example Bank" in the popup and the side panel opens its Details', async () => {
+    test('on the adapter\'s site: "Details of Example Bank" on the side panel\'s screen opens its Details; the popup there names the source, no Details', async () => {
       const site = await world.browser.open('https://bank.example/accounts');
       const { popup, panel } = await both();
       try {
@@ -295,7 +304,10 @@ for (const name of BROWSERS) {
         // Each on the site's tab (the panel follows its window's active tab, which a Details tab changes): in the
         // panel, the screen of the site, where its pause and the site scripts' Details are.
         const on = { popup: `IlContoPopup.show({ id: ${tabId}, windowId: 0 })`, 'side panel': `IlContoPanelPause.show({ id: ${tabId}, windowId: 0 }).then(() => IlContoPanelScreens.followTab(${tabId}, { activated: true }))` };
-        for (const [which, page] of [['popup', popup], ['side panel', panel]]) {
+        await evaluate(popup, `${on.popup}.then(() => true)`);
+        assert.equal(await text(popup, 'be-popup-name'), 'Example Bank');
+        assert.equal(await evaluate(popup, "document.querySelectorAll('a[href*=\"adapter-details\"]').length"), 0, 'the popup links to no Details');
+        for (const [which, page] of [['side panel', panel]]) {
           await evaluate(page, `${on[which]}.then(() => true)`);
           assert.equal(await text(page, 'be-pause-state'), 'The extension runs on Example Bank.', which);
           // A link per adapter of the site (the test build's own adapters are bank.example's too).
@@ -310,15 +322,6 @@ for (const name of BROWSERS) {
           } finally {
             await world.browser.closeTab(details);
           }
-        }
-        // A page of no adapter's site: no Details link.
-        const other = await world.browser.open('https://driver.example/');
-        try {
-          const otherId = (await world.browser.send({ ilcontoTest: 'tabs' })).value.filter((t) => t.url === 'https://driver.example/').sort((a, b) => b.id - a.id)[0].id;
-          await evaluate(popup, `IlContoPopup.show({ id: ${otherId}, windowId: 0 }).then(() => true)`);
-          assert.equal(await evaluate(popup, "document.getElementById('be-site-details').hidden"), true);
-        } finally {
-          await world.browser.closeTab(other);
         }
       } finally {
         await world.browser.closeTab(popup);

@@ -866,9 +866,10 @@ test("the last run's notice: kept for the popup with a badge, until it is seen",
   bg.env.onNotice(notice, { kind: 'bundled', id: 'x', version: '1' });
   await tick(5);
   assert.equal(api.store[background.NOTICE].seen, false);
-  assert.equal(api.action.badge.filter((b) => b[0] === 'text' && b[1].tabId === undefined).at(-1)[1].text, '!');
-  // On the bank's tab too: no notice of its own, another site's not seen.
-  assert.equal(api.action.badge.filter((b) => b[0] === 'text' && b[1].tabId === 1).at(-1)[1].text, '!');
+  // "!" only on a tab of the notice's own site (the redesign of 2026-12-19: the popup shows nothing of another site).
+  assert.equal(api.action.badge.filter((b) => b[0] === 'text' && b[1].tabId === undefined).at(-1)[1].text, '');
+  // Not on the bank's tab: no notice of its own, another site's not seen.
+  assert.equal(api.action.badge.filter((b) => b[0] === 'text' && b[1].tabId === 1).at(-1)[1].text, '');
   // Kept per adapter (the usability review of 2026-12-11): on a tab of another site, another's, named.
   let state = (await ask({ action: 'pause-state', tabId: 1 })).value;
   assert.deepEqual([state.notice, state.other.notice.text, state.other.name], [null, notice.text, 'x'], 'named by its id when no run of it is kept');
@@ -888,7 +889,7 @@ test("the last run's notice: kept for the popup with a badge, until it is seen",
   assert.equal(api.store[background.NOTICES].y.seen, true);
   await ask({ action: 'notice-seen', adapter: 'x' });
   assert.equal(api.store[background.NOTICES].x.seen, true);
-  assert.equal(api.action.badge.filter((b) => b[0] === 'text' && b[1].tabId === undefined).at(-1)[1].text, '!');
+  assert.equal(api.action.badge.filter((b) => b[0] === 'text' && b[1].tabId === 1).at(-1)[1].text, '!', "the bank's own, not seen yet");
   await ask({ action: 'notice-seen', adapter: 'test.bundled' });
   await ask({ action: 'notice-seen', adapter: 'gone' });
   assert.equal(api.action.badge.filter((b) => b[0] === 'text' && b[1].tabId === undefined).at(-1)[1].text, '');
@@ -898,7 +899,7 @@ test("the last run's notice: kept for the popup with a badge, until it is seen",
   const tabBadge = () => api.action.badge.filter((b) => b[0] === 'text' && b[1].tabId === 1).at(-1)[1].text;
   bg.env.onNotice({ ...notice, text: 'another site' }, { kind: 'bundled', id: 'z', version: '1' });
   await tick(5);
-  assert.deepEqual([api.action.badge.filter((b) => b[0] === 'text' && b[1].tabId === undefined).at(-1)[1].text, tabBadge()], ['!', '']);
+  assert.deepEqual([api.action.badge.filter((b) => b[0] === 'text' && b[1].tabId === undefined).at(-1)[1].text, tabBadge()], ['', '']);
   bg.env.onNotice({ ...notice, text: 'the bank again' }, { kind: 'bundled', id: 'test.bundled', version: '1' });
   await tick(5);
   assert.equal(tabBadge(), '!');
@@ -932,10 +933,10 @@ test('the catalogue updates waiting for approval (Design C): answered to the pag
   waiting = list(12);
   await bg.badges();
   assert.equal(last('text').text, '9+');
-  // A notice not seen comes first, then the count again.
+  // A notice not seen: "!" only on a tab of its own site (x has none open); the count stays.
   bg.env.onNotice({ text: 'blocked', blocked: [], allowed: [], write: false }, { kind: 'bundled', id: 'x', version: '1' });
   await tick(5);
-  assert.equal(last('text').text, '!');
+  assert.deepEqual([last('text').text, api.action.badge.filter((b) => b[0] === 'text' && b[1].tabId === 1).at(-1)[1].text], ['9+', '9+']);
   await ask({ action: 'notice-seen' });
   assert.equal(last('text').text, '9+');
   // Removing a repository or an adapter, the badge follows.

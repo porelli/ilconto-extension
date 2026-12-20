@@ -4781,14 +4781,55 @@
       }
     }
   },
+  "popup_connect_first": {
+    "message": "Connectez-vous d’abord à votre Il Conto."
+  },
+  "popup_needs_you_one": {
+    "message": "$n$ a besoin de vous",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "popup_needs_you_other": {
+    "message": "$n$ ont besoin de vous",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "popup_no_sources": {
+    "message": "Pas encore de sources : ajoutez-les dans le panneau."
+  },
+  "popup_nothing_here": {
+    "message": "Rien à faire sur cette page."
+  },
   "popup_open_panel": {
     "message": "Ouvrir le panneau"
   },
-  "popup_update": {
-    "message": "Tout exporter…"
+  "popup_set_up": {
+    "message": "Configurer"
   },
-  "popup_update_hint": {
-    "message": "Ouvre vos sources dans un onglet, pour toutes les exporter"
+  "popup_set_up_label": {
+    "message": "Configurer : connectez-vous à votre Il Conto dans le panneau"
+  },
+  "popup_sources_one": {
+    "message": "Vos sources : $n$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "popup_sources_other": {
+    "message": "Vos sources : $n$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
   },
   "publish_about": {
     "message": "Publier crée un dépôt signé des scripts de site que vous avez construits ou réparés, avec leurs sites de test synthétiques, que d’autres ajoutent par son adresse et sa clé. Rien n’est envoyé nulle part : l’extension prépare les fichiers en zip, et vous les déposez là où des fichiers sont servis en https sans connexion (un site statique, les fichiers bruts d’une forge Git, un hébergeur de fichiers). Les autres voient vos scripts de site « Non relus par Il Conto », avec le nom de votre dépôt, et approuvent chaque ajout et mise à jour."
@@ -5662,6 +5703,9 @@
   },
   "screen_others": {
     "message": "Autres scripts de site pour ce site :"
+  },
+  "screen_own_tab": {
+    "message": "Lecture dans votre onglet : gardez-le ouvert, et sur ce site, jusqu’à la fin de l’exécution."
   },
   "screen_past_counts": {
     "message": "joints $reached$ · bloqués $blocked$",

@@ -4781,14 +4781,55 @@
       }
     }
   },
+  "popup_connect_first": {
+    "message": "Prima collegati al tuo Il Conto."
+  },
+  "popup_needs_you_one": {
+    "message": "$n$ ha bisogno di te",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "popup_needs_you_other": {
+    "message": "$n$ hanno bisogno di te",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "popup_no_sources": {
+    "message": "Ancora nessuna fonte: aggiungile nel pannello."
+  },
+  "popup_nothing_here": {
+    "message": "Niente da fare su questa pagina."
+  },
   "popup_open_panel": {
     "message": "Apri il pannello"
   },
-  "popup_update": {
-    "message": "Esporta tutto…"
+  "popup_set_up": {
+    "message": "Configura"
   },
-  "popup_update_hint": {
-    "message": "Apre le tue fonti in una scheda, per esportarle tutte"
+  "popup_set_up_label": {
+    "message": "Configura: collegati al tuo Il Conto nel pannello"
+  },
+  "popup_sources_one": {
+    "message": "Le tue fonti: $n$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "popup_sources_other": {
+    "message": "Le tue fonti: $n$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
   },
   "publish_about": {
     "message": "La pubblicazione crea un repository firmato degli script dei siti che hai creato o riparato, con i loro siti di prova sintetici, che altri possono aggiungere tramite il suo indirizzo e la sua chiave. Non viene inviato nulla da nessuna parte: l’estensione prepara i file in uno zip, e tu li carichi dove vuoi, purché i file siano serviti in https senza accesso (un sito statico, i file raw di una forge Git, un servizio di hosting di file). Gli altri vedono i tuoi script dei siti come “Non revisionato da Il Conto”, con il nome del tuo repository, e approvano ogni installazione e aggiornamento."
@@ -5662,6 +5703,9 @@
   },
   "screen_others": {
     "message": "Altri script per questo sito:"
+  },
+  "screen_own_tab": {
+    "message": "Lettura nella tua scheda: tienila aperta, e su questo sito, finché l’esecuzione non termina."
   },
   "screen_past_counts": {
     "message": "raggiunti $reached$ · bloccati $blocked$",

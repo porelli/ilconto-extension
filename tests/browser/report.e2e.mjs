@@ -3,8 +3,8 @@
 // the sources design's test): a run that contacts an undeclared host shows
 // it blocked in the report, which holds the adapter's own requests by path
 // and no query value, a path segment holding the token it read withheld;
-// the popup's card shows them apart from the domains, live as the run goes
-// on, then as it ended. Synthetic sites only.
+// its card on the adapter's Details page shows them apart from the domains,
+// live as the run goes on, then as it ended. Synthetic sites only.
 
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -35,7 +35,8 @@ for (const name of BROWSERS) {
 
     test('an undeclared host blocked; the adapter\'s requests by path, no query value, the token withheld; live, then kept', async () => {
       const tab = await world.browser.open(URL_);
-      const popup = await world.browser.page('runner/popup.html');
+      // The adapter's Details page: its last run's card (the popup shows none since the redesign of 2026-12-19).
+      const popup = await world.browser.page('runner/adapter-details.html?id=test.network-report');
       try {
         // The person is signed in: the page's storage holds the synthetic session.
         const { local } = bank().storage();
@@ -75,7 +76,7 @@ for (const name of BROWSERS) {
           assert.equal(said.includes(encodeURIComponent(token)), false);
         }
 
-        // The popup's card, as the run ended: the requests apart, the blocked host in the Blocked box.
+        // The card, as the run ended: the requests apart, the blocked host in the Blocked box.
         await until(async () => / · Failed: the site script asked for a site its manifest doesn't list, and was stopped: its author needs to update it \(it said: evil\.example isn't one of the manifest's hosts\)$/.test((await text(popup, 'be-activity-meta')) || ''), 'the run ended');
         assert.match(await text(popup, 'be-activity-summary'), /^\d+ contacted · 1 not contacted · \d+ blocked$/);
         assert.equal(await text(popup, 'be-activity-requests-title'), "The site script's own requests (3)");

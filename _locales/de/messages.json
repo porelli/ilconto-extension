@@ -4781,14 +4781,55 @@
       }
     }
   },
+  "popup_connect_first": {
+    "message": "Verbinde dich zuerst mit deinem Il Conto."
+  },
+  "popup_needs_you_one": {
+    "message": "$n$ braucht dich",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "popup_needs_you_other": {
+    "message": "$n$ brauchen dich",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "popup_no_sources": {
+    "message": "Noch keine Quellen: Füge sie in der Seitenleiste hinzu."
+  },
+  "popup_nothing_here": {
+    "message": "Auf dieser Seite gibt es nichts zu tun."
+  },
   "popup_open_panel": {
     "message": "Seitenleiste öffnen"
   },
-  "popup_update": {
-    "message": "Alle exportieren…"
+  "popup_set_up": {
+    "message": "Einrichten"
   },
-  "popup_update_hint": {
-    "message": "Öffnet deine Quellen in einem Tab, um sie alle zu exportieren"
+  "popup_set_up_label": {
+    "message": "Einrichten: Verbinde dich in der Seitenleiste mit deinem Il Conto"
+  },
+  "popup_sources_one": {
+    "message": "Deine Quellen: $n$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "popup_sources_other": {
+    "message": "Deine Quellen: $n$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
   },
   "publish_about": {
     "message": "Beim Veröffentlichen entsteht ein signiertes Repository der Seitenskripte, die du erstellt oder repariert hast, mit ihren synthetischen Testseiten, das andere über seine Adresse und seinen Schlüssel hinzufügen. Nichts wird irgendwohin gesendet: Die Erweiterung bereitet die Dateien als Zip vor, und du lädst sie dort hoch, wo Dateien ohne Anmeldung über https ausgeliefert werden (eine statische Website, die Rohdateien einer Git-Plattform, ein Datei-Hoster). Andere sehen deine Seitenskripte als „Nicht von Il Conto geprüft“, mit dem Namen deines Repositorys, und geben jede Installation und jedes Update frei."
@@ -5662,6 +5703,9 @@
   },
   "screen_others": {
     "message": "Weitere Seitenskripte für diese Website:"
+  },
+  "screen_own_tab": {
+    "message": "Liest in deinem Tab: Lass ihn offen und auf dieser Website, bis der Lauf endet."
   },
   "screen_past_counts": {
     "message": "erreicht $reached$ · blockiert $blocked$",

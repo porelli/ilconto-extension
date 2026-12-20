@@ -18,9 +18,22 @@ html:has(> body.be-popup) { overflow-x: hidden; }
   line-height: 1.4;
 }
 .be-popup .be-body { overflow: visible; padding: var(--space-block); }
-.be-popup .be-header h1 { font-size: 15px; }
-.be-popup .be-popup-actions { margin: 0 0 10px; }
+.be-popup .be-header h1 { font-size: 15px; flex: none; }
+.be-popup .be-chip:hover { text-decoration: none; }
 .be-popup .be-action-btn { font-size: 14px; padding: 10px 12px; }
-.be-popup .be-pause .be-note, .be-popup .be-notice-hosts { font-size: 13px; }
-.be-popup .be-activity .be-note, .be-popup .be-activity-count, .be-popup .be-activity-what, .be-popup .be-activity-none { font-size: 13px; }
+.be-popup .be-note, .be-popup .be-adapter-meta { font-size: 13px; }
 .be-popup .be-link { font-size: 13px; padding: 4px 6px; }
+/* The tab's site: its name, its last run, what that run blocked (folded), then its now. */
+.be-popup-site { margin: 0 0 var(--space-stack); }
+.be-popup-site .be-screen-name { margin: 0 0 2px; }
+.be-popup-site .be-source-last { margin: 0 0 4px; }
+.be-popup-off { margin: 0 0 var(--space-stack); }
+.be-popup-off-text { margin: 0 0 4px; font-weight: 600; }
+.be-popup-now > .be-action-btn { margin-top: 6px; }
+.be-popup-now .be-screen-quiet > .be-action-btn { margin-top: 6px; }
+.be-own-tab { font-weight: 600; }
+/* "Open the panel", then the pause folded beside it ("Pause..."), on the tab's site. */
+.be-popup-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 12px; margin-top: var(--space-block); }
+.be-popup-actions > .be-action-btn { width: auto; margin: 0; }
+.be-popup-pause { flex: 1 1 100%; }
+.be-popup-pause .be-pause-state { margin: 0 0 4px; font-size: 13px; }

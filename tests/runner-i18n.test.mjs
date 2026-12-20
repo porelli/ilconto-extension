@@ -82,14 +82,14 @@ test('coded messages: the background sends a key and its values, each page words
 test("a page's static words: each element's data-i18n keys as its text and attributes, in their language", () => {
   const { doc, byId } = fakeDom(['a', 'b', 'c']);
   byId('a').setAttribute('data-i18n', 'stale_button');
-  byId('b').setAttribute('data-i18n-title', 'popup_update_hint');
-  byId('b').setAttribute('data-i18n-aria-label', 'popup_update');
+  byId('b').setAttribute('data-i18n-title', 'panel_catalogue');
+  byId('b').setAttribute('data-i18n-aria-label', 'panel_adapters');
   byId('c').setAttribute('data-i18n-placeholder', 'stale_button');
   doc.documentElement = byId('c');
   doc.querySelectorAll = () => [byId('a'), byId('b'), byId('c')];
   assert.equal(I18n.localize(doc, 'fr'), 3);
   assert.deepEqual([byId('a').textContent, byId('a').getAttribute('lang')], ['Recharger l’extension', 'fr']);
-  assert.deepEqual([byId('b').getAttribute('title'), byId('b').getAttribute('aria-label'), byId('b').getAttribute('lang')], [I18n.say('fr', 'popup_update_hint'), I18n.say('fr', 'popup_update'), null]);
+  assert.deepEqual([byId('b').getAttribute('title'), byId('b').getAttribute('aria-label'), byId('b').getAttribute('lang')], [I18n.say('fr', 'panel_catalogue'), I18n.say('fr', 'panel_adapters'), null]);
   assert.equal(byId('c').getAttribute('placeholder'), 'Recharger l’extension');
   assert.equal(byId('c').getAttribute('lang'), 'fr', "the page's language on its root");
   // No root element (a fragment): its elements only.

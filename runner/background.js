@@ -598,6 +598,8 @@
       packageOf: (adapter) => packageOf(env, adapter.id),
       // Each source's export, so its batches are one run of it (ADR-0996).
       uuid: () => root.crypto.randomUUID(),
+      // An export started or ended, wherever it was started: every open page follows it (runner/live-line.js).
+      changed: (said) => api.storage.session.set({ [root.IlContoExport.CHANGED]: said }),
     });
     /** The sign-in banner's words for line `said` (coded). */
     function bannerWords(said) {
@@ -686,7 +688,8 @@
       const updates = await updatesWaiting();
       const { everywhere } = env.pause.view();
       const count = updates > 9 ? '9+' : updates > 0 ? String(updates) : '';
-      const text = everywhere ? 'off' : waiting ? '!' : count;
+      // "!" only on a tab of the notice's own site, whose popup shows that run (the redesign of 2026-12-19: nothing of another site).
+      const text = everywhere ? 'off' : count;
       const t = root.IlContoI18n.words();
       const title = everywhere ? 'Il Conto extension: paused everywhere' : updates > 0 ? t.plural('updates_badge_title', updates) : 'Il Conto extension';
       await action.setBadgeText({ text });
@@ -695,9 +698,9 @@
         const host = Pause.hostOf(tab.url);
         const paused = host === null ? null : env.pause.paused(host);
         const there = paused !== null && paused.scope === 'site';
-        // "!" on a tab only for the notice its popup shows: its site's adapters' while not seen, else another's not seen.
+        // "!" on a tab only for the notice its popup shows: its site's adapters' last, while not seen.
         const said = everywhere || groups === null || host === null ? null : pickNotice(all, Pause.siteFor(host, groups));
-        const unseen = said !== null && (said.notice !== null ? !said.notice.seen : said.other !== null);
+        const unseen = said !== null && said.notice !== null && !said.notice.seen;
         const here = said === null ? text : unseen ? '!' : count;
         // A tab may close meanwhile.
         await Promise.all([
