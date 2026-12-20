@@ -4248,49 +4248,8 @@
   "here_accepted_use_official": {
     "message": "Mudar para o do Il Conto"
   },
-  "here_add": {
-    "message": "Adicionar como fonte"
-  },
-  "here_add_label": {
-    "message": "Adicionar como fonte: $name$",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "here_add_open_one": {
-    "message": "Adicionar o site compatível aberto nesta janela"
-  },
-  "here_add_open_other": {
-    "message": "Adicionar cada site compatível aberto nesta janela ($n$)",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      }
-    }
-  },
-  "here_added": {
-    "message": "$name$ agora é uma das suas fontes: Exportar tudo o exporta da próxima vez.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
   "here_build": {
     "message": "Este site não tem script do site: criar um"
-  },
-  "here_export_label": {
-    "message": "Exportar agora: $name$",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "here_export_now": {
-    "message": "Exportar agora"
   },
   "here_fix_arrived": {
     "message": "Chegou a correção do próprio Il Conto para $name$ ($version$): manter a correção ou o seu reparo?",
@@ -4347,23 +4306,6 @@
   "here_fix_use_official": {
     "message": "Usar a correção do Il Conto"
   },
-  "here_none": {
-    "message": "A extensão não tem script do site para o site desta página. Abra nesta janela um banco, uma corretora ou uma loja que ela aceita para exportá-lo daqui."
-  },
-  "here_not_source": {
-    "message": "Ainda não é uma das suas fontes"
-  },
-  "here_open_several_one": {
-    "message": "Um site aberto nesta janela tem mais de um script do site: escolha o dele em Adicionar fontes."
-  },
-  "here_open_several_other": {
-    "message": "$n$ sites abertos nesta janela têm mais de um script do site: escolha os deles em Adicionar fontes.",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      }
-    }
-  },
   "here_repair": {
     "message": "Reparar este script do site"
   },
@@ -4378,19 +4320,13 @@
   "here_replaced": {
     "message": "Substituído pelo seu reparo"
   },
-  "here_source": {
-    "message": "Uma das suas fontes"
-  },
-  "here_started": {
-    "message": "Exportando $name$ a partir desta aba.",
+  "home_running": {
+    "message": "Em andamento · $time$",
     "placeholders": {
-      "name": {
+      "time": {
         "content": "$1"
       }
     }
-  },
-  "here_title": {
-    "message": "Exportar este site"
   },
   "label_not_reviewed": {
     "message": "Não revisado pelo Il Conto: de $repository$ ($url$), chave $key$",
@@ -4429,12 +4365,6 @@
   "panel_chip_not_connected": {
     "message": "Não conectada"
   },
-  "panel_network_no_site": {
-    "message": "Abra um banco nesta janela: os sites da última execução dele aparecem aqui."
-  },
-  "panel_network_none": {
-    "message": "Nenhum script do site para este site foi executado neste navegador ainda."
-  },
   "panel_setup_add": {
     "message": "Adicione fontes"
   },
@@ -4464,18 +4394,6 @@
   },
   "panel_title": {
     "message": "Il Conto"
-  },
-  "panel_view_network": {
-    "message": "Rede"
-  },
-  "panel_view_site": {
-    "message": "Este site"
-  },
-  "panel_view_sources": {
-    "message": "Fontes"
-  },
-  "panel_views": {
-    "message": "As visualizações do painel"
   },
   "pause_adapters": {
     "message": "Scripts de sites e seus detalhes"
@@ -5605,6 +5523,182 @@
       },
       "total": {
         "content": "$3"
+      }
+    }
+  },
+  "screen_add_and_export": {
+    "message": "Adicionar e exportar"
+  },
+  "screen_add_and_export_label": {
+    "message": "Adicionar e exportar: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "screen_back": {
+    "message": "Todas as fontes"
+  },
+  "screen_blocked_new": {
+    "message": "inesperado"
+  },
+  "screen_blocked_note": {
+    "message": "Cada um foi bloqueado durante toda a execução, então nada chegou a ele. A rede da execução está em Histórico."
+  },
+  "screen_blocked_unexpected_one": {
+    "message": "$n$ host inesperado bloqueado",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "screen_blocked_unexpected_other": {
+    "message": "$n$ hosts inesperados bloqueados",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "screen_blocked_usual_one": {
+    "message": "Bloqueado como de costume: $n$ host",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "screen_blocked_usual_other": {
+    "message": "Bloqueados como de costume: $n$ hosts",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "screen_busy": {
+    "message": "Exportar tudo está em andamento: esta exportação poderá começar quando terminar."
+  },
+  "screen_export": {
+    "message": "Exportar $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "screen_goes_both": {
+    "message": "Vai para o seu Il Conto e salva arquivos, como Exportar tudo."
+  },
+  "screen_goes_files": {
+    "message": "Salva arquivos, como Exportar tudo."
+  },
+  "screen_goes_ilconto": {
+    "message": "Vai para o seu Il Conto, como Exportar tudo."
+  },
+  "screen_history": {
+    "message": "Histórico"
+  },
+  "screen_history_none": {
+    "message": "Este script do site ainda não foi executado neste navegador."
+  },
+  "screen_just_once": {
+    "message": "Só desta vez"
+  },
+  "screen_just_once_label": {
+    "message": "Só desta vez: exportar $name$ sem adicioná-la",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "screen_last_title": {
+    "message": "Última execução"
+  },
+  "screen_manage": {
+    "message": "Gerenciar esta fonte"
+  },
+  "screen_needs_check": {
+    "message": "Aguarda você responder à verificação que o site mostra, na aba dele."
+  },
+  "screen_needs_sign_in": {
+    "message": "Aguarda você entrar, na aba dele."
+  },
+  "screen_needs_you": {
+    "message": "Aguarda você, na aba dele."
+  },
+  "screen_next": {
+    "message": "Agora: a próxima, $n$ de $total$ em Exportar tudo.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "screen_not_source": {
+    "message": "$name$ ainda não é uma das suas fontes.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "screen_of": {
+    "message": "$n$ de $total$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "screen_others": {
+    "message": "Outros scripts para este site:"
+  },
+  "screen_past_counts": {
+    "message": "alcançados $reached$ · bloqueados $blocked$",
+    "placeholders": {
+      "reached": {
+        "content": "$1"
+      },
+      "blocked": {
+        "content": "$2"
+      }
+    }
+  },
+  "screen_past_title": {
+    "message": "Execuções anteriores"
+  },
+  "screen_quiet": {
+    "message": "Nada de novo há um minuto: se a aba dele mostrar um login ou uma verificação, responda lá."
+  },
+  "screen_remove": {
+    "message": "Remover $name$ das suas fontes",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "screen_script_details": {
+    "message": "Detalhes do script do site"
+  },
+  "screen_tab_now": {
+    "message": "Esta aba, agora"
+  },
+  "screen_waiting": {
+    "message": "Agora: aguardando você. $what$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
       }
     }
   },

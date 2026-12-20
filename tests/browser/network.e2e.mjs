@@ -17,6 +17,7 @@ import { after, before, describe, test } from 'node:test';
 
 import { BROWSERS, FIXTURES, Site, suite, eventually } from './harness.mjs';
 import { TEST_BOOTSTRAP } from './extension.mjs';
+import { screen } from './exporting.mjs';
 
 const URL_ = 'https://bank.example/accounts';
 const REGISTRY = 'https://rdap.registry.example/rdap/';
@@ -227,23 +228,28 @@ for (const name of BROWSERS) {
       }
     });
 
-    test("the side panel: its site's adapter's last run, in its Network view, following the active tab", async () => {
+    test("the side panel: a site script's last run in its screen's history, following the active tab; never another one's", async () => {
       const panel = await world.browser.page('sidepanel/panel.html');
       let tab;
       try {
-        // The panel's own words once it followed its tab (the export page's, "once it starts", come first).
-        const own = /Open a bank|No adapter/;
-        await until(async () => own.test((await text(panel, 'be-network-empty')) || ''), 'nothing for the panel\'s own page');
-        assert.match(await text(panel, 'be-network-empty'), own);
-        // A view of its own, the last (the usability review of 2026-12-11).
-        assert.deepEqual(await world.browser.evaluate(panel, "[...document.querySelector('main').children].at(-1).id"), 'be-view-network');
-        assert.equal(await world.browser.evaluate(panel, "document.getElementById('be-view-network').contains(document.getElementById('be-network-host'))"), true);
-        await world.browser.click(panel, '#be-view-network-tab');
+        // In the screen's history, not a view of its own (the redesign of 2026-12-19).
+        assert.equal(await until(() => world.browser.evaluate(panel, "document.getElementById('be-history').contains(document.getElementById('be-network'))"), 'the network in the history'), true);
         tab = await world.browser.open(URL_);
-        // The latest run on the bank's site (Export all's last: the trackers' page).
-        await until(async () => /^Test/.test((await text(panel, 'be-network-adapter')) || ''), 'the bank\'s run');
+        const shownFor = async (k) => {
+          await screen(world, panel, k);
+          await world.browser.evaluate(panel, "(() => { document.getElementById('be-history').open = true; return true; })()");
+          return until(async () => {
+            const name = await text(panel, 'be-network-adapter');
+            return /^Test/.test(name || '') && (await text(panel, 'be-screen-name')) === name && name;
+          }, `the run of ${k}`);
+        };
+        // Each of the bank's site scripts that ran: its own run, its name the screen's.
+        const domains = await shownFor('bundled:test.domains');
+        assert.equal(domains, 'Test Domains');
         assert.match(await text(panel, 'be-network-contacted-title'), /^Contacted \(\d+\)$/);
         assert.match(await world.browser.evaluate(panel, "document.getElementById('be-network-adapter').getAttribute('aria-label')"), /^Details of /);
+        const trackers = await shownFor('bundled:test.page-trackers');
+        assert.notEqual(trackers, domains);
         assert.equal(await world.browser.evaluate(panel, `!!document.querySelector('[data-focus^="be-network-blocked tracker.example"]')`), true, 'with its "Who owns it?"');
       } finally {
         if (tab) await world.browser.closeTab(tab);

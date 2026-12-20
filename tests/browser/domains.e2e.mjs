@@ -13,6 +13,7 @@ import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
 import { BROWSERS, FIXTURES, settled, Site, suite } from './harness.mjs';
+import { screen } from './exporting.mjs';
 
 const bank = () => new Site(path.join(FIXTURES, 'crates/plugin-sdk/examples/example-site/pages'));
 const URL_ = 'https://bank.example/accounts';
@@ -167,15 +168,17 @@ for (const name of BROWSERS) {
         assert.deepEqual([zoomed.section, zoomed.wide], [true, 0]);
         assert.ok(zoomed.width <= zoomed.client, `no sideways scroll at 200%: ${zoomed.width} in ${zoomed.client}`);
 
-        // The side panel shows the same under its log (its Network section), for the bank's tab.
+        // The side panel shows the same in the history of the site script's screen (its last run's network), for the bank's tab.
         panel = await world.browser.page('sidepanel/panel.html');
         const again = await world.browser.open(URL_);
+        await screen(world, panel, 'bundled:test.domains');
+        await world.browser.evaluate(panel, "(() => { document.getElementById('be-history').open = true; return true; })()");
         await settled(async () => (await text(panel, 'be-network-adapter')) === 'Test Domains');
         assert.equal(await text(panel, 'be-network-adapter'), 'Test Domains');
         assert.match(await text(panel, 'be-network-meta'), /^\d\d:\d\d:\d\d to \d\d:\d\d:\d\d · Complete$/);
         assert.equal(await text(panel, 'be-network-not-contacted-title'), 'Not contacted (2)');
         const inPanel = Object.fromEntries((await rows(panel, 'be-network-blocked')).map((r) => [r[0], r]));
-        assert.equal(inPanel['tracker.example'][2], NOTE, "the side panel's Network section says the note too");
+        assert.equal(inPanel['tracker.example'][2], NOTE, "the side panel's history says the note too");
         await world.browser.closeTab(again);
         await world.browser.closeTab(panel);
         panel = undefined;

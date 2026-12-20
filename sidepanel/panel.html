@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Il Conto extension: the side panel, the sources and the three things (ADR-1041).
+<!-- Il Conto extension: the side panel by source (the redesign of 2026-12-19), the sources and the three things (ADR-1041).
      SPDX-License-Identifier: AGPL-3.0-or-later -->
 <html lang="en">
 <head>
@@ -26,53 +26,20 @@
     <button class="be-icon-btn" id="be-theme" type="button">◐</button>
   </header>
 
-  <!-- Three views (the usability review of 2026-12-11): This site (the pause, the site's export, this tab's
-       sites), Sources (getting started, Your Il Conto until connected, the sources, Export all and its progress),
-       Network (the runs' sites). One shows at a time; the panel opens on This site when the tab's site has an
-       adapter, else on Sources (sidepanel/panel.js). The row is a nav landmark (a tablist is none). -->
-  <nav class="be-views-row" data-i18n-aria-label="panel_views">
-    <div class="be-views" id="be-views" role="tablist" data-i18n-aria-label="panel_views">
-      <button class="be-view-tab" id="be-view-site-tab" type="button" role="tab" aria-controls="be-view-site" aria-selected="false" tabindex="-1" data-view="site" data-i18n="panel_view_site"></button>
-      <button class="be-view-tab" id="be-view-sources-tab" type="button" role="tab" aria-controls="be-view-sources" aria-selected="true" tabindex="0" data-view="sources" data-i18n="panel_view_sources"></button>
-      <button class="be-view-tab" id="be-view-network-tab" type="button" role="tab" aria-controls="be-view-network" aria-selected="false" tabindex="-1" data-view="network" data-i18n="panel_view_network"></button>
-    </div>
-  </nav>
-  <!-- Export all's progress, pinned under the header while it runs and once it ended, until dismissed: which source
-       runs, one waiting for you to sign in (Go to its tab, Skip this one), how many are done, failed and skipped, Stop;
-       one status region, announced once (runner/export-page.js) -->
-  <section class="be-pinned" id="be-pinned" aria-labelledby="be-pinned-text" hidden>
-    <p class="be-pinned-text" id="be-pinned-text" role="status" aria-live="polite"></p>
-    <!-- The source running: what it reads now, rows read so far, how long it has been running, Go to its tab -->
-    <div class="be-pinned-now" id="be-pinned-now" hidden></div>
-    <p class="be-pinned-counts" id="be-pinned-counts"></p>
-    <div class="be-pinned-waits" id="be-pinned-waits"></div>
-    <ul class="be-pinned-unwell" id="be-pinned-unwell" hidden></ul>
-    <div class="be-pinned-actions">
-      <button class="be-action-btn secondary be-quiet" id="be-ex-stop" type="button" hidden data-i18n="sources_stop" data-i18n-aria-label="sources_stop_label"></button>
-      <button class="be-link" id="be-pinned-see" type="button" hidden data-i18n="pinned_see"></button>
-      <button class="be-link" id="be-pinned-dismiss" type="button" hidden data-i18n="pinned_dismiss" data-i18n-aria-label="pinned_dismiss_label"></button>
-    </div>
-  </section>
+  <!-- The panel by source (the redesign of 2026-12-19, step 2; runner/panel-sources.js): its home lists the
+       sources, each opening its own screen; a source's screen is about that source alone: now, its last run,
+       its history. The panel opens on the tab's source (or its supported site's), else on the home. -->
   <main class="be-body">
     <!-- When the background runs another build than this page: "Reload the extension" (runner/export-page.js) -->
     <div class="be-confirm" id="be-stale" role="alert" hidden>
       <p class="be-note" id="be-stale-text"></p>
       <button class="be-action-btn primary" id="be-stale-reload" type="button"></button>
     </div>
-    <div id="be-waiting-host" hidden></div>
-    <!-- On this site, one block: the pause on the active tab's site and the last run's notice (runner/pause-ui.js),
-         its adapters with Export now and Add as a source (runner/here-ui.js), and this tab's domains while you
-         browse a supported site, live (runner/activity-ui.js, ADR-1021) -->
-    <div class="be-view" id="be-view-site" role="tabpanel" aria-labelledby="be-view-site-tab" hidden>
-    <section class="be-panel be-section be-site" id="be-site" aria-labelledby="be-site-title">
-      <h2 class="be-section-title"><span id="be-site-title" data-i18n="pause_title"></span></h2>
-      <div id="be-pause-host"></div>
-      <div id="be-here-host"></div>
-      <div id="be-browsing-host" hidden></div>
-    </section>
-    </div>
+    <!-- What failed of the person's last step, wherever they are (runner/export-page.js) -->
+    <p class="be-status" id="be-ex-status" role="status"></p>
 
-    <div class="be-view" id="be-view-sources" role="tabpanel" aria-labelledby="be-view-sources-tab">
+    <div id="be-home">
+    <div id="be-waiting-host" hidden></div>
     <!-- Getting started, until each step is done: connect, add sources, update all, each ticked once done (runner/export-page.js) -->
     <section class="be-panel be-section be-setup" id="be-setup" aria-labelledby="be-setup-title" hidden>
       <h2 class="be-section-title" id="be-setup-title" data-i18n="panel_setup_title"></h2>
@@ -83,7 +50,7 @@
       </ol>
     </section>
 
-    <!-- Until the extension is connected, right under the site: connect, then add, then update -->
+    <!-- Until the extension is connected: connect, then add, then update -->
     <section class="be-panel be-section" id="be-ic" aria-labelledby="be-ic-title">
       <h2 class="be-section-title"><span id="be-ic-title" data-i18n="sources_ilconto_title"></span></h2>
       <p id="be-ic-state" role="status"></p>
@@ -102,23 +69,11 @@
       </div>
     </section>
 
-    <!-- The sources and the three things, as the export page has them (runner/export-page.js) -->
+    <!-- The sources, one line each with its state, opening its screen (runner/panel-sources.js); Add sources -->
     <section class="be-panel be-section" aria-labelledby="be-src-title">
       <h2 class="be-section-title"><span id="be-src-title" data-i18n="sources_title"></span></h2>
       <p class="be-note" id="be-src-empty" hidden data-i18n="sources_empty"></p>
-      <p class="be-note" id="be-src-busy" hidden data-i18n="sources_run_busy_note"></p>
-      <ul class="be-adapter-list" id="be-src-list"></ul>
-      <!-- "Export everything again" (ADR-1052): confirmed before a source's last exports are forgotten -->
-      <div class="be-confirm" id="be-again" role="alertdialog" aria-labelledby="be-again-title" aria-describedby="be-again-text" hidden>
-        <p class="be-adapter-name" id="be-again-title" data-i18n="sources_again_title"></p>
-        <p class="be-note" id="be-again-text"></p>
-        <button class="be-action-btn primary" id="be-again-yes" type="button" data-i18n="sources_again_yes"></button>
-        <button class="be-link" id="be-again-no" type="button" data-i18n="sources_cancel"></button>
-      </div>
-      <!-- Sources ticked in the list: removed at once, with one Undo (ADR-1350) -->
-      <div class="be-src-bulk" id="be-src-bulk" hidden>
-        <button class="be-action-btn secondary" id="be-src-remove-picked" type="button"></button>
-      </div>
+      <ul class="be-home-list" id="be-home-list" aria-labelledby="be-src-title"></ul>
       <!-- A source removed: said, with Undo (runner/export-page.js) -->
       <p class="be-note" id="be-src-status" role="status" aria-live="polite"></p>
       <!-- "Add sources" (ADR-1350): every adapter not yet a source, those Il Conto or this browser says you use ticked, each with its start page; the first day under "Change the start" -->
@@ -154,7 +109,13 @@
 
     <section class="be-panel be-section" aria-labelledby="be-ex-title">
       <h2 class="be-section-title"><span id="be-ex-title" data-i18n="sources_update_all"></span></h2>
-      <!-- Where it goes, in the shared pages' words (their outputsChoice), set by runner/export-page.js -->
+      <!-- Those that may ask the person to sign in, said before Export all starts (ADR-1351) -->
+      <p class="be-note" id="be-ex-ask" hidden></p>
+      <div class="be-ex-buttons">
+        <button class="be-action-btn primary" id="be-export-all" type="button" data-i18n="sources_update_all"></button>
+        <button class="be-action-btn be-quiet" id="be-ex-stop" type="button" hidden data-i18n="sources_stop" data-i18n-aria-label="sources_stop_label"></button>
+      </div>
+      <!-- Where it goes (and where a source's own export goes), in the shared pages' words (their outputsChoice), set by runner/export-page.js -->
       <fieldset class="be-outputs" aria-labelledby="be-ex-title">
         <div class="be-output">
           <input type="checkbox" id="be-to-ilconto" aria-describedby="be-to-ilconto-hint">
@@ -167,16 +128,10 @@
           <p class="be-note" id="be-to-files-hint"></p>
         </div>
       </fieldset>
-      <!-- Those that may ask the person to sign in, said before Export all starts (ADR-1351) -->
-      <p class="be-note" id="be-ex-ask" hidden></p>
-      <div class="be-ex-buttons">
-        <button class="be-action-btn primary" id="be-export-all" type="button" data-i18n="sources_update_all"></button>
-      </div>
       <p class="be-note" id="be-ex-state" role="status" aria-live="polite"></p>
-      <!-- The export's progress, the shared pages' view (runner/source-pages-ui.js) -->
-      <div id="be-results"></div>
     </section>
-    <p class="be-status" id="be-ex-status" role="status"></p>
+    <!-- A site no site script serves, with AI on: "build one" (runner/panel-sources.js) -->
+    <div id="be-home-build"></div>
 
     <!-- Once connected, Your Il Conto in one line: "Connected to <address>", Disconnect (runner/export-page.js) -->
     <div class="be-ic-foot" id="be-ic-foot" hidden>
@@ -185,9 +140,50 @@
     </div>
     </div>
 
-    <div class="be-view" id="be-view-network" role="tabpanel" aria-labelledby="be-view-network-tab" hidden>
-    <!-- Network: the sites of the export's runs, live; before any, of the active tab's site's adapter's last run (runner/activity-ui.js, ADR-1002 decision 17) -->
-    <div id="be-network-host"></div>
+    <!-- A source's screen: now, its last run, its history (runner/panel-sources.js). One status region. -->
+    <div id="be-source" hidden>
+      <div class="be-screen-head">
+        <button class="be-link be-back" id="be-back" type="button"><span aria-hidden="true">‹ </span><span data-i18n="screen_back"></span></button>
+        <span class="be-screen-of" id="be-screen-of"></span>
+      </div>
+      <h2 class="be-screen-name" id="be-screen-name" tabindex="-1"></h2>
+      <section class="be-panel be-section be-screen-now" aria-labelledby="be-screen-name">
+        <p class="be-now-line" id="be-screen-status" role="status" aria-live="polite"></p>
+        <div id="be-now"></div>
+        <!-- The pause, on the tab's site's screen (runner/pause-ui.js) -->
+        <div class="be-screen-pause" id="be-screen-pause" hidden>
+          <div id="be-pause-host"></div>
+        </div>
+      </section>
+      <section class="be-panel be-section be-screen-result" aria-labelledby="be-result-title">
+        <h3 class="be-section-title" id="be-result-title" data-i18n="screen_last_title"></h3>
+        <div id="be-result"></div>
+      </section>
+      <!-- "Export everything again" (ADR-1052): confirmed before a source's last exports are forgotten -->
+      <div class="be-confirm" id="be-again" role="alertdialog" aria-labelledby="be-again-title" aria-describedby="be-again-text" hidden>
+        <p class="be-adapter-name" id="be-again-title" data-i18n="sources_again_title"></p>
+        <p class="be-note" id="be-again-text"></p>
+        <button class="be-action-btn primary" id="be-again-yes" type="button" data-i18n="sources_again_yes"></button>
+        <button class="be-link" id="be-again-no" type="button" data-i18n="sources_cancel"></button>
+      </div>
+      <details class="be-fold be-history" id="be-history">
+        <summary data-i18n="screen_history"></summary>
+        <!-- This tab's domains while it is on the source's site, live (runner/activity-ui.js, ADR-1021) -->
+        <details class="be-fold" id="be-tab-now" hidden>
+          <summary data-i18n="screen_tab_now"></summary>
+          <div id="be-browsing-host" hidden></div>
+        </details>
+        <!-- The last run's network (runner/activity-ui.js, ADR-1002 decision 17), then the earlier runs -->
+        <div id="be-history-network"></div>
+        <p class="be-note be-past-title" id="be-past-title" data-i18n="screen_past_title" hidden></p>
+        <ul class="be-past" id="be-past"></ul>
+        <button class="be-link" id="be-script-details" type="button" data-i18n="screen_script_details"></button>
+      </details>
+      <details class="be-fold be-manage" id="be-manage" hidden>
+        <summary data-i18n="screen_manage"></summary>
+        <button class="be-action-btn secondary" id="be-again-ask" type="button"></button>
+        <button class="be-action-btn be-destructive" id="be-remove" type="button"></button>
+      </details>
     </div>
   </main>
   <footer class="be-build" id="be-build"></footer>
@@ -206,7 +202,7 @@
   <script src="../runner/export-page.js"></script>
   <script src="../vendor/libs/libs.js"></script>
   <script src="../runner/ai.js"></script>
-  <script src="../runner/here-ui.js"></script>
+  <script src="../runner/panel-sources.js"></script>
   <script src="panel.js"></script>
   <script src="../runner/build-info.js"></script>
 </body>

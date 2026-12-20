@@ -674,13 +674,62 @@
     return e.writes - (e.known_writes || []).reduce((n, k) => n + k.count, 0);
   }
 
-  /** The kept runs ({latest, runs}), as the background keeps them, or none yet. */
-  const EMPTY = { latest: null, runs: {} };
+  /** The kept runs ({latest, runs, past}), as the background keeps them, or none yet. */
+  const EMPTY = { latest: null, runs: {}, past: {} };
+  /** How many earlier runs of an adapter are kept, as their summaries (the side panel's history of a source). */
+  const PAST = 9;
 
-  /** `kept` with `record` as its adapter's last run, and the latest one. */
+  /**
+   * Of a run's blocked domains, those its adapter expects (`usual`: a known
+   * blocked host with its note, ADR-1011; a declared third party, decision
+   * 31; a host whose every request was a page write the manifest knows; or
+   * one blocked in an earlier run, `before`, the hosts of its past runs) and
+   * the others (`unexpected`), in the record's order.
+   */
+  function blockedSplit(record, before = []) {
+    const seen = new Set(before);
+    const expected = (e) => typeof e.note === 'string'
+      || allowedPartyOf(record, e.host) !== null
+      || ((e.known_writes || []).length > 0 && e.reads === 0 && (e.unknown || 0) === 0 && unknownWrites(e) === 0)
+      || seen.has(e.host);
+    return { usual: record.blocked.filter(expected), unexpected: record.blocked.filter((e) => !expected(e)) };
+  }
+
+  /**
+   * An ended run's summary, as an adapter's history keeps it: when it
+   * started and ended, how it ended, how many domains it reached and the
+   * hosts it blocked (at most HOSTS), those it didn't expect counted.
+   */
+  function pastOf(record, before = []) {
+    const { unexpected } = blockedSplit(record, before);
+    return {
+      started: record.started,
+      ended: record.ended,
+      outcome: record.outcome ? { outcome: record.outcome.outcome || null, reason: record.outcome.reason || null } : null,
+      contacted: record.contacted.length,
+      blocked: record.blocked.map((e) => e.host).slice(0, HOSTS),
+      unexpected: unexpected.length,
+    };
+  }
+
+  /** The hosts an adapter's earlier runs blocked (`past`, its summaries). */
+  const blockedBefore = (past) => [...new Set((past || []).flatMap((p) => p.blocked))];
+
+  /**
+   * `kept` with `record` as its adapter's last run, and the latest one; the
+   * run it takes the place of, when another, summed up in its adapter's
+   * past runs (the newest first, at most PAST).
+   */
   function keep(kept, record) {
     const at = kept || EMPTY;
-    return { latest: record.adapter.id, runs: { ...at.runs, [record.adapter.id]: record } };
+    const id = record.adapter.id;
+    const was = at.runs[id];
+    const past = { ...(at.past || {}) };
+    if (was !== undefined && was.started !== record.started) {
+      const earlier = past[id] || [];
+      past[id] = [pastOf(was, blockedBefore(earlier)), ...earlier].slice(0, PAST);
+    }
+    return { latest: id, runs: { ...at.runs, [id]: record }, past };
   }
 
   /**
@@ -1007,6 +1056,6 @@
 
   return {
     KEY, HOSTS, REQUESTS, LOGS, LOG_LINE, BLOCKED_WRITES, PATH, CUT, WITHHELD, READS, UNLISTED, UNKNOWN, BROWSING, BROWSING_MS, SITES_MS, SOURCES, under, covers, domainOf, hostName, hostPurposes,
-    OWN_FILES, ALLOWED, MAY_TEXT, partyOf, allowedPartyOf, reportPath, withhold, createRecorder, ownFilesOf, purposeOf, hostPurposeOf, registrable, classify, unknownWrites, view, reportWhat, report, keep, settle, tabRecord, listed, tally, tabView, hostOfUrl, pageOf, pageEntries, createBrowsing,
+    OWN_FILES, ALLOWED, MAY_TEXT, partyOf, allowedPartyOf, reportPath, withhold, createRecorder, ownFilesOf, purposeOf, hostPurposeOf, registrable, classify, unknownWrites, view, reportWhat, report, PAST, blockedSplit, pastOf, blockedBefore, keep, settle, tabRecord, listed, tally, tabView, hostOfUrl, pageOf, pageEntries, createBrowsing,
   };
 });

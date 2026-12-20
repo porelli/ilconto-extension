@@ -64,7 +64,7 @@ export async function audit(browser, page, { name, dir, width, height, theme = '
   const axe = await browser.evaluate(page, `(async () => {
     if (!globalThis.axe) (0, eval)(${JSON.stringify(AXE)});
     const r = await axe.run(document, { runOnly: { type: 'tag', values: ${JSON.stringify(TAGS)} }, resultTypes: ['violations'] });
-    return JSON.stringify(r.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 6).map((n) => n.target.join(' ') + ': ' + (n.failureSummary || '').split('\\n').slice(1, 2).join(' ').trim().slice(0, 160)) , count: v.nodes.length })));
+    return JSON.stringify(r.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, wcag: v.tags.filter((t) => /^wcag\\d/.test(t)), nodes: v.nodes.slice(0, 6).map((n) => n.target.join(' ') + ': ' + (n.failureSummary || '').split('\\n').slice(1, 2).join(' ').trim().slice(0, 160)) , count: v.nodes.length })));
   })()`).then((t) => JSON.parse(t));
   const targets = await browser.evaluate(page, TARGETS);
   const unseen = [];

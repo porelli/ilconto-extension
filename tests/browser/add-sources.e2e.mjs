@@ -7,9 +7,10 @@
 //   and the broker as they ran in this browser, each with its start page;
 //   three sources take at most three clicks (one today: Add); the adapters
 //   grouped by country, then by type, Canada's (the examples') first and open;
-// - "Remove N sources" on the ticked ones, and one Undo that puts them back;
-// - "Add every supported site open in this window": the three sites open in
-//   tabs beside the panel, added with their tabs' pages in one click;
+// - "Remove N sources" on the ticked ones (the sources page's rows), and one
+//   Undo that puts them back;
+// - the sites open in tabs beside the panel: ticked in "Add sources" as open
+//   in this window, with their tabs' pages, added in one click;
 // - an Il Conto that says which institutions the person has accounts with
 //   (Il Conto's ADR-1352): the bank and the broker ticked for it, the bank's
 //   first export from the day after the last Il Conto has. Before it, the
@@ -30,7 +31,7 @@ import { createRequire } from 'node:module';
 
 import { BROWSERS, suite } from './harness.mjs';
 import { fakeIlConto } from './ilconto.mjs';
-import { action, addSources, connect, exportAll, key, serve, signedIn, until } from './exporting.mjs';
+import { action, addSources, connect, exportAll, home, key, serve, signedIn, until } from './exporting.mjs';
 
 /** The most clicks adding the three examples may take, once the panel is open (the user's request, 2026-12-11). */
 const MOST_CLICKS = 3;
@@ -121,48 +122,68 @@ for (const name of BROWSERS) {
         assert.equal(counted.clicks, 1, 'one click: Add');
         assert.equal(await until(() => evaluate("document.getElementById('be-src-status').textContent === 'Added 3 sources: Export all exports them next time.'")), true);
 
-        // Remove N sources: each ticked in the list, then one click; Undo puts them back.
-        await until(() => evaluate("document.querySelectorAll('#be-src-list .be-source-pick input').length === 3"));
-        const boxes = await evaluate(`[...document.querySelectorAll('#be-src-list .be-source-pick input')].map((b, i) => { b.id = 'test-pick-' + i; return b.getAttribute('aria-label'); })`);
+        // Their lines on the panel's home.
+        assert.equal(await until(() => evaluate("document.querySelectorAll('#be-home-list .be-home-source').length === 3")), true);
+      } finally {
+        await world.browser.closeTab(panel);
+      }
+      // Remove N sources, on the sources page (its rows' boxes; the panel's home has none): each ticked, then one click; Undo puts them back.
+      const sourcesPage = await world.browser.page('runner/export.html', { window: true });
+      const on = (expression) => world.browser.evaluate(sourcesPage, expression);
+      const press = async (selector) => {
+        await on(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: 'center' })`);
+        await world.browser.click(sourcesPage, selector);
+      };
+      try {
+        const added = await action(world, { action: 'export-sources' });
+        await until(() => on("document.querySelectorAll('#be-src-list .be-source-pick input').length === 3"));
+        const boxes = await on(`[...document.querySelectorAll('#be-src-list .be-source-pick input')].map((b, i) => { b.id = 'test-pick-' + i; return b.getAttribute('aria-label'); })`);
         assert.deepEqual(boxes.sort(), examples.map((ex) => `Select ${ex.manifest.name}`).sort());
-        for (const i of [0, 1, 2]) await click(`#test-pick-${i}`);
-        assert.equal(await evaluate("document.getElementById('be-src-remove-picked').textContent"), 'Remove 3 sources');
-        await click('#be-src-remove-picked');
+        for (const i of [0, 1, 2]) await press(`#test-pick-${i}`);
+        assert.equal(await on("document.getElementById('be-src-remove-picked').textContent"), 'Remove 3 sources');
+        await press('#be-src-remove-picked');
         await until(async () => (await action(world, { action: 'export-sources' })).length === 0);
-        const said = await until(() => evaluate("(() => { const n = document.getElementById('be-src-status'); return n.querySelector('button') && document.activeElement === n.querySelector('button') && n.textContent; })()"));
+        const said = await until(() => on("(() => { const n = document.getElementById('be-src-status'); return n.querySelector('button') && document.activeElement === n.querySelector('button') && n.textContent; })()"));
         assert.equal(said, 'Removed 3 sources. Undo: put the 3 sources back');
-        await click('#be-src-status button');
+        await press('#be-src-status button');
         const back = await until(async () => {
           const sources = await action(world, { action: 'export-sources' });
           return sources.length === 3 && sources;
         });
         assert.deepEqual(back.map((s) => s.key), added.map((s) => s.key), 'each in its place');
       } finally {
-        await world.browser.closeTab(panel);
+        await world.browser.closeTab(sourcesPage);
       }
     });
 
-    test('"Add every supported site open in this window": the three sites open beside the panel, added with their tabs\' pages in one click', async () => {
+    test('the sites open beside the panel: "Add sources" ticks them, "Open in this window", each with its tab\'s page, added in one click', async () => {
       for (const s of await action(world, { action: 'export-sources' })) await action(world, { action: 'export-source-remove', key: s.key });
-      // The panel in a tab; the three sites opened after it, in its window, the bank's the active tab.
-      const { panel, counted, click, evaluate } = await opened();
+      // The three sites open in tabs, then the panel in a tab of their window, in front.
       const [bank, broker, store] = examples;
       const tabs = [];
+      for (const ex of [broker, store, bank]) tabs.push(await world.browser.open(ex.setup.page.url));
+      const { panel, counted, click, evaluate } = await opened();
       try {
-        for (const ex of [broker, store, bank]) tabs.push(await world.browser.open(ex.setup.page.url));
-        // The bank's site has several adapters in the test build: the one that ran here is taken.
-        assert.equal(await until(() => evaluate("(document.getElementById('be-here-add-open') || {}).textContent === 'Add every supported site open in this window (3)'")), true);
-        await click('#be-here-add-open');
+        await world.browser.front(panel);
+        await home(world, panel);
+        // No source: "Add sources" is open, the sites of the window's tabs ticked, each with its tab's page.
+        const ticked = await until(async () => {
+          const rows = Object.fromEntries((await evaluate(TICKED)).map(([k, why, url]) => [k, [why, url]]));
+          return [bank, broker, store].every((ex) => rows[key(ex)] && rows[key(ex)][0] === 'Open in this window') && rows;
+        });
+        assert.ok(ticked, JSON.stringify(await evaluate(TICKED)));
+        for (const ex of [bank, broker, store]) assert.deepEqual(ticked[key(ex)], ['Open in this window', ex.setup.page.url]);
+        await click('#be-src-add');
         const added = await until(async () => {
           const sources = await action(world, { action: 'export-sources' });
-          return sources.length === 3 && sources;
+          return sources.length === Object.keys(ticked).length && sources;
         });
-        assert.deepEqual(new Map(added.map((s) => [s.key, s.url])), new Map([broker, store, bank].map((ex) => [key(ex), ex.setup.page.url])));
+        for (const ex of [bank, broker, store]) assert.equal(added.find((s) => s.key === key(ex)).url, ex.setup.page.url);
         assert.equal(counted.clicks, 1);
-        assert.equal(await until(() => evaluate("document.getElementById('be-here-status').textContent === 'Added 3 sources: Export all exports them next time.' && !document.getElementById('be-here-add-open')")), true);
       } finally {
         for (const tab of tabs) await world.browser.closeTab(tab);
         await world.browser.closeTab(panel);
+        for (const s of await action(world, { action: 'export-sources' })) if (!examples.some((ex) => key(ex) === s.key)) await action(world, { action: 'export-source-remove', key: s.key });
       }
     });
 

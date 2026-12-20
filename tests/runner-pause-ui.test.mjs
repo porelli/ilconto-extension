@@ -107,6 +107,14 @@ test('the controls are made in their host, labelled, in the keyboard\'s order', 
   assert.equal(byId('be-notice-hosts').getAttribute('aria-label'), 'What was blocked');
 });
 
+test("bare, on the side panel's screen of a source: the controls alone, no notice or adapters link, no status region of its own (the screen has one)", () => {
+  const { doc, byId } = fakeDom(['be-pause-host']);
+  ui.createPauseUi(doc, byId('be-pause-host'), fakeApi(), { embedded: true, bare: true });
+  assert.deepEqual(byId('be-pause-host').children.map((c) => c.id), ['be-pause']);
+  assert.equal(byId('be-pause-state').getAttribute('role'), null);
+  assert.equal(byId('be-pause-more-title').textContent, 'Pause…');
+});
+
 test('where adapters\' details are: the site\'s adapters\' Details and the adapters page, each in a tab of its own', async () => {
   const { doc, byId } = fakeDom(['be-pause-host']);
   const api = fakeApi();

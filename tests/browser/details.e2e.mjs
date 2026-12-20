@@ -252,20 +252,19 @@ for (const name of BROWSERS) {
       return eventually(() => world.browser.find(part), `no tab opened at ${part}`);
     }
     /** The popup, and the side panel in a window of its own, as pause.e2e.mjs opens them. */
-    /** The popup, and the side panel on its This site view (as a person would click it; the usability review of 2026-12-11). */
     const both = async () => {
       const popup = await world.browser.page('runner/popup.html');
       const panel = await world.browser.page('sidepanel/panel.html', { window: true });
-      await world.browser.click(panel, '#be-view-site-tab');
+      await settled(() => evaluate(panel, 'Boolean(globalThis.IlContoPanelScreens && globalThis.IlContoPanelPause)'));
       return { popup, panel };
     };
 
-    test('from the popup and the side panel: "Site scripts and their details" opens the adapters page, its Details buttons', async () => {
+    test('from the popup and the side panel: "Site scripts and their details" (the panel\'s ⚙) opens the adapters page, its Details buttons', async () => {
       const { popup, panel } = await both();
       try {
-        for (const [which, page] of [['popup', popup], ['side panel', panel]]) {
-          assert.equal(await text(page, 'be-open-adapters'), 'Site scripts and their details', which);
-          await world.browser.click(page, '#be-open-adapters');
+        assert.equal(await text(popup, 'be-open-adapters'), 'Site scripts and their details');
+        for (const [which, page, button] of [['popup', popup, '#be-open-adapters'], ['side panel', panel, '#be-adapters']]) {
+          await world.browser.click(page, button);
           const adapters = await opened('runner/adapters.html');
           try {
             const link = `li[data-id="${ID}"] a.be-adapter-details`;
@@ -293,8 +292,9 @@ for (const name of BROWSERS) {
       try {
         const tabs = await world.browser.send({ ilcontoTest: 'tabs' });
         const tabId = tabs.value.filter((t) => t.url === 'https://bank.example/accounts').sort((a, b) => b.id - a.id)[0].id;
-        // Each on the site's tab (the panel follows its window's active tab, which a Details tab changes).
-        const on = { popup: `IlContoPopup.show({ id: ${tabId}, windowId: 0 })`, 'side panel': `IlContoPanelPause.show({ id: ${tabId}, windowId: 0 })` };
+        // Each on the site's tab (the panel follows its window's active tab, which a Details tab changes): in the
+        // panel, the screen of the site, where its pause and the site scripts' Details are.
+        const on = { popup: `IlContoPopup.show({ id: ${tabId}, windowId: 0 })`, 'side panel': `IlContoPanelPause.show({ id: ${tabId}, windowId: 0 }).then(() => IlContoPanelScreens.followTab(${tabId}, { activated: true }))` };
         for (const [which, page] of [['popup', popup], ['side panel', panel]]) {
           await evaluate(page, `${on[which]}.then(() => true)`);
           assert.equal(await text(page, 'be-pause-state'), 'The extension runs on Example Bank.', which);

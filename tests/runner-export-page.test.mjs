@@ -977,6 +977,37 @@ test('"Export now" from the side panel\'s "On this site": asked of the backgroun
   assert.equal(offline.connected, false);
 });
 
+test("the side panel's page (the redesign of 2026-12-19): no rows, progress view or pinned bar of its own; the export and the sources told to its screens, with the page's helpers", async () => {
+  const { byId, doc } = dom();
+  for (const id of ['be-src-list', 'be-src-busy', 'be-src-bulk', 'be-src-remove-picked', 'be-results', 'be-network-host', 'be-pinned', 'be-pinned-text', 'be-pinned-now', 'be-pinned-counts', 'be-pinned-waits', 'be-pinned-unwell', 'be-pinned-see', 'be-pinned-dismiss']) byId[id] = null;
+  const api = fakeApi({ connected: true });
+  const env = fakeEnv();
+  const p = page.createPage(doc, api, env);
+  const told = { sources: [], state: [] };
+  p.onSources((list) => told.sources.push(list.map((s) => s.name)));
+  p.onState((state) => told.state.push(state.running));
+  assert.deepEqual([p.sources, p.state], [[], null]);
+  await p.show();
+  assert.deepEqual([told.sources.length, told.sources.at(-1), p.sources], [1, [], []]);
+  assert.equal(p.url, 'https://money.example');
+  await byId['be-export-all'].click();
+  while (env.timers.length > 0) await env.run();
+  assert.deepEqual([told.state.includes(true), told.state.at(-1), p.state.running], [true, false, false]);
+  // What a screen draws with: a result's line, its signature, the progress model, a source's last exports.
+  const [first] = p.state.results;
+  assert.equal(p.progressOf(p.state).lines[0].name, first.name);
+  assert.equal(typeof p.resultFrom(first), 'string');
+  assert.equal(p.resultFrom(first), p.resultFrom({ ...first }));
+  assert.match(p.lastText({ ilconto: null, files: null }), /\S/);
+  assert.match(p.stepText({ step: { message: 'Reading activity' }, since: null, rows: 0 })[0], /Reading activity/);
+  assert.match(p.elapsed({ started_at: new Date(Date.now() - 80_000).toISOString() }), /1 min/);
+  assert.equal(p.goButton({ ...first, tab_id: 4 }).tag, 'button');
+  // Not connected: no address.
+  const offline = page.createPage(dom().doc, fakeApi(), fakeEnv());
+  await offline.show();
+  assert.equal(offline.url, null);
+});
+
 test("the background's errors are worded by the page, in its language, from their code (runner/i18n.js); plain ones as they are", async () => {
   for (const lang of ['en', 'fr']) {
     const { byId, doc } = dom();

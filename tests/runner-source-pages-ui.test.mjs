@@ -138,3 +138,14 @@ test("a source's rows waiting for an account link to where Il Conto maps them", 
   const bare = ui.progressNode(doc, progress, { lang: 'en' });
   assert.equal(bare.children[2].children[0].children[2].children[2].tagName, 'SPAN');
 });
+
+test("one progress line without its source's name, for the side panel's screen of that source (the redesign of 2026-12-19)", () => {
+  const { doc } = fakeDom([]);
+  const l = { key: 'bundled:bank', name: 'Example Bank', text: 'complete · 12 rows read', tone: 'ok', outcome: 'ok', counts: null, map: null };
+  const extra = doc.createElement('button');
+  const li = ui.progressLineNode(doc, l, { lang: 'en', extra: [extra] });
+  assert.deepEqual([li.tagName, li.className, li.getAttribute('data-key')], ['LI', 'be-adapter be-progress-line be-tone-ok', 'bundled:bank']);
+  assert.equal(all(li).some((n) => n.textContent === 'Example Bank'), false, 'its name is the screen\'s heading');
+  assert.equal(li.children[0].textContent, 'complete · 12 rows read');
+  assert.ok(li.children.includes(extra));
+});

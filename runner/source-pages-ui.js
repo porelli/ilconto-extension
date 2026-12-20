@@ -196,16 +196,34 @@
    */
   function progressNode(doc, progress, { level = 3, prefix = 'be-progress', extra = () => [], lang = languageOf(), live = true, ilconto = null } = {}) {
     const el = maker(doc, lang);
-    const items = progress.lines.map((l, i) => el('li', { class: `be-adapter be-progress-line be-tone-${l.tone}`, 'data-key': l.key },
-      line(el, 'div', l.name, { class: 'be-adapter-name' }),
-      line(el, 'div', l.text, { class: `be-adapter-meta be-outcome-${l.outcome}` }),
-      ...(l.map ? [mapNode(el, l.map, ilconto)] : []),
-      ...extra(l, i)));
+    const items = progress.lines.map((l, i) => lineItem(el, l, ilconto, extra(l, i), true));
     return el('section', { class: 'be-progress-view', id: prefix, 'aria-labelledby': `${prefix}-title` },
       line(el, `h${level}`, progress.title, { class: 'be-progress-title', id: `${prefix}-title`, tabindex: '-1' }),
       line(el, 'p', progress.counted, { class: 'be-note', id: `${prefix}-counted`, role: live ? 'status' : null, 'aria-live': live ? 'polite' : null }),
       el('ul', { class: 'be-adapter-list', id: `${prefix}-lines` }, ...items),
       ...(progress.ended ? [line(el, 'p', progress.ended, { class: 'be-note be-progress-ended', id: `${prefix}-ended` })] : []));
+  }
+
+  /**
+   * Progress line `l`'s item as `el` makes it: the source's name (`named`),
+   * how it stands (its tone a class), its rows waiting for an account, then
+   * `extra` (the page's own nodes).
+   */
+  function lineItem(el, l, ilconto, extra, named) {
+    return el('li', { class: `be-adapter be-progress-line be-tone-${l.tone}`, 'data-key': l.key },
+      ...(named ? [line(el, 'div', l.name, { class: 'be-adapter-name' })] : []),
+      line(el, 'div', l.text, { class: `be-adapter-meta be-outcome-${l.outcome}` }),
+      ...(l.map ? [mapNode(el, l.map, ilconto)] : []),
+      ...extra);
+  }
+
+  /**
+   * One source's progress line (a model's `lines[i]`) without its name, for
+   * a page about that source alone (the side panel's screen of a source):
+   * how it stands, its rows waiting for an account, then `extra` (nodes).
+   */
+  function progressLineNode(doc, l, { lang = languageOf(), ilconto = null, extra = [] } = {}) {
+    return lineItem(maker(doc, lang), l, ilconto, extra, false);
   }
 
   /**
@@ -303,5 +321,5 @@
     return networkNode(doc, pages.networkGroups(lang, c.input), { lang });
   }
 
-  return { shared, languageOf, timeZone, maker, monogramNode, rowNode, progressNode, groupNode, networkNode, linesOf, hexOf, shownOf, drawCase, TONES };
+  return { shared, languageOf, timeZone, maker, monogramNode, rowNode, progressNode, progressLineNode, groupNode, networkNode, linesOf, hexOf, shownOf, drawCase, TONES };
 });

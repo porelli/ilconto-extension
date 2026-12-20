@@ -17,7 +17,6 @@ import { BROWSERS, FIXTURES, settled, Site, suite } from './harness.mjs';
 
 const bank = () => new Site(path.join(FIXTURES, 'crates/plugin-sdk/examples/example-site/pages'));
 const URL_ = 'https://bank.example/accounts';
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // What a skipped run says: its English, and its words' key for a page to word (ADR-1096).
 const SKIPPED = 'paused by you in the extension';
 const PAUSED = /^Paused on Example Bank, until you resume\. Nothing of the extension runs there\.$/;
@@ -67,12 +66,14 @@ for (const name of BROWSERS) {
     async function both(tabId) {
       const popup = await world.browser.page('runner/popup.html');
       const panel = await world.browser.page('sidepanel/panel.html', { window: true });
-      await wait(300);
+      await settled(() => world.browser.evaluate(panel, 'Boolean(globalThis.IlContoPanelScreens && globalThis.IlContoPanelPause)'));
       for (const [page, ui] of [[panel, 'IlContoPanelPause'], [popup, 'IlContoPopup']]) {
         await world.browser.evaluate(page, `${ui}.show({ id: ${tabId}, windowId: 0 }).then(() => true, () => true)`);
       }
-      // The panel's This site, its "Pause..." opened, as a person would (the usability review of 2026-12-11).
-      await world.browser.click(panel, '#be-view-site-tab');
+      // The panel on the screen of the tab's site, where its pause is, as a sidebar beside the tab follows it;
+      // its "Pause..." opened, as a person would (the usability review of 2026-12-11).
+      await world.browser.evaluate(panel, `IlContoPanelScreens.followTab(${tabId}, { activated: true }).then(() => true)`);
+      await settled(() => world.browser.evaluate(panel, "document.getElementById('be-screen-pause').offsetParent !== null"));
       await world.browser.evaluate(panel, "(() => { const m = document.getElementById('be-pause-more'); return m.hidden || m.open; })()") || await world.browser.click(panel, '#be-pause-more-title');
       return { popup, panel, close: async () => { await world.browser.closeTab(popup); await world.browser.closeTab(panel); } };
     }

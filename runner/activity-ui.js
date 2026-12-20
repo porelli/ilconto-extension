@@ -389,13 +389,14 @@
 
   /**
    * The summary line of `view`, ids from `prefix`: its three counts, each
-   * in its group's colour with its icon, as a status; while the run goes
-   * on, not announced at each change.
+   * in its group's colour with its icon, as a status (unless `announce` is
+   * false: a screen whose own status says the run's state); while the run
+   * goes on, not announced at each change.
    */
-  function countsLine(doc, view, prefix) {
+  function countsLine(doc, view, prefix, announce = true) {
     const el = maker(doc);
     const writes = writesBlocked(view);
-    const line = el('p', { class: 'be-activity-summary be-counts', id: `${prefix}-summary`, role: 'status' },
+    const line = el('p', { class: 'be-activity-summary be-counts', id: `${prefix}-summary`, ...(announce ? { role: 'status' } : {}) },
       el('span', { class: 'be-count be-tone-ok', text: t()('activity_count_contacted', { n: view.contacted.length }) }),
       el('span', { class: 'be-count-sep', text: ' · ' }),
       el('span', { class: 'be-count be-tone-idle', text: t()('activity_count_not_contacted', { n: view.notContacted.length }) }),
@@ -474,12 +475,12 @@
    * page's own), and folded under them the adapter's own requests, its
    * log, every request by domain in a box per group that has one, and
    * "What's this?"; ids from `prefix`, headings `h<level>`; a fold kept
-   * open in `opened`.
+   * open in `opened`; its counts a status unless `announce` is false.
    */
-  function runBody(doc, node, view, prefix, level, lookup, owner = null, opened = null, under = []) {
+  function runBody(doc, node, view, prefix, level, lookup, owner = null, opened = null, under = [], announce = true) {
     const el = maker(doc);
     const report = pages().shared().networkGroups(pages().languageOf(), view.report);
-    node.appendChild(countsLine(doc, view, prefix));
+    node.appendChild(countsLine(doc, view, prefix, announce));
     for (const kid of under) node.appendChild(kid);
     // The rest folded under the summary (the usability review of 2026-12-11).
     const more = el('div', { class: 'be-run-more' });
@@ -683,8 +684,9 @@
    * `prefix`: a card per run (one adapter's ids are the section's own; with
    * several, each its adapter's), each headed by the source's name (a link
    * to its Details page), when and how it ended; `empty` when there is none.
+   * `announce` false: the counts are no status (the side panel's screen has its own).
    */
-  function network(doc, views, prefix, { api, lookup = null, empty, opened = null }) {
+  function network(doc, views, prefix, { api, lookup = null, empty, opened = null, announce = true }) {
     const el = maker(doc);
     const node = el('section', { class: 'be-panel be-section be-activity be-network', id: prefix, 'aria-labelledby': `${prefix}-title` },
       el('h2', { class: 'be-section-title' }, el('span', { id: `${prefix}-title`, text: t()('activity_network') })),
@@ -701,7 +703,7 @@
           el('h3', { class: 'be-network-adapter-title', id: `${part}-card-title` }, adapterLink(doc, view, link, `${part}-adapter`)),
           metaLine(doc, view, `${part}-meta`, false)));
       // Its headings one level under the card's (h2 Network, h3 the card, h4 its boxes: never a level skipped).
-      node.appendChild(runBody(doc, card, view, part, 4, lookup, `${part}-card-title`, opened));
+      node.appendChild(runBody(doc, card, view, part, 4, lookup, `${part}-card-title`, opened, [], announce));
     }
     return node;
   }
@@ -712,7 +714,7 @@
    * adapters, the side panel's site's), set again with `select(fn)`.
    * Drawn again only when what it shows changed, the focus kept.
    */
-  function createNetworkUi(doc, host, api, { prefix = 'be-network', empty = t()('activity_nothing_yet'), select = () => [], lookups = true, activity = globalThis.IlContoActivity } = {}) {
+  function createNetworkUi(doc, host, api, { prefix = 'be-network', empty = t()('activity_nothing_yet'), select = () => [], lookups = true, announce = true, activity = globalThis.IlContoActivity } = {}) {
     const { KEY, view } = activity;
     let kept = null;
     let chosen = select;
@@ -729,7 +731,7 @@
       if (signature === drawn) return shown;
       drawn = signature;
       const focus = lookup === null ? null : lookup.focused();
-      host.replaceChildren(network(doc, shown, prefix, { api, lookup, empty, opened }));
+      host.replaceChildren(network(doc, shown, prefix, { api, lookup, empty, opened, announce }));
       host.hidden = false;
       if (lookup !== null) lookup.restore(focus);
       return shown;
@@ -875,14 +877,14 @@
 
   /**
    * A tab's section (runner/activity.js's `tabView`), ids from `prefix`: a
-   * heading, the summary as a status, that domains may be missing (when
-   * the page's timing was full), the three groups.
+   * heading, the summary as a status (unless `announce` is false), that
+   * domains may be missing (when the page's timing was full), the three groups.
    */
-  function tabSection(doc, view, prefix, lookup = null, opened = null) {
+  function tabSection(doc, view, prefix, lookup = null, opened = null, announce = true) {
     const el = maker(doc);
     const node = el('section', { class: 'be-panel be-activity be-browsing', id: prefix, 'aria-labelledby': `${prefix}-title` },
       el('h3', { class: 'be-section-title' }, el('span', { id: `${prefix}-title`, text: t()('activity_tab_title') })),
-      el('p', { class: 'be-activity-summary', id: `${prefix}-summary`, role: 'status', text: tabSummary(view) }));
+      el('p', { class: 'be-activity-summary', id: `${prefix}-summary`, ...(announce ? { role: 'status' } : {}), text: tabSummary(view) }));
     if (view.full) node.appendChild(el('p', { class: 'be-note', id: `${prefix}-full`, text: t()(TAB_FULL) }));
     // Its groups folded under the summary, only those with a domain (the usability review of 2026-12-11).
     if (TAB_GROUPS.some(([id]) => view[id].length > 0)) {
@@ -901,7 +903,7 @@
    * changed, the focus kept. Each row has a "Who owns it?" unless `lookups`
    * is false.
    */
-  function createTabUi(doc, host, api, { prefix = 'be-browsing', lookups = true, activity = globalThis.IlContoActivity } = {}) {
+  function createTabUi(doc, host, api, { prefix = 'be-browsing', lookups = true, announce = true, activity = globalThis.IlContoActivity } = {}) {
     let tabId = null;
     let state = null;
     let record = null;
@@ -918,7 +920,7 @@
       drawn = signature;
       const focus = lookup === null ? null : lookup.focused();
       if (shown === null) host.replaceChildren(maker(doc)('p', { class: 'be-note be-browsing-empty', id: `${prefix}-empty`, text: tabEmpty(state) }));
-      else host.replaceChildren(tabSection(doc, shown, prefix, lookup, opened));
+      else host.replaceChildren(tabSection(doc, shown, prefix, lookup, opened, announce));
       host.hidden = false;
       if (lookup !== null) lookup.restore(focus);
       return shown;
@@ -966,11 +968,11 @@
    * In a page: the active tab's domains in `#be-browsing-host`; with
    * `follow`, the window's active tab as it changes (never `own`'s, the
    * page's own tab when the panel is opened in one), shown again when it
-   * goes to another page.
+   * goes to another page; its summary no status with `announce` false.
    */
-  function mountTab(root, { follow = false } = {}) {
+  function mountTab(root, { follow = false, announce = true } = {}) {
     const api = root.browser || root.chrome;
-    const ui = createTabUi(root.document, root.document.getElementById('be-browsing-host'), api);
+    const ui = createTabUi(root.document, root.document.getElementById('be-browsing-host'), api, { announce });
     const ready = (async () => {
       const own = follow && api.tabs.getCurrent ? await api.tabs.getCurrent() : undefined;
       if (follow) {

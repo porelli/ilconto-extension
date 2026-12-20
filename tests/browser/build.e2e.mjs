@@ -25,7 +25,7 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import { BROWSERS, example, readJson, Site, suite, eventually } from './harness.mjs';
 import { ROOT } from './extension.mjs';
 import { fakeIlConto } from './ilconto.mjs';
-import { action, connect, sleep } from './exporting.mjs';
+import { action, connect, screen, sleep } from './exporting.mjs';
 import { ALL } from '../helpers/bundled.mjs';
 import { codeDraft, codeManifest, recipeDraft, RECIPE, sitePages } from '../helpers/drafts.mjs';
 
@@ -123,7 +123,7 @@ for (const name of BROWSERS) {
       assert.equal(ran.value.result.outcome, 'site_changed');
       const other = await world.browser.open('https://nothing.example/');
       const otherId = (await world.browser.send({ ilcontoTest: 'tab', prefix: 'https://nothing.example/' })).value;
-      const AI = "document.querySelectorAll('#be-here-build, [data-action=\"repair\"], .be-fix').length";
+      const AI = "document.querySelectorAll('#be-build-one, [data-action=\"repair\"], .be-fix').length";
       const pagesToSweep = ['sidepanel/panel.html', 'runner/popup.html', 'runner/adapters.html', 'runner/catalogue.html', 'runner/export.html', `runner/adapter-details.html?id=${bank.manifest.id}`];
       try {
         for (const file of pagesToSweep) {
@@ -132,7 +132,7 @@ for (const name of BROWSERS) {
             await sleep(500);
             if (file === 'sidepanel/panel.html') {
               for (const id of [tabId, otherId]) {
-                await evaluate(page, `IlContoPanelHere.show(${id}).then(() => true)`);
+                await evaluate(page, `IlContoPanelScreens.followTab(${id}, { activated: true }).then(() => true)`);
                 assert.equal(await evaluate(page, AI), 0, `${file} on tab ${id}`);
               }
             }
@@ -186,11 +186,13 @@ for (const name of BROWSERS) {
       const otherId = (await world.browser.send({ ilcontoTest: 'tab', prefix: 'https://nothing.example/' })).value;
       const panel = await world.browser.page('sidepanel/panel.html');
       try {
-        await sleep(500);
-        await evaluate(panel, `IlContoPanelHere.show(${otherId}).then(() => true)`);
-        assert.equal(await evaluate(panel, "document.getElementById('be-here-build').textContent"), 'This site has no site script: build one');
-        await evaluate(panel, `IlContoPanelHere.show(${tabId}).then(() => true)`);
-        assert.equal(await evaluate(panel, "document.querySelector('[data-action=\"repair\"]').textContent"), 'Repair this site script');
+        await until(() => evaluate(panel, "typeof IlContoPanelScreens !== 'undefined'"), 'the panel never loaded');
+        await evaluate(panel, `IlContoPanelScreens.followTab(${otherId}, { activated: true }).then(() => true)`);
+        assert.equal(await evaluate(panel, "document.getElementById('be-build-one').textContent"), 'This site has no site script: build one');
+        await evaluate(panel, `IlContoPanelScreens.followTab(${tabId}, { activated: true }).then(() => true)`);
+        // On the screen of the site script whose site changed.
+        await screen(world, panel, `bundled:${bank.manifest.id}`);
+        assert.equal(await until(() => evaluate(panel, "(document.querySelector('[data-action=\"repair\"]') || {}).textContent"), 'no repair'), 'Repair this site script');
       } finally {
         await world.browser.closeTab(panel);
         await world.browser.closeTab(tab);
@@ -406,17 +408,25 @@ for (const name of BROWSERS) {
       assert.equal(here.adapters.find((a) => a.id === bank.manifest.id).replaced_by, 'local.example-bank');
       const panel = await world.browser.page('sidepanel/panel.html');
       try {
-        await sleep(500);
-        await evaluate(panel, `IlContoPanelHere.show(${tabId}).then(() => true)`);
-        assert.match(await evaluate(panel, "document.getElementById('be-here').textContent"), /Replaced by your repair/);
+        await until(() => evaluate(panel, "typeof IlContoPanelScreens !== 'undefined'"), 'the panel never loaded');
+        await evaluate(panel, `IlContoPanelScreens.followTab(${tabId}, { activated: true }).then(() => true)`);
+        // The original's screen says it was replaced (the repair's runs in its place).
+        await screen(world, panel, `bundled:${bank.manifest.id}`);
+        assert.match(await evaluate(panel, "document.getElementById('be-now').textContent"), /Replaced by your repair/);
         // Il Conto's own fix arrives (a newer bundled version than the one repaired), and the site is as it was.
         await world.browser.send({ ilcontoTest: 'repair-version', id: 'local.example-bank', version: '0.9.0' });
         world.sites.state.site = bank.site;
         await world.browser.reload(tab);
-        await evaluate(panel, `IlContoPanelHere.show(${tabId}).then(() => true)`);
-        assert.match(await evaluate(panel, "document.querySelector('.be-fix').textContent"), /Il Conto's own fix of Example Bank arrived/);
+        await evaluate(panel, `IlContoPanelScreens.followTab(${tabId}, { activated: true }).then(() => true)`);
+        // On the repair's screen: Il Conto's own fix of it.
+        await screen(world, panel, 'community:local.example-bank');
+        assert.match(await until(() => evaluate(panel, "(document.querySelector('.be-fix') || {}).textContent"), 'no fix said'), /Il Conto's own fix of Example Bank arrived/);
         await evaluate(panel, "(document.querySelector('[data-action=\"fix-check\"]').click(), true)");
-        await until(async () => (await evaluate(panel, "document.querySelector('[data-line=\"fix-result\"]') ? document.querySelector('[data-line=\"fix-result\"]').textContent : ''")) !== '', 'the fix was never checked', 600);
+        // The check runs in a copy of the tab, which the panel follows while it is there: back on the person's tab, the repair's screen.
+        await until(async () => {
+          await evaluate(panel, `IlContoPanelScreens.followTab(${tabId}).then(() => (IlContoPanelScreens.current === 'community:local.example-bank' || IlContoPanelScreens.show('community:local.example-bank'), true))`);
+          return (await evaluate(panel, "document.querySelector('[data-line=\"fix-result\"]') ? document.querySelector('[data-line=\"fix-result\"]').textContent : ''")) !== '';
+        }, 'the fix was never checked');
         assert.match(await evaluate(panel, "document.querySelector('[data-line=\"fix-result\"]').textContent"), /passed its check here/);
         // The default, first: Il Conto's fix.
         assert.equal(await evaluate(panel, "document.querySelector('.be-fix button').dataset.action"), 'fix-official');

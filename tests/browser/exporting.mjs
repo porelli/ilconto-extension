@@ -99,3 +99,29 @@ export async function exportAll(world, options) {
 }
 
 export const key = (ex) => `bundled:${ex.manifest.id}`;
+
+/**
+ * The side panel's screen of source or site script `k` (runner/panel-sources.js), as a
+ * person reaches it: its line on the home, or another site script of the tab's site on the
+ * screen shown, clicked ("All sources" first when neither is there); waits until it shows.
+ */
+export function screen(world, panel, k) {
+  return until(() => world.browser.evaluate(panel, `(() => {
+    const k = ${JSON.stringify(k)};
+    const shown = !document.getElementById('be-source').hidden;
+    if (shown && globalThis.IlContoPanelScreens && IlContoPanelScreens.current === k) return true;
+    const b = [...document.querySelectorAll('#be-now .be-screen-others button, #be-home-list .be-home-source')].find((n) => n.getAttribute('data-key') === k && n.offsetParent !== null);
+    if (b) b.click();
+    else if (shown) document.getElementById('be-back').click();
+    return false;
+  })()`));
+}
+
+/** The side panel's home, as a person goes back to it ("All sources"); waits until it shows. */
+export function home(world, panel) {
+  return until(() => world.browser.evaluate(panel, `(() => {
+    if (!document.getElementById('be-home').hidden) return true;
+    document.getElementById('be-back').click();
+    return false;
+  })()`));
+}

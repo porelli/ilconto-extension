@@ -18,6 +18,7 @@ import { BROWSERS, example, suite, eventually } from './harness.mjs';
 import { adapterPack, minisignKeys, repositoryFiles } from '../helpers/catalogue.mjs';
 import { codeDraft } from '../helpers/drafts.mjs';
 import { load } from '../helpers/runner.mjs';
+import { screen } from './exporting.mjs';
 
 const community = load('runner/community.js');
 const guard = load('runner/guard.js');
@@ -91,8 +92,11 @@ for (const name of BROWSERS) {
         const panel = await world.browser.page('sidepanel/panel.html');
         try {
           const fix = () => evaluate(panel, "document.querySelector('.be-fix') ? document.querySelector('.be-fix').textContent : ''");
+          // On the screen of the person's copy, the one the accepted adapter is theirs of.
+          await evaluate(panel, `IlContoPanelScreens.followTab(${tabId}, { activated: true }).then(() => true)`);
+          await screen(world, panel, `community:${ID}`);
           await until(async () => {
-            await evaluate(panel, `IlContoPanelHere.show(${tabId}).then(() => true)`);
+            await evaluate(panel, `IlContoPanelScreens.followTab(${tabId}).then(() => true)`);
             return /accepted from your submission: add it there/.test(await fix());
           }, 'the panel never said the accepted adapter is in the catalogue');
           assert.equal(await evaluate(panel, "document.querySelector('.be-fix button').dataset.action"), 'fix-catalogue');
@@ -104,15 +108,20 @@ for (const name of BROWSERS) {
           })()`);
           assert.match(await evaluate(catalogue, "document.getElementById('be-approve-status').textContent"), /^Added Example Bank 1\.0\.0\./);
           // Now arrived: checked on the person's page, passing; the switch first, the default.
-          await evaluate(panel, `IlContoPanelHere.show(${tabId}).then(() => true)`);
+          await evaluate(panel, `IlContoPanelScreens.followTab(${tabId}).then(() => true)`);
+          await until(async () => /arrived/.test(await fix()), 'the arrival never said');
           assert.match(await fix(), /Il Conto's own Example Bank arrived \(1\.0\.0\), accepted from your submission: switch to it, or keep your copy\?/);
           await evaluate(panel, "(document.querySelector('[data-action=\"fix-check\"]').click(), true)");
-          await until(async () => (await evaluate(panel, "document.querySelector('[data-line=\"fix-result\"]') ? document.querySelector('[data-line=\"fix-result\"]').textContent : ''")) !== '', 'never checked', 600);
+          // The check runs in a tab of its own, which the panel follows while it is there: back on the person's tab, the copy's screen.
+          await until(async () => {
+            await evaluate(panel, `IlContoPanelScreens.followTab(${tabId}).then(() => (IlContoPanelScreens.current === ${JSON.stringify(`community:${ID}`)} || IlContoPanelScreens.show(${JSON.stringify(`community:${ID}`)}), true))`);
+            return (await evaluate(panel, "document.querySelector('[data-line=\"fix-result\"]') ? document.querySelector('[data-line=\"fix-result\"]').textContent : ''")) !== '';
+          }, 'never checked');
           assert.match(await evaluate(panel, "document.querySelector('[data-line=\"fix-result\"]').textContent"), /passed its check here/);
           assert.deepEqual(await evaluate(panel, "[...document.querySelectorAll('.be-fix button')].map((b) => b.dataset.action)"), ['fix-official', 'fix-keep']);
           await evaluate(panel, "(document.querySelector('.be-fix button').click(), true)");
           await until(async () => !(await world.browser.send({ ilcontoTest: 'action', message: { action: 'adapters-list' } })).value.adapters.some((a) => a.id === ID), 'the copy stayed');
-          await until(async () => /Il Conto's Example Bank runs now; your copy's files were saved as a zip\./.test(await evaluate(panel, "document.getElementById('be-here-status').textContent")), 'the switch was never said');
+          await until(async () => /Il Conto's Example Bank runs now; your copy's files were saved as a zip\./.test(await evaluate(panel, "document.getElementById('be-screen-status').textContent")), 'the switch was never said');
           // Il Conto's one stays, from its catalogue.
           const left = (await world.browser.send({ ilcontoTest: 'action', message: { action: 'adapters-list' } })).value.adapters;
           assert.deepEqual(left.filter((a) => a.id === ACCEPTED).map((a) => [a.origin, a.official]), [['catalogue', true]]);

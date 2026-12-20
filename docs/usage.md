@@ -10,24 +10,30 @@ and the sections for developers below keep that word. The [README](../README.md)
   the pause, the last run's domains, "Open the panel" and "Export all" ("Reload the
   extension" first when it and the background run different builds).
 - **A site script's details** (the domains it may reach, what it may send and do, its code): in
-  the popup and the side panel, "Details of <site script>" under "On this site" when the tab's
-  site has a site script, and "Site scripts and their details" below it, which opens the Site
+  the popup, "Details of <site script>" under "On this site" when the tab's
+  site has a site script (in the side panel, in its source's history), and "Site scripts and their details" below it, which opens the Site
   scripts page; there each site script has a "Details" button, and a filter above the list finds one by
   name or domain, by where it comes from (bundled, Il Conto's catalogue, someone's
   repository, your local ones) or among those that need an update. After a run, the site script's name in its
   domains opens its Details too. In the side panel the ⚙ also opens the Site scripts page.
-- **The side panel** (Chrome) or **sidebar** (Firefox): your sources, each with what it is and
-  reads, its last run, Sign in (after a run that ended signed out), Details and Run; Export all with To Il Conto and Save files;
-  your Il Conto; the domains of the export's runs, else of the tab's site's last run (the
-  same sources page as Export all's in the toolbar popup, ADR-1041). ⇪ opens it in a tab, ☰ the catalogue.
+- **The side panel** (Chrome) or **sidebar** (Firefox), by source: its home lists your sources, one
+  line each with its state in an icon and words (running for how long, waiting for you, up next,
+  its last run), then Export all with To Il Conto and Save files, Add sources and your Il Conto.
+  A line opens that source's screen, about it only: what it does now (what it reads, Go to its
+  tab, Skip this one, Stop; else Export <name>, and Sign in after a run that ended signed out),
+  its last run with what was blocked ("Blocked as usual: N hosts", folded; a warning only for a
+  host its site script doesn't expect), its history (This tab now, the last run's network, its
+  earlier runs, Details of the site script) and Manage (Export everything again, Remove). On a
+  supported site not yet a source, its screen offers "Add and export" and "Just this once". The
+  panel opens on the tab's source, else the home; during Export all, on the source waiting for
+  you, else the one running, until you choose a screen. ⇪ opens the sources page in a tab, ☰ the catalogue.
 - **Building and repairing site scripts with your Il Conto's AI** (optional, off until you turn it
   on: the Site scripts page, "Build and repair site scripts with your Il Conto's AI"; ADR-1180 to
   ADR-1185). It needs the extension connected to your Il Conto, and turning it on connects
   again for the `adapters:build` scope ("Connect again to let this browser build site scripts"
   says so when a connection lacks it). The model is your household's, through your Il Conto
-  only: the extension holds no key and calls no provider. On, "On this site" in the side
-  panel offers "This site has no site script: build one", and "Repair this site script" after a run
-  that ended as a changed site; each opens a build page beside the tab. You say what it
+  only: the extension holds no key and calls no provider. On, the side panel's home offers "This site has no site script: build one", and the site's screen
+  "Repair this site script" after a run that ended as a changed site; each opens a build page beside the tab. You say what it
   should read; the page shows, in full, "What goes to your Il Conto's AI" before each step
   is sent: the page's masked outline (digits as 9, letters as a, Il Conto's pinned `shape`),
   the requests the page made (names, never values) and the answers of the model's looks;
@@ -73,7 +79,7 @@ and the sections for developers below keep that word. The [README](../README.md)
   no-reply address, and opens the pull request; you tick first that you may submit it
   under its licence. A data-only site script isn't submitted yet: the extension bundles none. Once
   accepted, Il Conto's own version (from its catalogue, the one `catalogue/submit.json`
-  names, or bundled in a new build) is offered in the panel's "On this site": add it from
+  names, or bundled in a new build) is offered on its site's screen in the panel: add it from
   the catalogue page, then "Switch to Il Conto's" after its check on your page (your copy's
   files saved as a zip), or keep your copy.
 - **Someone's repository** (added on the catalogue page by its https address and key): its

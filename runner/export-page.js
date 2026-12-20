@@ -191,6 +191,8 @@
     let sentTo;
     /** Whether an export goes on, and the source it runs now (its key), as last followed. */
     let busy = { running: false, key: null };
+    /** Who is told of each export state drawn (`state`) and each list of sources (`sources`): the side panel's screens. */
+    const watchers = { state: [], sources: [] };
     /** Whether the person pressed Stop on the export followed (ADR-1351). */
     let stopping = false;
     /** Where each source of the export followed stands (its result), by key, while it runs: the rows' live states. */
@@ -245,7 +247,6 @@
       if (url && !$('be-ic-url').value) $('be-ic-url').value = url;
       renderWill();
       redrawRows();
-      renderSteps();
       const box = $('be-to-ilconto');
       box.disabled = !connected;
       if (!connected) box.checked = false;
@@ -254,6 +255,8 @@
       hint.textContent = connected ? pages.say(language(), 'outputsChoice.ilcontoHint') : words()('sources_connect_first');
       hint.setAttribute('lang', connected ? language() : words().langOf('sources_connect_first'));
       applyOutputs();
+      // Told once the boxes say where things go (the side panel's screens say it too).
+      renderSteps();
     }
 
     /** Where Export all sends, as last chosen here or on the extension's other page (To Il Conto only while connected). */
@@ -496,11 +499,15 @@
       listed = sources;
       $('be-src-empty').hidden = sources.length > 0;
       for (const key of [...picked]) if (!sources.some((s) => s.key === key)) picked.delete(key);
-      const items = sources.map(sourceItem);
-      rows = new Map(sources.map((s, i) => [s.key, { node: items[i], from: rowFrom(s) }]));
-      $('be-src-list').replaceChildren(...items);
-      renderBulk();
+      // The side panel lists its sources itself (one line each, runner/panel-sources.js): no rows here.
+      if ($('be-src-list') !== null) {
+        const items = sources.map(sourceItem);
+        rows = new Map(sources.map((s, i) => [s.key, { node: items[i], from: rowFrom(s) }]));
+        $('be-src-list').replaceChildren(...items);
+        renderBulk();
+      }
       renderSteps();
+      for (const fn of watchers.sources) fn(sources);
     }
 
     /** The buttons of getting started's steps, in their order: the next one undone is the page's one primary. */
@@ -736,7 +743,7 @@
       const now = state.running ? state.results.find((r) => r.status === 'running') : undefined;
       busy = { running: state.running === true, key: now === undefined ? null : now.key };
       live = new Map(state.running ? state.results.map((r) => [r.key, r]) : []);
-      $('be-src-busy').hidden = !busy.running || listed.length === 0;
+      if ($('be-src-busy') !== null) $('be-src-busy').hidden = !busy.running || listed.length === 0;
       // A source that ended while the export goes on: its row's last run and exports as the background
       // wrote them, so it says one thing (the usability review of 2026-12-17, S13).
       const over = state.running ? JSON.stringify(state.results.filter((r) => !TO_GO.includes(r.status)).map((r) => [r.key, r.status])) : null;
@@ -752,6 +759,7 @@
 
     /** Each row that changed (an export going on, the connection), drawn again in place. */
     function redrawRows() {
+      if ($('be-src-list') === null) return;
       for (const s of listed) {
         const drawnRow = rows.get(s.key);
         const from = rowFrom(s);
@@ -859,7 +867,9 @@
     const adapterOf = (key) => key.slice(key.indexOf(':') + 1);
     /** The progress drawn again, its lines that changed only (an answer about a changed site came). */
     const redrawProgress = () => {
-      if (shownState !== null) renderPinned(shownState, renderProgress(shownState));
+      if (shownState === null) return;
+      renderPinned(shownState, renderProgress(shownState));
+      for (const fn of watchers.state) fn(shownState);
     };
 
     /** What it may go on with, asked of the background once per adapter (drawn again when it answers). */
@@ -982,6 +992,8 @@
      */
     function renderProgress(state) {
       const host = $('be-results');
+      // The side panel shows each source's line on its own screen (runner/panel-sources.js).
+      if (host === null) return null;
       if (state.results.length === 0) {
         drawn = null;
         host.replaceChildren();
@@ -1031,6 +1043,7 @@
     function renderPinned(state, model) {
       const t = words();
       const bar = $('be-pinned');
+      if (bar === null) return;
       if (model === null || (!state.running && dismissed.get() === state.started_at)) {
         bar.hidden = true;
         return;
@@ -1198,6 +1211,7 @@
       if (shownState !== state) return;
       renderPinned(state, renderProgress(state));
       showNetwork(state);
+      for (const fn of watchers.state) fn(state);
       // Files saved as each source ends, when the person chose them; once (the background remembers).
       if (state.destinations && state.destinations.files) {
         for (const r of state.results) {
@@ -1291,11 +1305,14 @@
     $('be-add-start').addEventListener('click', changeStart);
     // Opened: the adapters again, with why each is ticked.
     $('be-add').addEventListener('toggle', guarded(() => ($('be-add').open ? loadChoices() : undefined)));
-    $('be-src-remove-picked').addEventListener('click', guarded(removePicked));
+    // The side panel has no rows to tick, and no pinned bar (runner/panel-sources.js).
+    if ($('be-src-remove-picked') !== null) $('be-src-remove-picked').addEventListener('click', guarded(removePicked));
     $('be-export-all').addEventListener('click', guarded(() => exportThese(undefined)));
     $('be-ex-stop').addEventListener('click', guarded(stopAll));
-    $('be-pinned-see').addEventListener('click', seeResults);
-    $('be-pinned-dismiss').addEventListener('click', dismiss);
+    if ($('be-pinned') !== null) {
+      $('be-pinned-see').addEventListener('click', seeResults);
+      $('be-pinned-dismiss').addEventListener('click', dismiss);
+    }
     $('be-again-yes').addEventListener('click', guarded(confirmAgain));
     $('be-again-no').addEventListener('click', closeAgain);
     $('be-to-files').checked = true;
@@ -1313,6 +1330,46 @@
       checkBuild, loadServer, loadSources, loadChoices, stopSuggesting, suggestAgain, stopAll, connect, follow, disconnect, addSource, remove, restore, removePicked, restoreAll, askAgain, exportThese, track, saveFiles, renderState, seeResults, dismiss,
       exportHere: guarded(exportHere),
       sendAgain: guarded(sendAgain),
+      /**
+       * For the side panel's screens (runner/panel-sources.js): what the
+       * extension adds under a source's result, a source's "Go to its tab"
+       * and "Skip this one", what it reads now and for how long, "Export
+       * everything again" (confirmed in `#be-again`), Remove with its Undo,
+       * Sign in, a source's Details and when it last reached each destination.
+       */
+      resultExtra,
+      goButton,
+      skipButton,
+      stepText: (reading) => stepText(reading, words()),
+      elapsed: (r) => elapsed(r, words()),
+      runningKey,
+      removeSource: guarded(remove),
+      signIn: guarded((key) => ask({ action: 'export-sign-in', key })),
+      openDetails: guarded(openDetails),
+      lastText: (last) => lastText(last, words()),
+      /** What result `r`'s line is drawn from: drawn again when it changed. */
+      resultFrom: (r) => drawnFrom(null, r),
+      /** The shared progress model of export `state` (its sources' lines, in the shared words). */
+      progressOf: (state) => pages.progress(language(), progressInput(state)),
+      /** `fn(state)` is called with each export state drawn. */
+      onState(fn) {
+        watchers.state.push(fn);
+      },
+      /** `fn(sources)` is called with each list of sources drawn. */
+      onSources(fn) {
+        watchers.sources.push(fn);
+      },
+      /** The sources as last listed, and the export state as last drawn (null before the first). */
+      get sources() {
+        return listed;
+      },
+      get state() {
+        return shownState;
+      },
+      /** The Il Conto connected to (its address), or null. */
+      get url() {
+        return server.connected ? server.url : null;
+      },
       /** Where Export all sends, as kept for the panel and the sources page (`get()`: {ilconto, files}, or null). */
       outputs,
       /** Where a store's first export starts, in this page's words ([text, key], or null). */
@@ -1365,8 +1422,10 @@
     const api = root.browser || root.chrome;
     // The page's own static words (its data-i18n keys), in its language.
     root.IlContoI18n.localize(root.document, root.IlContoI18n.here());
-    const network = root.IlContoActivityUi.createNetworkUi(root.document, root.document.getElementById('be-network-host'), api, { prefix: 'be-network', empty: root.IlContoI18n.words()(NO_EXPORT) });
-    network.refresh().catch(() => null);
+    // The sources page's Network section; the side panel has each source's on its screen (runner/panel-sources.js).
+    const networkHost = root.document.getElementById('be-network-host');
+    const network = networkHost === null ? null : root.IlContoActivityUi.createNetworkUi(root.document, networkHost, api, { prefix: 'be-network', empty: root.IlContoI18n.words()(NO_EXPORT) });
+    if (network !== null) network.refresh().catch(() => null);
     const page = createPage(root.document, api, {
       setTimeout: (fn, ms) => root.setTimeout(fn, ms),
       Blob: root.Blob,

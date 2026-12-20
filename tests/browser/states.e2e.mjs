@@ -3,17 +3,17 @@
 // Il Conto's docs/superpowers/notes/2026-12-17-usability-seams.md), in both
 // browsers, on the synthetic sites against the stand-in Il Conto:
 // - S13: while Export all waits for a sign-in, a source that ended says its
-//   last run and export as the run that just ended, with no "This update"
-//   tag beside "Not run yet"; the pinned bar counts once; a Run that is off
-//   says why in sight;
-// - S11: a source whose site changed says so where it ended, with the ways
-//   on its adapter has (Report it, for one of the extension's own, to its
-//   repository; its Details), and no "Export again", which would fail the
-//   same way;
-// - S16: after "Export now" on a site, with Il Conto not answering, "On this
-//   site" still names the site's adapter beside the pause that says it runs
-//   there, and the pinned bar names what failed; the popup's sites are the
-//   tab its pause is over;
+//   last run as the run that just ended, on its home line and its screen,
+//   with no "Not run yet"; the source waiting says so, "1 of 3" in its
+//   screen's header; a screen's Export that is off says why in sight;
+// - S11: a source whose site changed says so on its screen, where it ended,
+//   with the ways on its adapter has (Report it, for one of the extension's
+//   own, to its repository; its Details), and no "Export again", which would
+//   fail the same way;
+// - S16: after an export from the screen of the tab's site, with Il Conto not
+//   answering, the panel is back on that site's screen, beside the pause that
+//   says it runs there, saying what failed; the popup's sites are the tab its
+//   pause is over;
 // - S27: the popup doesn't scroll sideways when it scrolls down, its
 //   content all in sight;
 // - S29: at 320 px, in French, the panel's name fits, the connection is said
@@ -24,7 +24,7 @@ import { after, before, describe, test } from 'node:test';
 
 import { BROWSERS, eventually, suite } from './harness.mjs';
 import { fakeIlConto } from './ilconto.mjs';
-import { action, addSources, connect, key, serve, signedIn } from './exporting.mjs';
+import { action, addSources, connect, key, screen, serve, signedIn } from './exporting.mjs';
 import { Sites } from './sites.mjs';
 
 const FRENCH = { locale: 'fr-FR', prefs: { 'intl.accept_languages': 'fr', 'intl.locale.requested': 'fr' } };
@@ -59,13 +59,15 @@ for (const name of BROWSERS) {
       return !state.running && state;
     }, 'the export never ended');
 
-    test('S13: while one source waits for its sign-in, the ended ones say their last run and export, counted once; Run off says why', async () => {
+    /** The home line of `ex`: its state's words. */
+    const lineOf = (panel, ex) => textOf(panel, `#be-home-list .be-home-source[data-key="${key(ex)}"] .be-home-state`);
+
+    test("S13: while one source waits for its sign-in, the ended ones say their last run, on their line and screen; the one waiting says so, \"1 of 3\"; a screen's Export off says why", async () => {
       const [bank, broker] = examples;
       const panel = await world.browser.page('sidepanel/panel.html', { window: true });
       try {
-        await world.browser.evaluate(panel, "(() => { IlContoPanelViews.show('sources'); return true; })()");
-        await eventually(() => world.browser.evaluate(panel, "document.querySelectorAll('#be-src-list .be-source-run').length === 3"), 'the sources never showed');
-        // Export all to Il Conto, from the panel as a person does it.
+        await eventually(() => world.browser.evaluate(panel, "document.querySelectorAll('#be-home-list .be-home-source').length === 3"), 'the sources never showed');
+        // Export all to Il Conto, from the home as a person does it.
         await world.browser.evaluate(panel, "(() => { const b = document.getElementById('be-to-ilconto'); if (!b.checked) b.click(); const f = document.getElementById('be-to-files'); if (f.checked) f.click(); document.getElementById('be-export-all').scrollIntoView({ block: 'center' }); return true; })()");
         await world.browser.click(panel, '#be-export-all');
         // The bank waits for the person; the broker and the store ended.
@@ -73,28 +75,24 @@ for (const name of BROWSERS) {
           const s = await action(world, { action: 'export-state' });
           return s.running && s.results.some((r) => r.waiting === true) && s.results.filter((r) => r.status === 'complete').length === 2;
         }, 'the export never waited for the sign-in with the others done');
-        const row = `#be-src-list li[data-key="${key(broker)}"]`;
-        const brokerRow = await eventually(async () => {
-          const shown = await textOf(panel, row);
-          return shown && /Last run .*complete/.test(shown) && shown;
-        }, 'the broker\'s row never said its last run');
-        assert.doesNotMatch(brokerRow, /This update|Not run yet|Not exported yet/, brokerRow);
-        assert.match(brokerRow, /Last sent to Il Conto/);
-        // The bank's row says only that it waits for you (the panel redraws it after the state says so).
-        const bankRow = `#be-src-list li[data-key="${key(bank)}"]`;
-        assert.match(await eventually(async () => {
-          const shown = await textOf(panel, bankRow);
-          return shown && /Waiting for you to sign in/.test(shown) && shown;
-        }, 'the bank\'s row never said it waits for the sign-in'), /Waiting for you to sign in/);
-        // One count: the pinned line says it, no second line repeats it.
-        assert.equal(await eventually(async () => (await textOf(panel, '#be-pinned-text')) === '2 done · 1 to go', 'the pinned bar never counted the two done'), true);
-        assert.equal(await textOf(panel, '#be-pinned-counts'), null);
-        // Run off, and why, in sight.
-        assert.equal(await world.browser.evaluate(panel, `document.querySelector(${JSON.stringify(`${row} .be-source-run`)}).disabled`), true);
-        assert.equal(await textOf(panel, '#be-src-busy'), "Export all is running: each source's Run is off until it ends.");
+        // The panel on the bank's screen, the source waiting: "1 of 3" in its header, nowhere else.
+        assert.equal(await eventually(async () => (await textOf(panel, '#be-screen-of')) === '1 of 3' && (await textOf(panel, '#be-screen-name')) === 'Example Bank', 'the bank\'s screen never said 1 of 3'), true);
+        // The home lines: the bank waits for you, the broker its last run, as the run that just ended.
+        assert.equal(await eventually(async () => (await lineOf(panel, bank)) === 'Waiting for you to sign in', 'the bank\'s line never said it waits'), true);
+        const brokerLine = await eventually(async () => {
+          const shown = await lineOf(panel, broker);
+          return shown && /complete/.test(shown) && shown;
+        }, 'the broker\'s line never said its last run');
+        assert.doesNotMatch(brokerLine, /Not run yet|Running|Up next/, brokerLine);
+        // The broker's screen: its run ended, its Export off while Export all goes on, and why, in sight.
+        await screen(world, panel, key(broker));
+        assert.match(await eventually(() => textOf(panel, '#be-result [data-line]'), 'no result on the broker\'s screen'), /^complete/);
+        assert.equal(await world.browser.evaluate(panel, "document.getElementById('be-screen-go').disabled"), true);
+        assert.equal(await textOf(panel, '#be-now .be-screen-goes'), 'Export all is running: this export can start once it ends.');
         await action(world, { action: 'export-skip', key: key(bank) });
         await ended();
-        assert.equal(await eventually(async () => (await textOf(panel, '#be-src-busy')) === null, 'the note stayed after the end'), true);
+        assert.equal(await eventually(async () => (await world.browser.evaluate(panel, "document.getElementById('be-screen-go').disabled")) === false, 'its Export stayed off after the end'), true);
+        assert.equal(await textOf(panel, '#be-now .be-screen-goes'), 'It goes to your Il Conto, as Export all sends.');
       } finally {
         const signIn = await world.browser.find('bank.example/');
         if (signIn) await world.browser.closeTab(signIn).catch(() => null);
@@ -102,7 +100,7 @@ for (const name of BROWSERS) {
       }
     });
 
-    test('S11: a site that changed says so where it ended, with Report it and its Details, and no Export again', async () => {
+    test('S11: a site that changed says so on its screen, where it ended, with Report it and its Details, and no Export again', async () => {
       const [bank] = examples;
       await signedIn(world, bank, true);
       const before = world.sites.state.site;
@@ -110,13 +108,11 @@ for (const name of BROWSERS) {
       world.sites.state.site = new Sites(before.sites.map((s) => (s === bank.site ? s.withChange(changed) : s)));
       const panel = await world.browser.page('sidepanel/panel.html', { window: true });
       try {
-        await world.browser.evaluate(panel, "(() => { IlContoPanelViews.show('sources'); return true; })()");
-        // Its own Run, to files, as a person runs one source.
-        const row = `#be-src-list li[data-key="${key(bank)}"]`;
-        await eventually(() => world.browser.evaluate(panel, `(() => { const b = document.querySelector(${JSON.stringify(`${row} .be-source-run`)}); return Boolean(b && !b.disabled); })()`), 'the bank\'s Run was never there');
-        await world.browser.evaluate(panel, `document.querySelector(${JSON.stringify(`${row} .be-source-run`)}).scrollIntoView({ block: 'center' })`);
-        await world.browser.click(panel, `${row} .be-source-run`);
-        await world.browser.click(panel, `${row} .be-run-menu [data-to="files"]`);
+        // Its own screen's Export, to files, as a person exports one source.
+        await screen(world, panel, key(bank));
+        await world.browser.evaluate(panel, "(() => { const b = document.getElementById('be-to-ilconto'); if (b.checked) b.click(); const f = document.getElementById('be-to-files'); if (!f.checked) f.click(); return true; })()");
+        await eventually(() => world.browser.evaluate(panel, "(() => { const b = document.getElementById('be-screen-go'); return Boolean(b && !b.disabled); })()"), 'the bank\'s Export was never there');
+        await world.browser.click(panel, '#be-screen-go');
         await eventually(async () => (await action(world, { action: 'export-state' })).results.some((r) => r.key === key(bank)), 'the run never started');
         const state = await ended();
         assert.equal(state.results[0].status, 'site_changed', JSON.stringify(state.results[0]));
@@ -127,45 +123,45 @@ for (const name of BROWSERS) {
         assert.equal(new URL(help.report).searchParams.get('title'), `Site changed: ${bank.manifest.id} ${bank.manifest.version}`);
         assert.equal(new URL(help.report).searchParams.get('body'), `${bank.manifest.id} ${bank.manifest.version}`);
         const line = await eventually(async () => {
-          const shown = await textOf(panel, '#be-results');
+          const shown = await textOf(panel, '#be-result');
           return shown && /Report it/.test(shown) && shown;
         }, 'the changed site\'s line never offered Report it');
         assert.match(line, /Example Bank's site changed, so its site script can't read it/);
         assert.match(line, /the fixed version comes with an update of the extension/);
         assert.match(line, /Details of Example Bank/);
         assert.doesNotMatch(line, /Export Example Bank again/);
-        assert.equal(await world.browser.evaluate(panel, "[...document.querySelectorAll('#be-results button')].find((b) => b.textContent === 'Report it').getAttribute('aria-label')"), "Report to Example Bank's maintainers that its site changed");
-        // The pinned bar names it too, once the export ended.
-        assert.match(await eventually(() => textOf(panel, '#be-pinned-unwell'), 'the pinned bar named nothing'), /^Example Bank: the site changed/);
+        assert.equal(await world.browser.evaluate(panel, "[...document.querySelectorAll('#be-result button')].find((b) => b.textContent === 'Report it').getAttribute('aria-label')"), "Report to Example Bank's maintainers that its site changed");
+        // Its status region said how it ended, once.
+        assert.match(await textOf(panel, '#be-screen-status'), /^Example Bank: the site changed/);
       } finally {
         world.sites.state.site = before;
         await world.browser.closeTab(panel);
       }
     });
 
-    test('S16: after Export now with Il Conto not answering, On this site still names the site\'s adapter; the bar names what failed; the popup\'s sites are its tab\'s', async () => {
+    test("S16: after an export from the screen of the tab's site with Il Conto not answering, the panel is back on its screen beside its pause, saying what failed; the popup's sites are its tab's", async () => {
       const broker = examples[1];
       const panel = await world.browser.page('sidepanel/panel.html');
       const tab = await world.browser.open(broker.setup.page.url);
-      const here = `#be-here [data-key="${key(broker)}"]`;
       try {
-        // The panel beside the broker's tab.
+        // The panel beside the broker's tab: the broker's screen.
         await world.browser.front(tab);
         await world.browser.front(panel);
-        await eventually(async () => /Example Broker/.test((await textOf(panel, here)) || ''), 'On this site never named the broker');
+        await eventually(async () => (await textOf(panel, '#be-screen-name')) === 'Example Broker' && (await textOf(panel, '#be-screen-pause')) !== null, 'the panel never showed the broker\'s screen');
         await ilconto.close();
-        await world.browser.evaluate(panel, "(() => { IlContoPanelViews.show('site'); const i = document.getElementById('be-here-to-ilconto'); if (!i.checked) i.click(); const f = document.getElementById('be-here-to-files'); if (f.checked) f.click(); return true; })()");
-        await world.browser.evaluate(panel, `document.querySelector(${JSON.stringify(`${here} button`)}).click()`);
+        await world.browser.evaluate(panel, "(() => { const i = document.getElementById('be-to-ilconto'); if (!i.checked) i.click(); const f = document.getElementById('be-to-files'); if (f.checked) f.click(); return true; })()");
+        await eventually(() => world.browser.evaluate(panel, "(() => { const b = document.getElementById('be-screen-go'); return Boolean(b && !b.disabled); })()"), 'no Export on the broker\'s screen');
+        await world.browser.evaluate(panel, "(document.getElementById('be-screen-go').click(), true)");
         await ended();
-        // The run's copy of the tab closed: the panel is back on the broker's tab, every part of it.
+        // The run's copy of the tab closed: the panel is back on the broker's screen, every part of it.
         const said = await eventually(async () => {
-          const item = await textOf(panel, here);
-          return item && /Last run .*failed/.test(item) && item;
-        }, 'On this site lost the broker after the run');
-        assert.match(said, /^Example Broker/);
-        assert.equal(await textOf(panel, '#be-here-none'), null, 'never "no adapter" beside it');
+          const shown = await textOf(panel, '#be-result [data-line]');
+          return shown && /^failed/.test(shown) && shown;
+        }, 'the broker\'s screen lost its result after the run');
+        assert.match(said, /^failed · /);
+        assert.equal(await textOf(panel, '#be-screen-name'), 'Example Broker');
         assert.equal(await textOf(panel, '#be-pause-state'), 'The extension runs on Example Broker.');
-        assert.match(await eventually(() => textOf(panel, '#be-pinned-unwell'), 'the pinned bar named nothing'), /^Example Broker: failed · /);
+        assert.match(await textOf(panel, '#be-screen-status'), /^Example Broker: failed · /);
         // The popup over the broker's tab: its pause and the sites that tab reached, the same tab's.
         const popup = await world.browser.page('runner/popup.html');
         try {

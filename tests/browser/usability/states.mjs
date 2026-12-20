@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The usability run's states that its tasks don't pass through (the usability review of
-// 2026-12-11, docs/usability/2026-12-11-usability-review.md): Export all running, waiting for
-// a sign-in, the others done meanwhile, done with one skipped; the sign-in
+// 2026-12-11, docs/usability/2026-12-11-usability-review.md), on the side panel by source (the
+// redesign of 2026-12-19, step 2): the home and the source's screen before Export all, running,
+// waiting for a sign-in, the others done meanwhile, done with one skipped, a source's history
+// and its last run's blocked hosts, at 360 and 320 px; the sign-in
 // banner on the site; Add sources once connected; the catalogue with a signed repository and an
 // entry's approval; the Build and Publish pages. In a world of its own (tests/browser/usability/run.mjs
 // calls it per browser), the three synthetic example sites, the tests' own adapters left out.
@@ -14,6 +16,7 @@ import { audit } from './audit.mjs';
 import { adapterPack, minisignKeys, repositoryFiles } from '../../helpers/catalogue.mjs';
 
 const PANEL = [360, 860];
+const NARROW = [320, 860];
 const PAGE = [1280, 900];
 
 /** Until `fn()` answers something truthy, or `ms`; answers it (or null). */
@@ -38,8 +41,10 @@ export async function states(name, dir) {
   const shot = async (page, label, [w, h], themes = ['light']) => {
     for (const theme of themes) surfaces.push(await audit(browser, page, { name: `${label}-${theme}`, dir, width: w, height: h, theme, tabs: 0 }));
   };
-  // The progress's words, its folded details too.
-  const results = (panel) => browser.evaluate(panel, "document.getElementById('be-results').textContent.replace(/\\s+/g, ' ').trim()");
+  // What the panel shows: the source's screen (its status region, Now and its last run), else the home's sources.
+  const results = (panel) => browser.evaluate(panel, "(() => { const on = !document.getElementById('be-source').hidden; return (on ? ['be-screen-name', 'be-screen-status', 'be-now', 'be-result'] : ['be-home-list']).map((id) => document.getElementById(id).textContent).join(' | ').replace(/\\s+/g, ' ').trim(); })()");
+  const home = (panel) => browser.evaluate(panel, "(() => { IlContoPanelScreens.show(null, { person: true }); return true; })()");
+  const screenOf = (panel, k) => browser.evaluate(panel, `(() => { IlContoPanelScreens.show(${JSON.stringify(k)}, { person: true }); return true; })()`);
   const tabs = [];
   try {
     const examples = serve(world);
@@ -56,27 +61,33 @@ export async function states(name, dir) {
     let panel = await browser.page('sidepanel/panel.html', { window: true });
     await browser.viewport(panel, ...PANEL);
     await sleep(800);
-    await browser.evaluate(panel, "(() => { IlContoPanelViews.show('sources'); document.getElementById('be-add').open = true; return true; })()");
+    await until(() => browser.evaluate(panel, "typeof IlContoPanelScreens !== 'undefined'"), 20000);
+    await browser.evaluate(panel, "(() => { IlContoPanelScreens.show(null, { person: true }); document.getElementById('be-add').open = true; return true; })()");
     await sleep(500);
     await shot(panel, 'state-add-sources-connected', PANEL);
     await browser.closeTab(panel);
 
-    // Export all: before, running, waiting for the bank's sign-in, the others done, then Skip.
+    // Export all: before, running, waiting for the bank's sign-in, the others done, then Skip; the home and the screens.
     await addSources(world, examples);
     panel = await browser.page('sidepanel/panel.html', { window: true });
     await browser.viewport(panel, ...PANEL);
-    await browser.evaluate(panel, "(() => { IlContoPanelViews.show('sources'); return true; })()");
+    await until(() => browser.evaluate(panel, "typeof IlContoPanelScreens !== 'undefined' && document.querySelectorAll('#be-home-list .be-home-source').length === 3"), 20000);
     await until(() => browser.evaluate(panel, "(() => { const n = document.getElementById('be-ex-ask'); return !n.hidden && n.textContent; })()"), 20000);
-    await shot(panel, 'state-update-before', PANEL, ['light', 'dark']);
+    await shot(panel, 'state-home-before', PANEL, ['light', 'dark']);
+    await shot(panel, 'state-home-before-320', NARROW);
+    await screenOf(panel, `bundled:${broker.manifest.id}`);
+    await shot(panel, 'state-screen-idle', PANEL);
+    await home(panel);
     await browser.evaluate(panel, "(() => { const b = document.getElementById('be-to-ilconto'); if (!b.checked) b.click(); const f = document.getElementById('be-to-files'); if (f.checked) f.click(); HTMLAnchorElement.prototype.click = function () {}; return true; })()");
     await browser.evaluate(panel, "document.getElementById('be-export-all').scrollIntoView({ block: 'center' })");
     await browser.click(panel, '#be-export-all');
-    await sleep(150);
-    await shot(panel, 'state-update-running', PANEL);
-    const waiting = await until(async () => /Waiting for you to sign in/.test(await results(panel)) && results(panel));
+    // The panel follows the export: the source waiting for the person (the bank, first), else the one running.
+    await until(() => browser.evaluate(panel, "!document.getElementById('be-source').hidden"), 20000);
+    await shot(panel, 'state-screen-running', PANEL);
+    const waiting = await until(async () => /Now: waiting for you/.test(await results(panel)) && results(panel));
     notes.push(`waiting: ${waiting}`);
-    await browser.evaluate(panel, "(() => { IlContoPanelViews.show('sources'); return true; })()");
-    await shot(panel, 'state-update-waiting-sign-in', PANEL, ['light', 'dark']);
+    await shot(panel, 'state-screen-waiting-sign-in', PANEL, ['light', 'dark']);
+    await shot(panel, 'state-screen-waiting-sign-in-320', NARROW);
     const signInTab = await until(() => browser.find('bank.example/accounts'), 20000);
     if (signInTab) {
       await browser.viewport(signInTab, 1280, 800);
@@ -87,17 +98,27 @@ export async function states(name, dir) {
       const s = await action(world, { action: 'export-state' });
       return s.results.slice(1).every((r) => r.status && r.status !== 'running' && !r.waiting) && s;
     });
-    await sleep(500);
     await browser.front(panel);
-    // The bank's sign-in tab in front made the panel show This site (it follows the active tab): back to Sources.
-    await browser.evaluate(panel, "(() => { IlContoPanelViews.show('sources'); return true; })()");
-    await shot(panel, 'state-update-others-done-waiting', PANEL);
-    await browser.evaluate(panel, "(() => { const b = [...document.querySelectorAll('#be-results button')].find((x) => (x.getAttribute('aria-label') || '').startsWith('Skip')); b.setAttribute('data-ux', 'skip'); return true; })()");
+    await until(() => browser.evaluate(panel, "/^Now: waiting for you/.test(document.getElementById('be-screen-status').textContent)"), 20000);
+    await shot(panel, 'state-screen-others-done-waiting', PANEL);
+    await home(panel);
+    notes.push(`home, others done: ${await results(panel)}`);
+    await shot(panel, 'state-home-others-done-waiting', PANEL);
+    await screenOf(panel, `bundled:${bank.manifest.id}`);
+    await browser.evaluate(panel, "(() => { const b = [...document.querySelectorAll('#be-now button')].find((x) => (x.getAttribute('aria-label') || '').startsWith('Skip')); b.setAttribute('data-ux', 'skip'); return true; })()");
     await browser.click(panel, '[data-ux="skip"]');
     await until(async () => !(await action(world, { action: 'export-state' })).running);
-    await sleep(800);
+    await until(() => browser.evaluate(panel, "document.querySelectorAll('#be-result [data-line]').length > 0"), 20000);
     notes.push(`done: ${await results(panel)}`);
-    await shot(panel, 'state-update-done-skipped', PANEL, ['light', 'dark']);
+    await shot(panel, 'state-screen-done-skipped', PANEL, ['light', 'dark']);
+    // A source that ran: its last run with what was blocked, its history open (its network, its earlier runs).
+    await screenOf(panel, `bundled:${store.manifest.id}`);
+    await browser.evaluate(panel, "(() => { document.getElementById('be-history').open = true; const b = document.getElementById('be-screen-blocked'); if (b) b.open = true; return true; })()");
+    notes.push(`store, blocked: ${await browser.evaluate(panel, "(document.getElementById('be-screen-blocked') || { textContent: 'none' }).textContent.replace(/\\s+/g, ' ')")}`);
+    await shot(panel, 'state-screen-history', PANEL, ['light', 'dark']);
+    await shot(panel, 'state-screen-history-320', NARROW);
+    await home(panel);
+    await shot(panel, 'state-home-done', PANEL);
     await browser.closeTab(panel);
     if (signInTab) await browser.closeTab(signInTab).catch(() => null);
 

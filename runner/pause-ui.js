@@ -116,9 +116,13 @@
    * site" block, so they have no section or heading of their own, and the
    * last run's notice is a part of that block (`h3`); how long and what to
    * pause fold under one "Pause..." (the usability review of 2026-12-11:
-   * the state in one line, the full controls on asking).
+   * the state in one line, the full controls on asking). `bare` (the side
+   * panel's screen of a source, the redesign of 2026-12-19): the controls
+   * alone, the state not a status region of its own (the screen has one),
+   * no notice (a run's blocked hosts are on its source's screen) and no
+   * links to Details (the screen has its own).
    */
-  function build(doc, host, t = english(), { embedded = false } = {}) {
+  function build(doc, host, t = english(), { embedded = false, bare = false } = {}) {
     const el = (tag, props = {}, ...kids) => {
       const node = doc.createElement(tag);
       for (const [k, v] of Object.entries(props)) {
@@ -132,7 +136,7 @@
     };
     const button = (id, kind, text, hidden = false) => el('button', { class: `be-action-btn ${kind}`, id, type: 'button', text, hidden });
     const els = {
-      state: el('p', { id: 'be-pause-state', class: 'be-pause-state', role: 'status' }),
+      state: el('p', bare ? { id: 'be-pause-state', class: 'be-pause-state' } : { id: 'be-pause-state', class: 'be-pause-state', role: 'status' }),
       details: el('p', { id: 'be-site-details', class: 'be-site-details', hidden: true }),
       resume: button('be-resume', 'primary', t('pause_resume'), true),
       until: el('select', { id: 'be-until', class: 'be-until' }, ...DURATIONS.map(([value, key]) => el('option', { value, text: t(key) }))),
@@ -156,8 +160,9 @@
       ? el('div', { class: 'be-pause', id: 'be-pause' }, ...controls)
       : el('section', { class: 'be-panel be-pause', id: 'be-pause', 'aria-labelledby': 'be-pause-title' },
         el('h2', { class: 'be-section-title' }, el('span', { id: 'be-pause-title', text: t('pause_title') })), ...controls));
-    host.appendChild(els.notice);
     els.adapters = el('a', { id: 'be-open-adapters', class: 'be-adapters-link', text: t('pause_adapters') });
+    if (bare) return els;
+    host.appendChild(els.notice);
     host.appendChild(el('p', { class: 'be-adapters-row' }, els.adapters));
     return els;
   }
@@ -166,11 +171,12 @@
    * The controls in `host` of `doc`, talking to the background through
    * `api`. `follow` (the side panel): show the window's active tab as it
    * changes; `embedded` (the side panel): within the page's "On this site"
-   * block; `language`: its words' (the browser's by default).
+   * block; `bare` (the side panel's screen of a source): the controls
+   * alone (`build`); `language`: its words' (the browser's by default).
    */
-  function createPauseUi(doc, host, api, { follow = false, embedded = false, language = I18n.here() } = {}) {
+  function createPauseUi(doc, host, api, { follow = false, embedded = false, bare = false, language = I18n.here() } = {}) {
     const t = I18n.words(I18n.language(language));
-    const els = build(doc, host, t, { embedded });
+    const els = build(doc, host, t, { embedded, bare });
     /** A link to the extension's page `file`, opened in a tab of its own. */
     const link = (node, file) => {
       const url = api.runtime.getURL(file);

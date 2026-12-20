@@ -484,19 +484,63 @@ label + input, label + select, label + textarea { margin-bottom: var(--space-blo
 .be-filter-row label, .be-add-filters label { display: inline; margin: 0; font-weight: 400; }
 .be-filter-row select, .be-add-filters select, .be-filter-row input, .be-add-filters input { display: inline-block; width: auto; margin: 0; }
 
-/* ---------- The side panel's views (the usability review of 2026-12-11, sidepanel/panel.js) ---------- */
-/* A tab bar under the header: This site, Sources, Network; the chosen one underlined in the accent. */
-.be-views-row { display: flex; flex-wrap: nowrap; flex-shrink: 0; align-items: center; gap: 4px; padding: 0 var(--space-stack); background: var(--surface); border-bottom: 1px solid var(--border); }
-/* A tab's name on one line. */
-.be-views { display: flex; flex: 1 1 auto; min-width: 0; gap: 2px; }
-.be-view-tab {
-  flex: 1 1 auto; min-height: 36px; padding: 8px 3px; border-bottom: 2px solid transparent; white-space: nowrap;
-  font-size: 13px; font-weight: 600; color: var(--muted); text-align: center;
+/* ---------- The side panel by source (the redesign of 2026-12-19, runner/panel-sources.js) ---------- */
+/* The home: one line per source, its state as an icon and words (never colour alone), each opening its screen. */
+.be-home-list { list-style: none; margin: 0; padding: 0; }
+.be-home-item + .be-home-item { border-top: 1px solid var(--border-soft); }
+.be-home-source {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 6px 2px;
+  text-align: start; color: var(--text); border-radius: 6px;
 }
-.be-view-tab:hover { color: var(--text); }
-.be-view-tab[aria-selected="true"] { color: var(--accent-ink); border-bottom-color: var(--accent); }
+.be-home-source:hover { background: var(--surface-2); }
+.be-home-icon { flex: 0 0 1.2em; text-align: center; font-weight: 700; }
+.be-home-name { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.be-home-state { flex: 0 1 auto; min-width: 0; font-size: 12px; color: var(--muted); text-align: end; overflow-wrap: anywhere; }
+.be-home-go { flex: 0 0 auto; color: var(--muted); }
+.be-tone-ok > .be-home-icon { color: var(--tone-ok); }
+.be-tone-error > .be-home-icon { color: var(--tone-bad); }
+.be-tone-warn > .be-home-icon, .be-tone-you > .be-home-icon { color: var(--due); }
+.be-tone-you > .be-home-state { color: var(--due); font-weight: 600; }
+.be-tone-live > .be-home-icon, .be-tone-pending > .be-home-icon, .be-tone-next > .be-home-icon { color: var(--accent-ink); }
+.be-tone-live > .be-home-state { color: var(--accent-ink); }
+@media (max-width: 359px) {
+  .be-home-source { flex-wrap: wrap; }
+  .be-home-state { flex-basis: 100%; padding-inline-start: calc(1.2em + 8px); text-align: start; }
+  .be-home-go { display: none; }
+}
+/* A source's screen: back to all sources, its name, "n of m" while Export all goes through several. */
+.be-screen-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
+.be-back { min-height: 24px; font-size: 13px; }
+.be-screen-of { font-size: 12px; color: var(--muted); }
+.be-screen-name { margin: 2px 0 var(--space-stack); font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.be-screen-name:focus { outline: none; }
+.be-screen-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+/* Now: the live line (the screen's one status region), what it read and for how long, its actions. */
+.be-now-line { margin: 0 0 4px; font-weight: 600; overflow-wrap: anywhere; }
+.be-now-read { margin: 0 0 4px; font-size: 12px; color: var(--muted); }
+.be-now-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; }
+.be-now-actions .be-action-btn { width: auto; margin: 0; padding: 4px 12px; min-height: 28px; }
+.be-screen-stop { margin-inline-start: auto; }
+.be-screen-quiet { color: var(--muted); }
+.be-screen-goes, .be-screen-others { font-size: 12px; }
+/* Said to assistive technology only (the ended run's line once read, which the result shows). */
+.be-sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+/* What was blocked: "as usual", one muted folded line; a host the site script doesn't expect, a warning. */
+.be-blocked-usual > summary { color: var(--muted); font-weight: 500; }
+.be-blocked-warn > summary { color: var(--due); }
+.be-blocked-new > .be-activity-host { font-weight: 650; }
+.be-blocked-new > .be-tag { margin-inline-start: 6px; }
+/* History: "This tab now", the last run's network, the earlier runs one line each. */
+.be-history, .be-manage { margin-top: var(--space-block); }
+.be-history > summary, .be-manage > summary { min-height: 24px; }
+.be-past { list-style: none; margin: 4px 0 var(--space-stack); padding: 0; font-size: 12px; }
+.be-past > li + li { margin-top: 4px; }
+.be-manage .be-action-btn { width: auto; margin-top: var(--space-stack); }
 /* The connection, as words beside the panel's name (S29: a pill on a row of its own read as a
-   button it isn't): it opens Sources at Your Il Conto. */
+   button it isn't): it opens the home at Your Il Conto. */
 .be-chip {
   flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 2px 4px;
   border-radius: 6px; font-size: 12px; font-weight: 600; white-space: nowrap;

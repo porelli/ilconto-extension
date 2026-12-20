@@ -162,16 +162,20 @@ test('the panel shows the name, with Il Conto\'s icon', () => {
   assert.match(html, /<h1 id="be-title" data-i18n="panel_title"><\/h1>/, "the page's one level-one heading");
   assert.equal(JSON.parse(read('_locales/en/messages.json')).ext_title.message, 'Il Conto extension');
   assert.equal(JSON.parse(read('_locales/en/messages.json')).panel_title.message, 'Il Conto');
-  // Three views (the usability review of 2026-12-11), behind the tab bar: This site (the pause, the
-  // site's export, this tab's sites), Sources (getting started, Your Il Conto, the sources, Export all,
-  // the foot), Network.
+  // By source (the redesign of 2026-12-19): the home (getting started, Your Il Conto, the sources one line
+  // each, Export all, the foot), then a source's screen (now with the tab's pause, its last run, its
+  // history: this tab's sites, its network, its earlier runs).
   const at = (id) => html.indexOf(`id="${id}"`);
-  const order = ['be-title', 'be-ic-chip', 'be-views', 'be-stale', 'be-view-site', 'be-site', 'be-pause-host', 'be-here-host', 'be-browsing-host',
-    'be-view-sources', 'be-setup', 'be-ic', 'be-src-list', 'be-export-all', 'be-ic-foot', 'be-view-network', 'be-network-host'];
+  const order = ['be-title', 'be-ic-chip', 'be-stale', 'be-home', 'be-setup', 'be-ic', 'be-home-list', 'be-export-all', 'be-ic-foot',
+    'be-source', 'be-back', 'be-screen-name', 'be-screen-status', 'be-now', 'be-pause-host', 'be-result', 'be-history', 'be-browsing-host', 'be-history-network', 'be-past'];
   assert.ok(order.every((id) => at(id) > 0), 'each part there');
   assert.deepEqual([...order].sort((a, b) => at(a) - at(b)), order);
-  // The sources and the three things, the sources page's (runner/export-page.js, ADR-1041).
-  for (const id of ['be-src-list', 'be-export-all', 'be-to-ilconto', 'be-to-files', 'be-results']) assert.match(html, new RegExp(`id="${id}"`), id);
+  // The three things, the sources page's (runner/export-page.js, ADR-1041); no rows or pinned bar of its own.
+  for (const id of ['be-export-all', 'be-to-ilconto', 'be-to-files']) assert.match(html, new RegExp(`id="${id}"`), id);
+  for (const id of ['be-src-list', 'be-results', 'be-pinned', 'be-views']) assert.doesNotMatch(html, new RegExp(`id="${id}"`), id);
+  // One status region on a source's screen.
+  const screen = html.slice(at('be-source'), html.indexOf('</main>'));
+  assert.equal((screen.match(/role="status"/g) || []).length, 1);
   assert.match(read('sidepanel/panel.css'), /\.be-logo \{[^}]*url\(\.\.\/icons\/icon\.svg\)/);
   const svg = read('icons/icon.svg');
   assert.match(svg, /fill="#00796b"/, 'Il Conto\'s teal');

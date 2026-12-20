@@ -603,9 +603,14 @@ test("the tab's domains in the popup and the side panel: asked of the background
   // "Who owns it?" on each row, unless asked not to.
   await tab.show(4);
   assert.equal(tab.lookups.state('bank.example').phase, 'idle');
-  const none = ui.createTabUi(doc, fakeDom().doc.createElement('div'), api, { activity, lookups: false });
+  const quiet = fakeDom().doc.createElement('div');
+  const none = ui.createTabUi(doc, quiet, api, { activity, lookups: false, announce: false });
   await none.show(4);
   assert.equal(none.lookups, null);
+  // Not announced (the side panel's screen has its own status): its summary no status.
+  const summary = quiet.children[0].children.find((n) => n.getAttribute('id') === 'be-browsing-summary');
+  assert.equal(summary.getAttribute('role'), null);
+  assert.equal(host.children[0].children.find((n) => n.getAttribute('id') === 'be-browsing-summary').getAttribute('role'), 'status');
   // Before any tab, a change shows nothing.
   const fresh = ui.createTabUi(doc, fakeDom().doc.createElement('div'), tabApi(), { activity });
   assert.equal(fresh.tabId, null);

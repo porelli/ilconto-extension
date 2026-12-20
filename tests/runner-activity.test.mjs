@@ -484,6 +484,35 @@ test('the last run of each adapter is kept; a run left live by a stopped backgro
   assert.equal(activity.settle(undefined), null);
 });
 
+test("an adapter's earlier runs are kept as summaries, the newest first, at most PAST; the blocked hosts it expects apart from the others (the redesign of 2026-12-19)", () => {
+  const run = (started, blocked, extra = {}) => ({ adapter: { id: 'test.bank', name: 'Bank' }, live: false, started, ended: started, outcome: { outcome: 'complete' }, contacted: [{ host: 'bank.example' }], blocked, hosts: ['bank.example'], third_parties: [{ domain: 'cdn.partner.example', may: ['scripts'] }], ...extra });
+  const host = (h, extra = {}) => ({ host: h, reads: 1, writes: 0, unknown: 0, ...extra });
+  // Expected: a note (a known blocked host), a declared third party, writes the manifest knows and nothing else, or blocked before.
+  const record = run('2026-12-20T10:00:00Z', [host('ads.example', { note: 'Ads' }), host('cdn.partner.example'), host('w.example', { reads: 0, writes: 2, known_writes: [{ method: 'POST', url: '/log', count: 2 }] }),
+    host('half.example', { reads: 0, writes: 2, known_writes: [{ method: 'POST', url: '/log', count: 1 }] }), host('seen.example'), host('odd.example')]);
+  const split = activity.blockedSplit(record, ['seen.example']);
+  assert.deepEqual([split.usual.map((e) => e.host), split.unexpected.map((e) => e.host)], [['ads.example', 'cdn.partner.example', 'w.example', 'seen.example'], ['half.example', 'odd.example']]);
+  assert.deepEqual(activity.blockedSplit(record).unexpected.map((e) => e.host), ['half.example', 'seen.example', 'odd.example']);
+  assert.deepEqual(activity.pastOf(record, ['seen.example']), { started: '2026-12-20T10:00:00Z', ended: '2026-12-20T10:00:00Z', outcome: { outcome: 'complete', reason: null }, contacted: 1, blocked: ['ads.example', 'cdn.partner.example', 'w.example', 'half.example', 'seen.example', 'odd.example'], unexpected: 2 });
+  assert.equal(activity.pastOf({ ...record, outcome: null }).outcome, null);
+  // The same run kept again: no summary of it; another: the one it replaces summed up, the hosts blocked before counted as expected.
+  let kept = activity.keep(undefined, run('a', [host('seen.example')]));
+  assert.deepEqual(kept.past, {});
+  kept = activity.keep(kept, run('a', [host('seen.example')]));
+  assert.deepEqual(kept.past, {});
+  kept = activity.keep(kept, run('b', [host('seen.example')]));
+  assert.deepEqual(kept.past['test.bank'].map((p) => [p.started, p.unexpected]), [['a', 1]]);
+  kept = activity.keep(kept, run('c', []));
+  assert.deepEqual(kept.past['test.bank'].map((p) => [p.started, p.unexpected]), [['b', 0], ['a', 1]]);
+  assert.deepEqual(activity.blockedBefore(kept.past['test.bank']), ['seen.example']);
+  assert.deepEqual(activity.blockedBefore(undefined), []);
+  for (let i = 0; i < activity.PAST + 3; i += 1) kept = activity.keep(kept, run(`r${i}`, []));
+  assert.equal(kept.past['test.bank'].length, activity.PAST);
+  assert.equal(kept.past['test.bank'][0].started, `r${activity.PAST + 1}`);
+  // Kept before past runs were (no `past`): kept from then on.
+  assert.deepEqual(Object.keys(activity.keep({ latest: 'test.bank', runs: { 'test.bank': run('x', []) } }, run('y', [])).past), ['test.bank']);
+});
+
 /** The storage, faked: the kept runs, and its change event. */
 function fakeApi(kept) {
   const opened = [];
@@ -1000,10 +1029,13 @@ test('"Who owns it?": what it says of a published registrant, of each failure, a
   assert.equal(network.lookups.state('api.bank.example').phase, 'idle');
   assert.equal(doc.activeElement, byFocus(byId('net'), 'n-not-contacted api.bank.example ask'), "the focus back on the row's button");
   // Without lookups (a page that looks nothing up), no button.
-  const bare = ui.createNetworkUi(doc, byId('net'), lookupApi(kept, []), { prefix: 'b', activity, lookups: false, select: (k) => ui.runsOf(k, ['test.bank']) });
+  assert.equal(inNode(byId('net'), 'n-summary').getAttribute('role'), 'status');
+  const bare = ui.createNetworkUi(doc, byId('net'), lookupApi(kept, []), { prefix: 'b', activity, lookups: false, announce: false, select: (k) => ui.runsOf(k, ['test.bank']) });
   await bare.refresh();
   assert.equal(bare.lookups, null);
   assert.equal(all(byId('net'), (n) => n.className === 'be-owner').length, 0);
+  // Not announced (the side panel's screen has its own status): its counts no status.
+  assert.equal(inNode(byId('net'), 'b-summary').getAttribute('role'), null);
   assert.equal(ui.slug('a.b c'), 'a-b-c');
 });
 

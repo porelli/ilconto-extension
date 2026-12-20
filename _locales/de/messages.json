@@ -4248,49 +4248,8 @@
   "here_accepted_use_official": {
     "message": "Zu dem von Il Conto wechseln"
   },
-  "here_add": {
-    "message": "Als Quelle hinzufügen"
-  },
-  "here_add_label": {
-    "message": "Als Quelle hinzufügen: $name$",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "here_add_open_one": {
-    "message": "Die unterstützte Seite hinzufügen, die in diesem Fenster offen ist"
-  },
-  "here_add_open_other": {
-    "message": "Jede unterstützte Seite hinzufügen, die in diesem Fenster offen ist ($n$)",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      }
-    }
-  },
-  "here_added": {
-    "message": "$name$ ist jetzt eine deiner Quellen: „Alle exportieren“ exportiert sie beim nächsten Mal.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
   "here_build": {
     "message": "Diese Website hat kein Seitenskript: eines erstellen"
-  },
-  "here_export_label": {
-    "message": "Jetzt exportieren: $name$",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "here_export_now": {
-    "message": "Jetzt exportieren"
   },
   "here_fix_arrived": {
     "message": "Die eigene Korrektur von Il Conto für $name$ ist da ($version$): sie behalten oder deine Reparatur?",
@@ -4347,23 +4306,6 @@
   "here_fix_use_official": {
     "message": "Korrektur von Il Conto verwenden"
   },
-  "here_none": {
-    "message": "Die Erweiterung hat kein Seitenskript für die Website dieser Seite. Öffne in diesem Fenster eine Bank, einen Broker oder ein Geschäft, die sie unterstützt, um von hier aus zu exportieren."
-  },
-  "here_not_source": {
-    "message": "Noch keine deiner Quellen"
-  },
-  "here_open_several_one": {
-    "message": "Eine in diesem Fenster offene Seite hat mehr als ein Seitenskript: wähle ihres in Quellen hinzufügen."
-  },
-  "here_open_several_other": {
-    "message": "$n$ in diesem Fenster offene Seiten haben mehr als ein Seitenskript: wähle ihre in Quellen hinzufügen.",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      }
-    }
-  },
   "here_repair": {
     "message": "Dieses Seitenskript reparieren"
   },
@@ -4378,19 +4320,13 @@
   "here_replaced": {
     "message": "Durch deine Reparatur ersetzt"
   },
-  "here_source": {
-    "message": "Eine deiner Quellen"
-  },
-  "here_started": {
-    "message": "$name$ wird aus diesem Tab exportiert.",
+  "home_running": {
+    "message": "Läuft · $time$",
     "placeholders": {
-      "name": {
+      "time": {
         "content": "$1"
       }
     }
-  },
-  "here_title": {
-    "message": "Diese Website exportieren"
   },
   "label_not_reviewed": {
     "message": "Nicht von Il Conto geprüft: aus $repository$ ($url$), Schlüssel $key$",
@@ -4429,12 +4365,6 @@
   "panel_chip_not_connected": {
     "message": "Nicht verbunden"
   },
-  "panel_network_no_site": {
-    "message": "Öffne in diesem Fenster eine Bank: Die Websites ihrer letzten Ausführung erscheinen hier."
-  },
-  "panel_network_none": {
-    "message": "Für diese Website ist in diesem Browser noch kein Seitenskript gelaufen."
-  },
   "panel_setup_add": {
     "message": "Füge Quellen hinzu"
   },
@@ -4464,18 +4394,6 @@
   },
   "panel_title": {
     "message": "Il Conto"
-  },
-  "panel_view_network": {
-    "message": "Netzwerk"
-  },
-  "panel_view_site": {
-    "message": "Diese Website"
-  },
-  "panel_view_sources": {
-    "message": "Quellen"
-  },
-  "panel_views": {
-    "message": "Die Ansichten der Seitenleiste"
   },
   "pause_adapters": {
     "message": "Seitenskripte und ihre Details"
@@ -5605,6 +5523,182 @@
       },
       "total": {
         "content": "$3"
+      }
+    }
+  },
+  "screen_add_and_export": {
+    "message": "Hinzufügen und exportieren"
+  },
+  "screen_add_and_export_label": {
+    "message": "Hinzufügen und exportieren: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "screen_back": {
+    "message": "Alle Quellen"
+  },
+  "screen_blocked_new": {
+    "message": "unerwartet"
+  },
+  "screen_blocked_note": {
+    "message": "Jeder wurde für die ganze Ausführung blockiert, nichts hat ihn erreicht. Das Netzwerk der Ausführung steht unter Verlauf."
+  },
+  "screen_blocked_unexpected_one": {
+    "message": "$n$ unerwarteter Host blockiert",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "screen_blocked_unexpected_other": {
+    "message": "$n$ unerwartete Hosts blockiert",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "screen_blocked_usual_one": {
+    "message": "Wie üblich blockiert: $n$ Host",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "screen_blocked_usual_other": {
+    "message": "Wie üblich blockiert: $n$ Hosts",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "screen_busy": {
+    "message": "Alle exportieren läuft: dieser Export kann starten, sobald es fertig ist."
+  },
+  "screen_export": {
+    "message": "$name$ exportieren",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "screen_goes_both": {
+    "message": "Es geht an dein Il Conto und speichert Dateien, wie Alle exportieren."
+  },
+  "screen_goes_files": {
+    "message": "Es speichert Dateien, wie Alle exportieren."
+  },
+  "screen_goes_ilconto": {
+    "message": "Es geht an dein Il Conto, wie bei Alle exportieren."
+  },
+  "screen_history": {
+    "message": "Verlauf"
+  },
+  "screen_history_none": {
+    "message": "In diesem Browser lief dieses Seitenskript noch nicht."
+  },
+  "screen_just_once": {
+    "message": "Nur dieses Mal"
+  },
+  "screen_just_once_label": {
+    "message": "Nur dieses Mal: $name$ exportieren, ohne es hinzuzufügen",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "screen_last_title": {
+    "message": "Letzte Ausführung"
+  },
+  "screen_manage": {
+    "message": "Diese Quelle verwalten"
+  },
+  "screen_needs_check": {
+    "message": "Es wartet, bis du die Prüfung der Website in seinem Tab beantwortest."
+  },
+  "screen_needs_sign_in": {
+    "message": "Es wartet, bis du dich in seinem Tab anmeldest."
+  },
+  "screen_needs_you": {
+    "message": "Es wartet in seinem Tab auf dich."
+  },
+  "screen_next": {
+    "message": "Jetzt: als Nächstes, $n$ von $total$ in Alle exportieren.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "screen_not_source": {
+    "message": "$name$ ist noch keine deiner Quellen.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "screen_of": {
+    "message": "$n$ von $total$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "screen_others": {
+    "message": "Weitere Seitenskripte für diese Website:"
+  },
+  "screen_past_counts": {
+    "message": "erreicht $reached$ · blockiert $blocked$",
+    "placeholders": {
+      "reached": {
+        "content": "$1"
+      },
+      "blocked": {
+        "content": "$2"
+      }
+    }
+  },
+  "screen_past_title": {
+    "message": "Frühere Ausführungen"
+  },
+  "screen_quiet": {
+    "message": "Seit einer Minute nichts Neues: Zeigt sein Tab eine Anmeldung oder Prüfung, beantworte sie dort."
+  },
+  "screen_remove": {
+    "message": "$name$ aus deinen Quellen entfernen",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "screen_script_details": {
+    "message": "Details des Seitenskripts"
+  },
+  "screen_tab_now": {
+    "message": "Dieser Tab, jetzt"
+  },
+  "screen_waiting": {
+    "message": "Jetzt: wartet auf dich. $what$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
       }
     }
   },

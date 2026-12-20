@@ -68,11 +68,21 @@ for (const name of BROWSERS) {
         signInTab = await until(() => world.browser.find('bank.example/accounts'));
         assert.equal(await until(() => world.browser.evaluate(signInTab, "document.querySelector('[data-ilconto-sign-in]') !== null")), true, 'the banner on its page');
 
-        // The panel: waiting for the person, with its tab and Skip; Stop while it goes on.
-        const line = await until(() => evaluate("(() => { const t = document.getElementById('be-results').textContent; return t.includes('Waiting for you to sign in to Example Bank (1 of 3).') && t; })()"));
+        // The panel, on the bank's screen (it follows the source waiting for the person): said in its status region,
+        // "1 of 3" in its header, Go to its tab the one main action, Skip; Stop while it goes on.
+        const line = await until(() => evaluate(`(() => {
+          if (document.getElementById('be-source').hidden || document.getElementById('be-screen-name').textContent !== 'Example Bank') return false;
+          const t = document.getElementById('be-screen-status').textContent;
+          return t.includes('Waiting for you to sign in to Example Bank (1 of 3).') && t;
+        })()`));
+        assert.match(line, /^Now: waiting for you\. /);
         assert.match(line, /Export all carries on by itself once you're in\./);
-        assert.deepEqual(await evaluate("[...document.querySelectorAll('#be-results button')].map((b) => b.getAttribute('aria-label')).filter((l) => l && (l.startsWith('Go to') || l.startsWith('Skip')))"), ['Go to its tab: Example Bank', 'Skip this one: Example Bank']);
+        assert.equal(await evaluate("document.getElementById('be-screen-of').textContent"), '1 of 3');
+        assert.deepEqual(await evaluate("[...document.querySelectorAll('#be-now button:not(.be-screen-others button)')].map((b) => [b.getAttribute('aria-label') || b.textContent, b.classList.contains('primary')])"),
+          [['Go to its tab: Example Bank', true], ['Skip this one: Example Bank', false], ['Stop Export all', false]]);
         assert.equal(await evaluate("document.getElementById('be-ex-stop').hidden"), false);
+        // Its home line says so in words.
+        assert.equal(await evaluate(`document.querySelector('#be-home-list .be-home-source[data-key=${JSON.stringify(key(bank))}] .be-home-state').textContent`), 'Waiting for you to sign in');
 
         // The broker and the store meanwhile, to their end; the bank still waiting.
         const others = await until(async () => {
@@ -97,7 +107,9 @@ for (const name of BROWSERS) {
           return !state.running && state;
         });
         assert.deepEqual(done.results.map((r) => [r.key, r.status, r.waiting]), [bank, broker, store].map((ex) => [key(ex), 'complete', false]));
-        assert.equal(await until(() => evaluate("[...document.querySelectorAll('#be-results [data-line]')].some((n) => n.textContent === 'Done: 3 complete')")), true);
+        // Its screen, once it ended: how it ended, said once; every source's home line its last run.
+        assert.match(await until(() => evaluate("(() => { const t = document.getElementById('be-screen-status').textContent; return /^Example Bank: complete/.test(t) && t; })()")), /^Example Bank: complete/);
+        assert.match(await evaluate("document.querySelector('#be-result [data-line]').textContent"), /^complete/);
         assert.equal(await until(() => world.browser.evaluate(signInTab, "document.querySelector('[data-ilconto-sign-in]') === null")), true, 'the banner gone');
         assert.equal(await until(() => evaluate("document.getElementById('be-ex-stop').hidden")), true);
       } finally {
