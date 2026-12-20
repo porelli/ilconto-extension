@@ -80,8 +80,12 @@ for (const name of BROWSERS) {
         }, 'the broker\'s row never said its last run');
         assert.doesNotMatch(brokerRow, /This update|Not run yet|Not exported yet/, brokerRow);
         assert.match(brokerRow, /Last sent to Il Conto/);
-        // The bank's row says only that it waits for you.
-        assert.match(await textOf(panel, `#be-src-list li[data-key="${key(bank)}"]`), /Waiting for you to sign in/);
+        // The bank's row says only that it waits for you (the panel redraws it after the state says so).
+        const bankRow = `#be-src-list li[data-key="${key(bank)}"]`;
+        assert.match(await eventually(async () => {
+          const shown = await textOf(panel, bankRow);
+          return shown && /Waiting for you to sign in/.test(shown) && shown;
+        }, 'the bank\'s row never said it waits for the sign-in'), /Waiting for you to sign in/);
         // One count: the pinned line says it, no second line repeats it.
         assert.equal(await eventually(async () => (await textOf(panel, '#be-pinned-text')) === '2 done · 1 to go', 'the pinned bar never counted the two done'), true);
         assert.equal(await textOf(panel, '#be-pinned-counts'), null);
