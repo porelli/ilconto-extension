@@ -1,0 +1,60 @@
+while(1);
+{
+ "actions": [
+  {
+   "id": "904;a",
+   "state": "SUCCESS",
+   "returnValue": {
+    "returnValue": {
+     "totalCount": 1,
+     "count": 1,
+     "isAdminOnly": false,
+     "tableResponse": [
+      {
+       "uniqueIndex": "SYN-CLM-0101",
+       "benefitCode": "HSA",
+       "benefitDescription": "Health spending account",
+       "benefit": "Health spending account",
+       "name": "Synthetic Clinic",
+       "status": "Processed",
+       "patientsName": "SYNTHETIC PATIENT",
+       "relationToCustomer": "SYNTHETIC RELATION",
+       "relationToCustomerCode": "EE",
+       "serviceDate": "2026-11-03",
+       "processeddate": "2026-11-09",
+       "submitted": 40.0,
+       "paid": 40.0,
+       "totalSubmittedAmount": 40.0,
+       "totalEligibleAmount": 40.0,
+       "totalDeductibleAmount": 0.0,
+       "totalPaid": 40.0,
+       "totalPaidToPatient": 40.0,
+       "isEquivalentToTotal": true,
+       "paidTo": "SYNTHETIC PAYEE NAME",
+       "paidToRelationCode": "EE",
+       "paymentMethodCode": "DD",
+       "paymentNumber": "7003",
+       "paymentStatusCode": "PAID",
+       "services": [
+        {
+         "date": "2026-11-03",
+         "serviceDescription": "SYNTHETIC SERVICE DESCRIPTION",
+         "submittedAmount": 40.0,
+         "eligibleAmount": 40.0,
+         "deductibleAmount": 0.0,
+         "paid": 40.0,
+         "paidCode": "P",
+         "drugName": null,
+         "drugIdentification": null,
+         "remarks": []
+        }
+       ]
+      }
+     ]
+    },
+    "cacheable": false
+   }
+  }
+ ],
+ "events": []
+}

@@ -22,7 +22,7 @@ const ADAPTERS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '
 
 const PORTED = {
   x3a: ['bmo', 'ctfs', 'tangerine', 'td-easyweb', 'td-webbroker'],
-  x3b: ['australiansuper', 'bil', 'bitstamp', 'canada-life', 'commbank', 'eurorisparmio', 'ing-au', 'selfwealth', 'ubank', 'vanguard-au'],
+  x3b: ['australiansuper', 'bil', 'bitstamp', 'canada-life', 'canada-life-benefits', 'commbank', 'eurorisparmio', 'ing-au', 'selfwealth', 'ubank', 'vanguard-au'],
   x3c: ['fidelity', 'morgan-stanley', 'wealthsimple'],
   x4: ['aliexpress', 'amazon-ca', 'amazon-com', 'amazon-com-au', 'amazon-de', 'amazon-fr', 'amazon-it', 'costco', 'loblaw'],
 };

@@ -70,6 +70,7 @@
     balances: 'details_output_balances',
     statements: 'details_output_statements',
     grants: 'details_output_grants',
+    claims: 'details_output_claims',
   };
   /** What each output is, in a word, for the summary at the top: each its key. */
   const OUTPUTS_SHORT = {
@@ -80,6 +81,7 @@
     balances: 'details_produces_balances',
     statements: 'details_produces_statements',
     grants: 'details_produces_grants',
+    claims: 'details_produces_claims',
   };
 
   /** What Il Conto tells it it already has, each kind of its `known` the approval's sentence (ADR-1329). */

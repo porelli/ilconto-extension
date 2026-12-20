@@ -1,0 +1,29 @@
+{
+  "manifest_version": 1,
+  "id": "ilconto.canada-life-benefits",
+  "name": "Canada Life benefits",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "maintainer": { "name": "Il Conto contributors" },
+  "institutions": [{ "name": "Canada Life", "domain": "canadalife.com" }],
+  "countries": ["CA"],
+  "hosts": [{ "host": "my.canadalife.com", "purpose": "Your group benefits plans and the claims you made on them" }],
+  "sign_in_url": "https://my.canadalife.com/identity/s/",
+  "third_parties": [
+    { "domain": "cdn.auth0.com", "purpose": "Auth0, Canada Life's sign-in provider: the sign-in page (secureme.canadalife.com) draws with its style sheet and script" }
+  ],
+  "outputs": ["claims"],
+  "capabilities": { "page_script": true },
+  "writes": [
+    {
+      "method": "POST",
+      "url": "https://my.canadalife.com/identity/s/sfsites/aura",
+      "aura_actions": [
+        "apex://MclawClaimHistoryController/ACTION$getPoliciesDetails",
+        "apex://MclawClaimHistoryController/ACTION$getProcesseedClaimList",
+        "apex://MclawClaimHistoryController/ACTION$getInProgressClaimList",
+        "serviceComponent://ui.comm.runtime.components.aura.components.siteforce.qb.QuarterbackController/ACTION$validateRoute"
+      ]
+    }
+  ]
+}

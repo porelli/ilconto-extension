@@ -1,0 +1,40 @@
+{
+  "not_found": "not-found.html",
+  "routes": [
+    {
+      "method": "GET",
+      "url": "https://my.canadalife.com/identity/s/",
+      "file": "home.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://my.canadalife.com/__synthetic/app.js",
+      "file": "app.js"
+    },
+    {
+      "method": "POST",
+      "url": "https://my.canadalife.com/identity/s/sfsites/aura?r=901&aura.ApexAction.execute=1",
+      "file": "policies.aura"
+    },
+    {
+      "method": "POST",
+      "url": "https://my.canadalife.com/identity/s/sfsites/aura?r=902&aura.ApexAction.execute=1",
+      "file": "processed-1.aura"
+    },
+    {
+      "method": "POST",
+      "url": "https://my.canadalife.com/identity/s/sfsites/aura?r=903&aura.ApexAction.execute=1",
+      "file": "in-progress-1.aura"
+    },
+    {
+      "method": "POST",
+      "url": "https://my.canadalife.com/identity/s/sfsites/aura?r=904&aura.ApexAction.execute=1",
+      "file": "processed-2.aura"
+    },
+    {
+      "method": "POST",
+      "url": "https://my.canadalife.com/identity/s/sfsites/aura?r=905&aura.ApexAction.execute=1",
+      "file": "in-progress-2.aura"
+    }
+  ]
+}

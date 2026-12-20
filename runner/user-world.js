@@ -22,7 +22,7 @@
 })(globalThis, () => {
   'use strict';
 
-  const OUTPUTS = ['accounts', 'transactions', 'investments', 'receipts', 'balances', 'statements', 'grants'];
+  const OUTPUTS = ['accounts', 'transactions', 'investments', 'receipts', 'balances', 'statements', 'grants', 'claims'];
   const GIVEN = ['DOMParser', 'URL', 'URLSearchParams', 'TextEncoder', 'TextDecoder', 'Date', 'Math'];
 
   /** A copy as JSON, read once: what is sent is what was checked. */

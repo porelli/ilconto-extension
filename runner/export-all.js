@@ -184,6 +184,8 @@
     // `GET /api/v1/import/known`'s receipts with their purchase day (`date`, YYYY-MM-DD): where a store's
     // first export starts (a week before the newest); without it, a week before the newest `imported_at`.
     knownDates: 'import.known.dates',
+    // `POST /api/v1/import/claims`: an adapter's benefit claims (Il Conto's ADR-1393).
+    claims: 'import.claims',
   };
 
   /** A day, YYYY-MM-DD, that is one. */
@@ -208,7 +210,7 @@
   }
 
   /** The outputs a run's count of rows adds up (its accounts are not rows), as the sources page counts them. */
-  const ROWS = ['transactions', 'investments', 'balances', 'grants', 'receipts'];
+  const ROWS = ['transactions', 'investments', 'balances', 'grants', 'receipts', 'claims'];
   /** The most of an adapter's progress message a source's line shows. */
   const MESSAGE_CHARS = 200;
   /** What an adapter's progress may say it waits for the person to do in the run's tab (`needs_you`). */
@@ -454,6 +456,9 @@
   };
   const GRANT_KEYS = ['grants_added', 'grants_updated', 'tranches_added', 'tranches_updated', 'tranches_unchanged', 'tranches_missing', 'invalid', 'unmapped_accounts'];
   const RECEIPT_KEYS = ['added', 'updated', 'unchanged', 'edited_here', 'not_yours', 'held', 'refused'];
+  const CLAIM_KEYS = ['added', 'updated', 'unchanged', 'resized', 'invalid'];
+  /** The most claims Il Conto takes in one request (ADR-1393): more go in several. */
+  const CLAIMS_MOST = 5000;
 
   /** What Il Conto's review batch did with its rows (ADR-1051), each kind counted. */
   const COUNT_KEYS = ['new', 'matched', 'filled_in', 'duplicates', 'refused', 'unmapped', 'waiting'];
@@ -534,6 +539,10 @@
       if (rc.held) more.push(I18n.codedPlural('run_sent_receipts_held', rc.held));
       if (rc.refused) more.push(I18n.codedPlural('run_sent_receipts_refused', rc.refused));
       parts.push(more.length === 0 ? line : I18n.list([line, ...more], 'run_list_comma'));
+    }
+    if (sent.claims) {
+      const c = sent.claims;
+      parts.push(I18n.coded(c.invalid ? 'run_sent_claims_invalid' : 'run_sent_claims', { added: c.added, updated: c.updated, unchanged: c.unchanged, invalid: c.invalid }));
     }
     if (typeof sent.network === 'string' && sent.network.startsWith('not kept')) {
       parts.push(I18n.coded('run_sent_network_not_kept', { why: sent.network_why || sent.network.slice('not kept: '.length) }));
@@ -949,7 +958,7 @@
     }
 
     /** Whether Il Conto took something of a run: a batch of its records (kept or held for review), its grants or receipts. */
-    const took = (sent) => sent.records !== null || sent.grants !== null || sent.receipts !== null;
+    const took = (sent) => sent.records !== null || sent.grants !== null || sent.receipts !== null || Boolean(sent.claims);
 
     /**
      * Adapter `adapter` ({kind, id}; `about`, the run's {id, version})
@@ -1029,6 +1038,9 @@
       const network = full === null || takes.includes(CAPABILITIES.blockedWrites)
         ? full
         : { ...full, blocked: full.blocked.map(({ blocked_writes: _drop, ...host }) => host) };
+      // Claims only to a server that takes them (ADR-1393): else nothing goes, and the run waits to be sent again.
+      const { claims = [] } = report.outputs;
+      if (claims.length > 0 && !takes.includes(CAPABILITIES.claims)) throw new ExportError('claims_not_taken', I18n.coded('error_claims_not_taken', { n: claims.length }));
       const sent = { records: null, balances: 0, refused: [], review_run_ids: [], run_ids: [], source_run_ids: [], grants: null, receipts: null, network: network === null ? 'none' : null };
       /**
        * `body` sent by `post` with the run's report while nothing kept or
@@ -1087,6 +1099,12 @@
         const imported = await reported(env.server.grants, { rows: grants, provenance, run_source: runSource, ...from });
         sent.grants = {};
         add(sent.grants, imported, GRANT_KEYS);
+      }
+      // Benefit claims, as grants go (the report with the first, if nothing kept it yet).
+      for (let i = 0; i < claims.length; i += CLAIMS_MOST) {
+        const imported = await reported(env.server.claims, { rows: claims.slice(i, i + CLAIMS_MOST), provenance, run_source: runSource, ...from });
+        sent.claims ||= {};
+        add(sent.claims, imported, CLAIM_KEYS);
       }
       const query = {
         run_source: runSource,

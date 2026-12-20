@@ -207,6 +207,7 @@ test("the import API's routes, with the access token; refreshed when it is near 
       sent.push(['grants', JSON.parse(r.init.body)]);
       return [200, { grants_added: 1 }];
     },
+    'POST /api/v1/import/claims': (r) => [200, { run_id: 'run-claims', added: JSON.parse(r.init.body).rows.length }],
     'POST /api/v1/import/receipts': (r) => {
       sent.push(['receipts', r.init.body, r.init.headers['content-type']]);
       return [200, { added: 1 }];
@@ -220,6 +221,7 @@ test("the import API's routes, with the access token; refreshed when it is near 
   assert.deepEqual(sent.at(-1), ['batch', 'Bearer ilca_1', { records: [] }]);
   assert.deepEqual(await w.conn.grants({ rows: [{ grant_id: 'G' }], run_source: 'plugin_x' }), { grants_added: 1 });
   assert.deepEqual(sent.at(-1), ['grants', { rows: [{ grant_id: 'G' }], run_source: 'plugin_x' }]);
+  assert.deepEqual(await w.conn.claims({ rows: [{ canonical_id: 'SYN-1' }] }), { run_id: 'run-claims', added: 1 });
   // A receipts file's provenance goes in its query (the file stays as it is); what is left out isn't sent.
   assert.deepEqual(await w.conn.receipts('{"format":"ilconto.receipts"}', { run_source: 'plugin_x', adapter_id: 'a b', with_run: null, adapter_review: undefined }), { added: 1 });
   assert.equal(w.requests.at(-1).url, `${BASE}/api/v1/import/receipts?run_source=plugin_x&adapter_id=a+b`);

@@ -2042,6 +2042,9 @@
   "catalogue_output_balances": {
     "message": "saldos"
   },
+  "catalogue_output_claims": {
+    "message": "pedidos de reembolso"
+  },
   "catalogue_output_grants": {
     "message": "concessões de ações"
   },
@@ -2846,6 +2849,9 @@
   "details_output_balances": {
     "message": "Saldos"
   },
+  "details_output_claims": {
+    "message": "Pedidos de reembolso: o que foi pedido, coberto e reembolsado"
+  },
   "details_output_grants": {
     "message": "Concessões de ações e a aquisição (vesting) delas"
   },
@@ -2894,6 +2900,9 @@
   },
   "details_produces_balances": {
     "message": "saldos"
+  },
+  "details_produces_claims": {
+    "message": "pedidos de reembolso"
   },
   "details_produces_grants": {
     "message": "concessões de ações"
@@ -3426,6 +3435,14 @@
       },
       "why": {
         "content": "$2"
+      }
+    }
+  },
+  "error_claims_not_taken": {
+    "message": "Seu Il Conto ainda não aceita pedidos de reembolso ($n$ lidos): atualize-o e envie-os de novo",
+    "placeholders": {
+      "n": {
+        "content": "$1"
       }
     }
   },
@@ -5293,6 +5310,37 @@
       }
     }
   },
+  "run_sent_claims": {
+    "message": "pedidos de reembolso: $added$ adicionados, $updated$ atualizados, $unchanged$ inalterados",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unchanged": {
+        "content": "$3"
+      }
+    }
+  },
+  "run_sent_claims_invalid": {
+    "message": "pedidos de reembolso: $added$ adicionados, $updated$ atualizados, $unchanged$ inalterados, $invalid$ recusados",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unchanged": {
+        "content": "$3"
+      },
+      "invalid": {
+        "content": "$4"
+      }
+    }
+  },
   "run_sent_duplicates": {
     "message": "$n$ já importadas",
     "placeholders": {
@@ -5742,6 +5790,9 @@
   },
   "sources_add_type_bank": {
     "message": "Bancos"
+  },
+  "sources_add_type_benefits": {
+    "message": "Planos de saúde"
   },
   "sources_add_type_card": {
     "message": "Cartões de crédito"

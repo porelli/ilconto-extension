@@ -2042,6 +2042,9 @@
   "catalogue_output_balances": {
     "message": "soldes"
   },
+  "catalogue_output_claims": {
+    "message": "demandes de règlement"
+  },
   "catalogue_output_grants": {
     "message": "attributions d’actions"
   },
@@ -2846,6 +2849,9 @@
   "details_output_balances": {
     "message": "Soldes"
   },
+  "details_output_claims": {
+    "message": "Demandes de règlement : ce qui a été demandé, couvert et remboursé"
+  },
   "details_output_grants": {
     "message": "Attributions d’actions et leur acquisition"
   },
@@ -2894,6 +2900,9 @@
   },
   "details_produces_balances": {
     "message": "soldes"
+  },
+  "details_produces_claims": {
+    "message": "demandes de règlement"
   },
   "details_produces_grants": {
     "message": "attributions d’actions"
@@ -3426,6 +3435,14 @@
       },
       "why": {
         "content": "$2"
+      }
+    }
+  },
+  "error_claims_not_taken": {
+    "message": "Votre Il Conto ne prend pas encore les demandes de règlement ($n$ lues) : mettez-le à jour, puis renvoyez-les",
+    "placeholders": {
+      "n": {
+        "content": "$1"
       }
     }
   },
@@ -5293,6 +5310,37 @@
       }
     }
   },
+  "run_sent_claims": {
+    "message": "demandes de règlement : $added$ ajoutées, $updated$ mises à jour, $unchanged$ inchangées",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unchanged": {
+        "content": "$3"
+      }
+    }
+  },
+  "run_sent_claims_invalid": {
+    "message": "demandes de règlement : $added$ ajoutées, $updated$ mises à jour, $unchanged$ inchangées, $invalid$ refusées",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unchanged": {
+        "content": "$3"
+      },
+      "invalid": {
+        "content": "$4"
+      }
+    }
+  },
   "run_sent_duplicates": {
     "message": "$n$ déjà importées",
     "placeholders": {
@@ -5742,6 +5790,9 @@
   },
   "sources_add_type_bank": {
     "message": "Banques"
+  },
+  "sources_add_type_benefits": {
+    "message": "Assurances collectives"
   },
   "sources_add_type_card": {
     "message": "Cartes de crédit"

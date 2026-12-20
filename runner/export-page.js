@@ -79,7 +79,7 @@
   /** Why "Add sources" ticks an adapter (ADR-1350), its words' key (runner/add-sources-ui.js). */
   const { WHY } = AddSources;
   /** The outputs a run's count of rows adds up (its accounts are not rows). */
-  const ROWS = ['transactions', 'investments', 'balances', 'grants', 'receipts'];
+  const ROWS = ['transactions', 'investments', 'balances', 'grants', 'receipts', 'claims'];
 
   /** The words of a language (`t`), English when none is given. */
   const english = () => I18n.words(I18n.BASE);
