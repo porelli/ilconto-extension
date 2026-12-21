@@ -133,7 +133,8 @@ for (const name of BROWSERS) {
         assert.ok(seen.every((n) => n <= 1), 'one source runs at a time');
         assert.equal(ilconto.sent('/api/v1/import/review-batches').length, 2, 'the bank and the broker');
         assert.equal(ilconto.sent('/api/v1/import/receipts').length, 1, 'the store');
-        const saved = await until(() => world.browser.evaluate(panel, 'window.__saved.length >= 5 && window.__saved'));
+        // Every source's files, the store's last (a bank read from its start saves several).
+        const saved = await until(() => world.browser.evaluate(panel, "window.__saved.some((f) => /^example-example-store-.*receipts\\.json$/.test(f)) && window.__saved"));
         assert.ok(saved.some((f) => /^example-example-bank-\d{4}-\d\d-\d\d-transactions\.csv$/.test(f)), JSON.stringify(saved));
         assert.ok(saved.some((f) => /^example-example-store-\d{4}-\d\d-\d\d-receipts\.json$/.test(f)), JSON.stringify(saved));
         // Each line says how its last run ended now, none running.
