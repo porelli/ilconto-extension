@@ -961,8 +961,8 @@ decision 32 is there to avoid. The designer's calls, by decisions 30 and 32.
      the tab, before the banner shows. Whether the operator's click came before the capture
      listened is not known (a hypothesis); the browser tests show a click the moment the strip
      shows is captured, by `fetch` and by XHR, on a route change with no load.
-   - **The banner asks, with the seconds left.** A header still missing 3 s
-     (`OWN_TAB_LATE_MS`) after the run first asked: the strip says "Open any account in this
+   - **The banner asks, with the seconds left.** A header the run asks for that the capture
+     doesn't hold yet (`OWN_TAB_LATE_MS`, 0: one it holds answers first): the strip says "Open any account in this
      tab now: Il Conto is waiting for <name>'s page to send your session.", with the seconds
      left in the capture's wait (`deadline()`), told again each second in place (not read out
      each time), and the run's own words again once no header waits. The run's log says so.

@@ -1044,7 +1044,7 @@ test("in the person's own tab the capture listens before the banner shows; a lat
   const done = await report;
   assert.equal(done.result.outcome, 'complete');
   assert.equal(done.own_tab, 9, 'the report names the tab it ran in');
-  assert.deepEqual(done.logs, ['Your tab: no captured header came within 3 s, so its banner asked you to open any account there.']);
+  assert.deepEqual(done.logs, ['Your tab: no captured header had come yet, so its banner asked you to open any account there, with the seconds left.']);
   assert.ok(!world.calls.some((c) => c[0] === 'reload'), 'never loaded again');
   assert.ok(world.calls.some((c) => c[0] === 'every-stop'));
   // The wait running out gives the run's own words back too.

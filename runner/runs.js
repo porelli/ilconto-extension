@@ -98,9 +98,10 @@
   /**
    * How long a run in the person's own tab waits for a captured header
    * before its banner asks the person to open an account, with the seconds
-   * left (ADR-1002 decision 39).
+   * left (ADR-1002 decision 39): none, but a header the capture already
+   * holds answers first, and then the banner doesn't change.
    */
-  const OWN_TAB_LATE_MS = 3000;
+  const OWN_TAB_LATE_MS = 0;
   /** How often that banner's seconds left are told again. */
   const COUNTDOWN_MS = 1000;
   /** What stops a check run, in words (ADR-1185 decision 4). */
@@ -548,7 +549,7 @@
         counting = false;
         stop();
       });
-      logged(run, `Your tab: no captured header came within ${OWN_TAB_LATE_MS / 1000} s, so its banner asked you to open any account there.`);
+      logged(run, 'Your tab: no captured header had come yet, so its banner asked you to open any account there, with the seconds left.');
     }
 
     /** How many bytes `base64` holds. */
