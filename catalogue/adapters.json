@@ -2366,6 +2366,17 @@
       },
       "changes": [
         {
+          "version": "1.2.2",
+          "summary": {
+            "en": "Cash and fees a monthly statement and the activity feed both list are sent once, as the feed gives them: a statement's transfer or reimbursement the feed already gave, and a month's management fee, no longer come in twice. The log counts the statement lines left out.",
+            "fr": "Les mouvements et les frais qu'un relevé mensuel et le fil d'activité indiquent tous deux sont envoyés une seule fois, tels que le fil les donne : un virement ou un remboursement du relevé que le fil avait déjà donné, et les frais de gestion d'un mois, n'arrivent plus en double. Le journal compte les lignes du relevé laissées de côté.",
+            "it": "Movimenti e commissioni che un estratto conto mensile e il flusso delle attività riportano entrambi vengono inviati una volta sola, come li dà il flusso: un trasferimento o un rimborso dell’estratto che il flusso aveva già dato, e la commissione di gestione di un mese, non arrivano più due volte. Il registro conta le righe dell’estratto lasciate fuori.",
+            "de": "Buchungen und Gebühren, die ein Monatsauszug und der Aktivitäten-Feed beide aufführen, werden einmal gesendet, so wie der Feed sie liefert: eine Überweisung oder Erstattung des Auszugs, die der Feed schon geliefert hat, und die Verwaltungsgebühr eines Monats kommen nicht mehr doppelt an. Das Protokoll zählt die weggelassenen Zeilen des Auszugs.",
+            "es": "Los movimientos y las comisiones que un extracto mensual y el feed de actividad incluyen a la vez se envían una sola vez, tal como los da el feed: una transferencia o un reembolso del extracto que el feed ya había dado, y la comisión de gestión de un mes, ya no llegan dos veces. El registro cuenta las líneas del extracto que se dejan fuera.",
+            "pt": "Movimentos e taxas que um extrato mensal e o feed de atividades listam ao mesmo tempo são enviados uma vez só, como o feed os dá: uma transferência ou um reembolso do extrato que o feed já tinha dado, e a taxa de administração de um mês, não chegam mais em dobro. O registro conta as linhas do extrato deixadas de fora."
+          }
+        },
+        {
           "version": "1.2.1",
           "summary": {
             "en": "A run no longer stops because Wealthsimple's own text or ids named your sign-in's identity: it is cut out of what is sent, and the log says which fields held it.",

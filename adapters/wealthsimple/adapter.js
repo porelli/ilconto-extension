@@ -9,7 +9,9 @@
 // feed's units the statements don't list and a subdivision's parts. An
 // activity it can't make an investment line of stays a cash line and is
 // counted: in the log, and as its account's failure when it moved units.
-// Only GraphQL queries are sent (the one declared write).
+// What a statement and the feed both list (cash, or a month's fee) goes out
+// once, as the feed gives it; the statement's lines left out are counted in
+// the log. Only GraphQL queries are sent (the one declared write).
 
 // Il Conto takes a source of [a-z0-9_-] only. The feed's rows and the
 // cashback keep the content script's sources (content/wealthsimple.js
@@ -349,6 +351,28 @@ function statementLists(data, own) {
 const UNIT_KINDS = new Set(["buy", "sell", "transfer_in", "transfer_out", "split"]);
 const daysApart = (a, b) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86400000;
 
+// How many days apart a statement may date what the feed lists: the
+// statement dates a transfer the day it was sent and the feed the day it
+// arrived, and a month's fee is the statement's on the month's last day
+// and the feed's on the next month's first (or the Monday after).
+const STATEMENT_LAG_DAYS = 3;
+
+/**
+ * The statement's line (one of `twins`, each taken once) that is the feed's
+ * `item`: of its account, its kind (`cash`, or a `fee`) and its amount,
+ * dated within STATEMENT_LAG_DAYS of it, the nearest first. Its cash or its
+ * fee then goes out once, as the feed gives it: the id and wording earlier
+ * runs sent, before the month had a statement.
+ */
+function twinOf(twins, kind, item) {
+  const near = twins.filter((t) => !t.taken && t.kind === kind && t.item.account_id === item.account_id
+    && t.item.amount === item.amount && daysApart(t.item.date, item.date) <= STATEMENT_LAG_DAYS);
+  near.sort((a, b) => daysApart(a.item.date, item.date) - daysApart(b.item.date, item.date));
+  if (near.length === 0) return null;
+  near[0].taken = true;
+  return near[0];
+}
+
 /**
  * Whether a statement's line (one of `stated`, each used once) is the
  * feed's `line`: the same kind of the same security, the same units (to
@@ -367,6 +391,12 @@ function statedAlready(stated, line) {
 /** `counts` (a Map of names to counts) as `A ×2, B ×1`. */
 const tally = (counts) => [...counts].map(([k, n]) => `${k} ×${n}`).join(", ");
 const count = (counts, key) => counts.set(key, (counts.get(key) || 0) + 1);
+/** One fewer of `key` in `counts`, gone at none. */
+const uncount = (counts, key) => {
+  const n = counts.get(key) - 1;
+  if (n > 0) counts.set(key, n);
+  else counts.delete(key);
+};
 
 /** The first day of each month from `from` (a date) to the month before `today`. */
 function months(from, today) {
@@ -610,6 +640,9 @@ defineAdapter(async (ctx) => {
     const unknown = new Map();
     const cashOnly = new Map();
     const of = (map, id) => map.get(id) || map.set(id, new Map()).get(id);
+    // The statements' cash lines and fees, which the feed may list too
+    // (twinOf), each with the count it added (`counted`, to take back).
+    const twins = [];
     for (const account of open.filter((a) => kind(a.id) === "investment")) {
       const from = ctx.since !== undefined && ctx.since > String(account.createdAt || "") ? ctx.since : account.createdAt;
       const lines = [];
@@ -638,12 +671,16 @@ defineAdapter(async (ctx) => {
             if (line.investment) {
               investments.push(line.investment);
               if (UNIT_KINDS.has(line.investment.investment.kind)) lines.push({ ...line.investment });
+              if (line.investment.investment.kind === "fee") twins.push({ kind: "fee", item: line.investment, code: "FEE", counted: null });
               continue;
             }
             records.push(line.transaction);
-            if (line.unmapped) count(of(unmapped, account.id), `${line.unmapped} in a statement`);
-            else if (line.unknown && line.units) count(of(unknown, account.id), `${line.unknown} in a statement`);
-            else if (line.unknown) count(cashOnly, `${line.unknown} in a statement`);
+            const twin = { kind: "cash", item: line.transaction, code: line.transaction.activity_type || "no code", counted: null };
+            twins.push(twin);
+            if (line.unmapped) twin.counted = [of(unmapped, account.id), `${line.unmapped} in a statement`];
+            else if (line.unknown && line.units) twin.counted = [of(unknown, account.id), `${line.unknown} in a statement`];
+            else if (line.unknown) twin.counted = [cashOnly, `${line.unknown} in a statement`];
+            if (twin.counted) count(...twin.counted);
           }
         }
         last = period;
@@ -658,6 +695,9 @@ defineAdapter(async (ctx) => {
 
     const skipped = new Map();
     let filled = 0;
+    // The statements' lines the feed lists too: left out, the feed's sent.
+    const leftOut = new Set();
+    const twinned = new Map();
     for (const a of feed) {
       if (!posted(a) || !a.canonicalId) {
         count(skipped, a.canonicalId ? String(a.unifiedStatus || a.status || "no status") : "no id");
@@ -679,10 +719,20 @@ defineAdapter(async (ctx) => {
       };
       let line = investment(a, record, symbols);
       if (line && line.subdivision) line = await subdivision(a, record, line.subdivision);
+      // Cash, or a fee, a statement lists too (a month's fee on its last
+      // day, the feed's the next month's first): the feed's goes out, the
+      // statement's line is left out, whichever month it is.
+      const fee = line && line.line && line.line.investment.kind === "fee";
+      const twin = fee ? twinOf(twins, "fee", line.line) : !(line && line.line) ? twinOf(twins, "cash", record) : null;
+      if (twin) {
+        leftOut.add(twin.item);
+        count(twinned, twin.code);
+        if (twin.counted) uncount(...twin.counted);
+      }
       // A stated month: the statement has its cash; the feed adds only the
       // units it lists that the statement doesn't (a managed portfolio's
       // trades, a reinvested dividend's).
-      if (statedUntil.has(a.accountId) && record.date <= statedUntil.get(a.accountId)) {
+      if (!twin && statedUntil.has(a.accountId) && record.date <= statedUntil.get(a.accountId)) {
         if (line && line.line && UNIT_KINDS.has(line.line.investment.kind) && !statedAlready(stated.get(a.accountId), line.line)) {
           investments.push(line.line);
           filled += 1;
@@ -699,10 +749,11 @@ defineAdapter(async (ctx) => {
       else if (line && line.unknown) count(cashOnly, line.unknown);
     }
     const since = ctx.since === undefined ? "" : ctx.since;
-    const kept = [...records, ...cashback].filter((r) => r.date >= since);
-    const activities = investments.filter((r) => r.date >= since);
+    const kept = [...records, ...cashback].filter((r) => r.date >= since && !leftOut.has(r));
+    const activities = investments.filter((r) => r.date >= since && !leftOut.has(r));
     const left = [...skipped.values()].reduce((t, n) => t + n, 0);
     ctx.log(`${kept.length} transactions and ${activities.length} investment activities (${left} not completed or without an id left out${left > 0 ? `: ${tally(skipped)}` : ""})`);
+    if (leftOut.size > 0) ctx.log(`${leftOut.size} monthly statement lines the activity feed gives too, left out (the feed's sent instead): ${tally(twinned)}`);
     if (filled > 0) ctx.log(`${filled} trades and transfers of units the activity feed lists and the monthly statements don't, added from the feed`);
     if (cashOnly.size > 0) ctx.log(`activities of kinds it doesn't map, kept as cash: ${tally(cashOnly)}`);
     for (const id of new Set([...unmapped.keys(), ...unknown.keys()])) {
