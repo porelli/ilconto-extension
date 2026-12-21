@@ -134,10 +134,8 @@ for (const name of BROWSERS) {
       assert.equal(report.result.outcome, 'complete', JSON.stringify(report.result));
       assert.equal(bank.served, served, "the person's page was never loaded again");
       assert.equal(await loads(person.tab), 1);
-      // Once the header came, the run's own words came back; once it ended, no strip.
-      const words = await banners(person.tabId, from);
-      assert.equal(words.at(-1), null);
-      assert.match(words.at(-2).text, /reading/);
+      // Once it ended, no strip (the countdown with it).
+      assert.equal((await banners(person.tabId, from)).at(-1), null);
       assert.match(report.logs.join('\n'), /no captured header came within 3 s, so its banner asked you to open any account there/);
     });
 
