@@ -134,7 +134,6 @@ async function readAccount(ctx, auth, account, number, product, today) {
       registered_type: "au.super",
     };
   });
-  ctx.log(`${account.name}: ${records.length} transactions (${listed.length - rows.length} of zero left out)`);
   const balance = rows.length === 0 ? null : {
     institution_name: FUND,
     account_id: account.account_id,
@@ -143,7 +142,7 @@ async function readAccount(ctx, auth, account, number, product, today) {
     amount: money(running),
     currency: "AUD",
   };
-  return { records, balance, unknown: [...unknown] };
+  return { records, balance, unknown: [...unknown], read: `${records.length} transactions read (${listed.length - rows.length} of zero left out)` };
 }
 
 defineAdapter(async (ctx) => {
@@ -181,6 +180,8 @@ defineAdapter(async (ctx) => {
         continue;
       }
       const kept = read.records.filter((r) => ctx.since === undefined || r.date >= ctx.since);
+      // What it sends, not only what it read: rows before the run's first day are left out.
+      ctx.log(`${account.name}: ${read.read}, ${kept.length} sent ${ctx.since === undefined ? "from its first one" : `since ${ctx.since}`}`);
       if (kept.length > 0) await ctx.output.transactions(kept);
       if (read.balance !== null) await ctx.output.balances(read.balance);
       if (read.unknown.length > 0) {

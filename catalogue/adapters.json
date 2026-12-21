@@ -1171,6 +1171,17 @@
       },
       "changes": [
         {
+          "version": "1.0.1",
+          "summary": {
+            "en": "Its log says how many transactions each account sends and from which day, beside what it read: those before the run's first day are left out.",
+            "fr": "Son journal indique combien d’opérations chaque compte envoie et à partir de quel jour, à côté de ce qu’il a lu : celles d’avant le premier jour de l’exécution sont laissées de côté.",
+            "it": "Il suo registro dice quanti movimenti invia ogni conto e da quale giorno, accanto a ciò che ha letto: quelli prima del primo giorno dell’esecuzione restano fuori.",
+            "de": "Sein Protokoll nennt neben dem Gelesenen, wie viele Buchungen jedes Konto sendet und ab welchem Tag: Die vor dem ersten Tag des Laufs bleiben außen vor.",
+            "es": "Su registro dice cuántos movimientos envía cada cuenta y desde qué día, junto a lo que leyó: los anteriores al primer día de la ejecución quedan fuera.",
+            "pt": "O registro dele diz quantas transações cada conta envia e a partir de qual dia, ao lado do que leu: as anteriores ao primeiro dia da execução ficam de fora."
+          }
+        },
+        {
           "version": "1.0.0",
           "summary": {
             "en": "First version in Il Conto's adapter format.",

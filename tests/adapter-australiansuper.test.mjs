@@ -89,3 +89,15 @@ test('rows of one day keep their ids apart; no rows, no balance; no accounts at 
   assert.match(unnamed.requests[1].url, /view-transactions\/Accumulation\/77\?from_date=2000-01-01&to_date=2026-11-20$/);
   assert.equal(unnamed.outputs.transactions.length, 1);
 });
+
+test("its log says how many it read and how many it sends, since the run's first day", async () => {
+  const rows = [row('FEES', 'Admin fee', -1, '2026-09-01'), row('FEES', 'Nothing', 0, '2026-09-15'), row('CONTRIBUTIONS', 'Salary sacrifice', 5, '2026-10-31'), row('FEES', 'Admin fee', -1, '2026-11-10')];
+  // The rows before its first day are left out: the log says so, not only what it read.
+  const later = await runAdapter(DIR, { since: '2026-10-31', answer: ledger(rows) });
+  assert.equal(later.outputs.transactions.length, 2);
+  assert.ok(later.logs.includes('AustralianSuper Accumulation 3456: 3 transactions read (1 of zero left out), 2 sent since 2026-10-31'), later.logs.join('\n'));
+  const none = await runAdapter(DIR, { since: '2026-12-01', answer: ledger(rows) });
+  assert.ok(none.logs.includes('AustralianSuper Accumulation 3456: 3 transactions read (1 of zero left out), 0 sent since 2026-12-01'), none.logs.join('\n'));
+  const all = await runAdapter(DIR, { since: undefined, answer: ledger(rows) });
+  assert.ok(all.logs.includes('AustralianSuper Accumulation 3456: 3 transactions read (1 of zero left out), 3 sent from its first one'), all.logs.join('\n'));
+});
