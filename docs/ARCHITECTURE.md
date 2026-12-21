@@ -9,7 +9,7 @@ brought up to date for E-4 (2026-11-28).
 
 ## The adapter runner (ADR-1002)
 
-Il Conto's adapters (code adapters and recipes, the X streams' format) run in a tab of the runner's own (a copy of the person's tab, closed when the run ends; the person's own tab, never closed, for an adapter whose folder says `run_in: own_tab` in `extension.json`, ADR-1002 decision 32),
+Il Conto's adapters (code adapters and recipes, the X streams' format) run in a tab of the runner's own (a copy of the person's tab, closed when the run ends; the person's own tab, never closed, for an adapter whose folder says `run_in: own_tab` in `extension.json`, ADR-1002 decision 32; its capture listening before its banner shows, which counts down once a header is late, and Export all's sign-in wait kept in that tab, decision 39),
 under a network guard that holds the whole run:
 
 ```

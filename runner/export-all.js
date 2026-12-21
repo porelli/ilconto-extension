@@ -1652,10 +1652,15 @@
     let wake = () => {};
     const resultOf = (key) => state.results.find((r) => r.key === key);
 
-    /** What the banner and the source's line say while it waits: its name, its place in the export. */
+    /**
+     * What the banner and the source's line say while it waits: its name,
+     * its place in the export; "in this tab" where it waits on the person's
+     * own tab (an adapter that runs there, ADR-1002 decision 39).
+     */
     function waitingWords(key) {
       const result = resultOf(key);
-      return I18n.coded('run_waiting_sign_in', { name: result.name, position: state.results.indexOf(result) + 1, total: state.results.length });
+      const here = waiting.some((w) => w.source.key === key && w.own);
+      return I18n.coded(here ? 'run_waiting_sign_in_here' : 'run_waiting_sign_in', { name: result.name, position: state.results.indexOf(result) + 1, total: state.results.length });
     }
 
     /** The first source waiting: its tab to the front, with its banner. */
@@ -1669,12 +1674,16 @@
     /**
      * Source `source` ended signed out: it waits. Its sign-in page (its
      * manifest's `sign_in_url`, else its page) opens in a tab of the
-     * person's, in front when no other waits before it.
+     * person's, in front when no other waits before it; a run in the
+     * person's own tab (`report.own_tab`, its id) waits on that tab and
+     * opens none, as its site may end the session when a second tab of it
+     * loads (BMO's did, the operator's run of 2026-12-21; ADR-1002 decision 39).
      */
-    async function askSignIn(source, result) {
+    async function askSignIn(source, result, report) {
       const manifest = await manifestOf(source.adapter);
-      const tab = await env.signInTab((manifest && manifest.sign_in_url) || source.url, waiting.length === 0);
-      waiting.push({ source, tabId: tab.id, hosts: manifest.hosts, ended: { status: result.status, reason: result.reason, detail: result.detail }, loaded: false, trying: false, skipped: undefined });
+      const own = report !== undefined && Number.isInteger(report.own_tab);
+      const tab = own ? { id: report.own_tab } : await env.signInTab((manifest && manifest.sign_in_url) || source.url, waiting.length === 0);
+      waiting.push({ source, tabId: tab.id, own, hosts: manifest.hosts, ended: { status: result.status, reason: result.reason, detail: result.detail }, loaded: false, trying: false, skipped: undefined });
       Object.assign(result, { status: 'waiting', reason: 'needs_you', detail: waitingWords(source.key), tab_id: tab.id, waiting: true });
       if (waiting.length === 1) await frontWaiting();
     }
@@ -1704,10 +1713,10 @@
 
     /** Source `source`'s run, waiting for the person when its site signed them out (not "Export now", which runs on their tab). */
     async function runOne(source, destinations, stop) {
-      await exportSource(source, destinations, stop);
+      const report = await exportSource(source, destinations, stop);
       const result = resultOf(source.key);
       if (result.status === 'signed_out' && source.tabId === undefined && !state.stopped) {
-        await askSignIn(source, result);
+        await askSignIn(source, result, report);
         return;
       }
       reportDue(source.key);
@@ -2102,6 +2111,12 @@
       async signIn(key) {
         const source = (await kept()).find((s) => s.key === key);
         if (source === undefined) throw new ExportError('no_source', I18n.coded('error_no_source'));
+        // Waiting on the person's own tab: that tab to the front, never a second one of its site.
+        const own = waiting.find((w) => w.source.key === key && w.own);
+        if (own !== undefined) {
+          await env.front(own.tabId);
+          return;
+        }
         const manifest = await manifestOf(source.adapter);
         await env.openTab((manifest && manifest.sign_in_url) || source.url);
       },

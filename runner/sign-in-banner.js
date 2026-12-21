@@ -12,7 +12,9 @@
 // shows it again on each page the tab loads, and hides it once the source
 // stops waiting. A run in the person's own tab (an adapter that runs there,
 // runner/runs.js) shows it too, with its words only and no button, while
-// the run goes on.
+// the run goes on; while its captured headers are late, with the seconds
+// left in the wait (`countdown`), told again in place every second (not
+// read out each time: only the words around it are the strip's status).
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -29,6 +31,7 @@
       background: #1d3557; color: #fff; font: 15px/1.4 system-ui, sans-serif; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
     .label { font-weight: 600; }
     .text { flex: 1 1 20em; }
+    .countdown { font-weight: 600; font-variant-numeric: tabular-nums; }
     button { font: inherit; min-height: 32px; padding: 4px 12px; border-radius: 4px; border: 1px solid #fff;
       background: #fff; color: #1d3557; cursor: pointer; }
     button.quiet { background: transparent; color: #fff; }
@@ -40,10 +43,15 @@
     const api = root.browser || root.chrome;
     const doc = root.document;
     let host = null;
+    // What it shows now: its words but the countdown, and the countdown's own node.
+    let shown = null;
+    let countdown = null;
 
     function hide() {
       if (host !== null) host.remove();
       host = null;
+      shown = null;
+      countdown = null;
     }
 
     function button(text, what, label, quiet) {
@@ -60,8 +68,17 @@
       return b;
     }
 
-    /** Shows `words` ({lang, label, text, skip, stop, stop_label}; without skip, no button), in place of what it showed. */
+    /**
+     * Shows `words` ({lang, label, text, skip, stop, stop_label, countdown};
+     * without skip, no button), in place of what it showed; the same words
+     * with another countdown only change the countdown.
+     */
     function show(words) {
+      const same = JSON.stringify([words.lang, words.label, words.text, words.skip, words.stop, words.stop_label]);
+      if (host !== null && same === shown && countdown !== null && words.countdown !== undefined) {
+        countdown.textContent = String(words.countdown);
+        return null;
+      }
       hide();
       host = doc.createElement('div');
       host.setAttribute(HOST, '');
@@ -79,10 +96,18 @@
       text.className = 'text';
       text.textContent = String(words.text);
       bar.append(label, text);
+      if (words.countdown !== undefined) {
+        countdown = doc.createElement('span');
+        countdown.className = 'countdown';
+        countdown.setAttribute('aria-live', 'off');
+        countdown.textContent = String(words.countdown);
+        bar.append(countdown);
+      }
       // A run in the person's own tab only says so: no button.
       if (words.skip !== undefined) bar.append(button(String(words.skip), 'skip', null, false), button(String(words.stop), 'stop', String(words.stop_label), true));
       shadow.append(style, bar);
       doc.documentElement.append(host);
+      shown = same;
       return shadow;
     }
 

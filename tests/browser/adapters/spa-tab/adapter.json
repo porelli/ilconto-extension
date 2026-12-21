@@ -1,0 +1,33 @@
+{
+  "manifest_version": 1,
+  "id": "test.spa-tab",
+  "name": "Test: a single-page app run in its own tab",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "maintainer": {
+    "name": "Il Conto contributors"
+  },
+  "institutions": [
+    {
+      "name": "SPA Bank",
+      "domain": "spa.example"
+    }
+  ],
+  "hosts": [
+    "spa.example"
+  ],
+  "sign_in_url": "https://spa.example/login",
+  "outputs": [
+    "accounts"
+  ],
+  "capabilities": {
+    "capture_header": {
+      "headers": [
+        "authorization"
+      ],
+      "hosts": [
+        "spa.example"
+      ]
+    }
+  }
+}

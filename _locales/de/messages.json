@@ -5066,6 +5066,14 @@
       }
     }
   },
+  "run_no_session": {
+    "message": "Die Seite von $name$ hat nichts gesendet, während Il Conto gewartet hat: Öffne irgendeines deiner Konten in deinem $name$-Tab und starte dann erneut.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "run_notice_known_writes": {
     "message": "Ein Teil davon waren Schreibzugriffe, von denen $name$ weiß, dass die Seite sie von sich aus sendet und nicht braucht: Sie bleiben blockiert und haben die Ausführung nicht gestoppt.",
     "placeholders": {
@@ -5097,6 +5105,30 @@
     "message": "Während dieser Ausführung hat etwas auf der Seite versucht, $hosts$ zu erreichen. Es wurde blockiert.",
     "placeholders": {
       "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_open_account_now": {
+    "message": "Öffne jetzt in diesem Tab irgendeines deiner Konten: Il Conto wartet darauf, dass die Seite von $name$ deine Sitzung sendet.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_seconds_left_one": {
+    "message": "Noch $n$ Sekunde",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_seconds_left_other": {
+    "message": "Noch $n$ Sekunden",
+    "placeholders": {
+      "n": {
         "content": "$1"
       }
     }
@@ -5403,6 +5435,20 @@
   },
   "run_waiting_sign_in": {
     "message": "Wartet darauf, dass du dich bei $name$ anmeldest ($position$ von $total$). „Alle exportieren“ macht von selbst weiter, sobald du angemeldet bist.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "position": {
+        "content": "$2"
+      },
+      "total": {
+        "content": "$3"
+      }
+    }
+  },
+  "run_waiting_sign_in_here": {
+    "message": "Melde dich in diesem Tab bei $name$ an ($position$ von $total$). „Alle exportieren“ macht von selbst weiter, sobald du angemeldet bist.",
     "placeholders": {
       "name": {
         "content": "$1"

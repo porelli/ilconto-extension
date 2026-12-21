@@ -321,6 +321,11 @@
         const t = root.IlContoI18n.words();
         return env.banner(tabId, { lang: t.langOf('run_in_your_tab'), label: t('run_banner_label'), text: t('run_in_your_tab', { name }) });
       },
+      // Its captured headers late (ADR-1002 decision 39): "Open any account in this tab now", with the seconds left.
+      async waitBanner(tabId, name, seconds) {
+        const t = root.IlContoI18n.words();
+        return env.banner(tabId, { lang: t.langOf('run_open_account_now'), label: t('run_banner_label'), text: t('run_open_account_now', { name }), countdown: t.plural('run_seconds_left', seconds) });
+      },
       reloadTab,
       navigate: navigateTab,
       openRealm,

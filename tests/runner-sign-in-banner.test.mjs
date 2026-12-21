@@ -86,6 +86,25 @@ test('the sign-in banner: shown with its words in a closed shadow root, again in
     w.say({ ilcontoSignIn: 'show', lang: 'en', label: 'Il Conto', text: 'Il Conto is reading Example Bank in this tab.' });
     assert.deepEqual([w.inside().querySelectorAll('button').length, w.inside().querySelector('.bar').textContent], [0, 'Il ContoIl Conto is reading Example Bank in this tab.']);
     w.say({ ilcontoSignIn: 'hide' });
+    // Its captured headers late: the seconds left, told again in place (the same strip, not read out each time).
+    const LATE = { lang: 'en', label: 'Il Conto', text: 'Open any account in this tab now.' };
+    w.say({ ilcontoSignIn: 'show', ...LATE, countdown: '57 seconds left' });
+    const strip = w.host();
+    const count = w.inside().querySelector('.countdown');
+    assert.deepEqual([count.textContent, count.getAttribute('aria-live'), w.inside().querySelector('.bar').textContent], ['57 seconds left', 'off', 'Il ContoOpen any account in this tab now.57 seconds left']);
+    w.say({ ilcontoSignIn: 'show', ...LATE, countdown: '56 seconds left' });
+    assert.equal(w.host(), strip, 'the same strip');
+    assert.equal(w.inside().querySelector('.countdown'), count);
+    assert.equal(count.textContent, '56 seconds left');
+    // Other words: a strip of its own, with no countdown when none is given.
+    w.say({ ilcontoSignIn: 'show', lang: 'en', label: 'Il Conto', text: 'Il Conto is reading Example Bank in this tab.' });
+    assert.notEqual(w.host(), strip);
+    assert.equal(w.inside().querySelector('.countdown'), null);
+    // The same words without a countdown are shown again whole.
+    const again = w.host();
+    w.say({ ilcontoSignIn: 'show', lang: 'en', label: 'Il Conto', text: 'Il Conto is reading Example Bank in this tab.' });
+    assert.notEqual(w.host(), again);
+    w.say({ ilcontoSignIn: 'hide' });
   } finally {
     w.restore();
   }
