@@ -450,8 +450,8 @@ test("sources: added from the choices with their page, listed with their own act
   await buttons(byId['be-src-list'])['Export everything again from example.example-store'].click();
   assert.equal(byId['be-again'].hidden, false);
   assert.equal(focused.at, byId['be-again-yes']);
-  assert.equal(byId['be-again-text'].textContent, page.againText('example.example-store', '2026-10-01'));
-  assert.match(page.againText('X', null), /^The next export of X reads and sends its whole history again, from as far back as the site goes\. Il Conto drops the rows it already has/);
+  assert.equal(byId['be-again-text'].textContent, page.againText('example.example-store'));
+  assert.match(page.againText('X'), /^The next export of X reads and sends its whole history again, from as far back as the site goes\. Il Conto drops the rows it already has/);
   await byId['be-again-no'].click();
   assert.equal(byId['be-again'].hidden, true);
   assert.equal(api.sent.some((m) => m.action === 'export-source-again'), false);

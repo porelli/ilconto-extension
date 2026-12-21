@@ -380,11 +380,15 @@ for (const name of BROWSERS) {
       } finally {
         await world.browser.closeTab(page);
       }
-      // The next export sends it all again, and says what Il Conto did with each row.
+      // The next export sends it all again, and says what Il Conto did with each row: everything the site gives, the
+      // source's first day aside (ADR-1052, amended 2026-12-21), so the run has no day to read from. Il Conto's
+      // synthetic bank then reads its savings account's current month only (its adapter's own default; the
+      // site scripts here read their whole history).
       const out = await exportAll(world, { ilconto: true, files: false, keys: [key(bankEx)] });
-      assert.equal(out.results[0].status, 'complete');
-      assert.deepEqual(ilconto.sent('/api/v1/import/review-batches').at(-1).records, formats.sourced(bankEx.expected.outputs.transactions, 'plugin_example_example-bank'));
-      const rows = bankEx.expected.outputs.transactions.length;
+      assert.deepEqual([out.results[0].status, out.results[0].reading.since], ['complete', null]);
+      const whole = bankEx.expected.outputs.transactions.filter((t) => t.account_id !== 'sav-3003' || t.date >= '2026-11-01');
+      assert.deepEqual(ilconto.sent('/api/v1/import/review-batches').at(-1).records, formats.sourced(whole, 'plugin_example_example-bank'));
+      const rows = whole.length;
       assert.match(globalThis.IlContoI18n.word('en', out.results[0].sent_line), new RegExp(`^Sent to Il Conto: 0 new, 0 already imported, 0 waiting for review, ${rows} need an account in Il Conto`));
     });
 

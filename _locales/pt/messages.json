@@ -2408,17 +2408,6 @@
       }
     }
   },
-  "details_again_from": {
-    "message": "A próxima exportação de $name$ lê e envia todo o histórico novamente, desde $from$, o dia que você escolheu para a primeira exportação. O Il Conto descarta as linhas que já tem; os arquivos salvos contêm tudo.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      },
-      "from": {
-        "content": "$2"
-      }
-    }
-  },
   "details_again_title": {
     "message": "Exportar tudo novamente?"
   },
@@ -5989,17 +5978,6 @@
     "placeholders": {
       "name": {
         "content": "$1"
-      }
-    }
-  },
-  "sources_again_from": {
-    "message": "A próxima exportação de $name$ lê e envia todo o histórico novamente, desde $from$, o dia que você escolheu para a primeira exportação. O Il Conto descarta as linhas que já tem; os arquivos salvos contêm tudo.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      },
-      "from": {
-        "content": "$2"
       }
     }
   },

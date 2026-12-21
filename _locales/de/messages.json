@@ -2408,17 +2408,6 @@
       }
     }
   },
-  "details_again_from": {
-    "message": "Der nächste Export von $name$ liest und sendet seinen gesamten Verlauf erneut, ab $from$, dem Tag, den du für seinen ersten Export gewählt hast. Il Conto verwirft die Zeilen, die es schon hat; gespeicherte Dateien enthalten alles.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      },
-      "from": {
-        "content": "$2"
-      }
-    }
-  },
   "details_again_title": {
     "message": "Alles erneut exportieren?"
   },
@@ -5989,17 +5978,6 @@
     "placeholders": {
       "name": {
         "content": "$1"
-      }
-    }
-  },
-  "sources_again_from": {
-    "message": "Der nächste Export von $name$ liest und sendet seinen gesamten Verlauf erneut, ab $from$, dem Tag, den du für seinen ersten Export gewählt hast. Il Conto verwirft die Zeilen, die es schon hat; gespeicherte Dateien enthalten alles.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      },
-      "from": {
-        "content": "$2"
       }
     }
   },

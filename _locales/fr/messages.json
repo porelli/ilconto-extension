@@ -2408,17 +2408,6 @@
       }
     }
   },
-  "details_again_from": {
-    "message": "Le prochain export de $name$ relit et renvoie tout son historique, depuis le $from$, le jour choisi pour son premier export. Il Conto écarte les lignes qu’il a déjà ; les fichiers enregistrés contiennent tout.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      },
-      "from": {
-        "content": "$2"
-      }
-    }
-  },
   "details_again_title": {
     "message": "Tout exporter à nouveau ?"
   },
@@ -5989,17 +5978,6 @@
     "placeholders": {
       "name": {
         "content": "$1"
-      }
-    }
-  },
-  "sources_again_from": {
-    "message": "Le prochain export de $name$ relit et renvoie tout son historique, depuis le $from$, le jour choisi pour son premier export. Il Conto écarte les lignes qu’il a déjà ; les fichiers enregistrés contiennent tout.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      },
-      "from": {
-        "content": "$2"
       }
     }
   },

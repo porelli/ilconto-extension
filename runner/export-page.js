@@ -72,8 +72,9 @@
   }
 
   /** What "Export everything again" does to a source, said before the person confirms it (ADR-1052). */
-  function againText(name, from, t = english()) {
-    return from ? t('sources_again_from', { name, from }) : t('sources_again_all', { name });
+  function againText(name, t = english()) {
+    // Everything the site gives, the first day the person chose aside (ADR-1052, amended 2026-12-21).
+    return t('sources_again_all', { name });
   }
 
   /** Where Export all sends (`kept`, the person's last choice, or null), To Il Conto only while `connected`: files when nothing else. */
@@ -569,7 +570,7 @@
     /** "Export everything again": what it does, said, for the person to confirm. */
     function askAgain(source) {
       again = source.key;
-      $('be-again-text').textContent = againText(source.name, source.from, words());
+      $('be-again-text').textContent = againText(source.name, words());
       inWords($('be-again-text'), 'sources_again_all');
       $('be-again').hidden = false;
       $('be-again-yes').focus();

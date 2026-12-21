@@ -481,8 +481,9 @@ test('the page shows the adapter as installed: each section, the code read-only 
 test('"Export everything again" for its export sources: confirmed first, one source at a time', async () => {
   assert.equal(details.lastText({ ilconto: null, files: null }), 'Not exported yet');
   assert.equal(details.lastText({ ilconto: '2026-11-24T10:00:00Z', files: '2026-11-20T10:00:00Z' }), 'Last sent to Il Conto 2026-11-24, saved as files 2026-11-20');
-  assert.match(details.againText('BMO', null), /whole history again, from as far back as the site goes\. Il Conto drops the rows it already has/);
-  assert.match(details.againText('BMO', '2026-01-01'), /from 2026-01-01, the day you chose for its first export/);
+  assert.match(details.againText('BMO'), /whole history again, from as far back as the site goes\. Il Conto drops the rows it already has/);
+  // A first day the person chose is no bound for it (ADR-1052, amended 2026-12-21): not said.
+  assert.doesNotMatch(details.againText('BMO'), /the day you chose/);
   const sources = [
     { key: 'bundled:ilconto.bmo', name: 'BMO', url: 'https://www1.bmo.com/', from: null, last: { ilconto: '2026-11-24T10:00:00Z', files: null } },
     { key: 'bundled:ilconto.td', name: 'TD', url: 'https://td.example/', from: null, last: { ilconto: null, files: null } },
@@ -515,7 +516,7 @@ test('"Export everything again" for its export sources: confirmed first, one sou
   await button.click();
   assert.equal(byId('be-again').hidden, false);
   assert.equal(doc.activeElement, byId('be-again-yes'));
-  assert.equal(text(byId('be-again-text')), details.againText('BMO', null));
+  assert.equal(text(byId('be-again-text')), details.againText('BMO'));
   await byId('be-again-no').click();
   assert.equal(byId('be-again').hidden, true);
   assert.equal(api.sent.some((m) => m.action === 'export-source-again'), false);
