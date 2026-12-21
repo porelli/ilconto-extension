@@ -946,11 +946,11 @@ test("an adapter that runs in the person's own tab: guarded there, told there, n
   const { run, say, report } = await started(world, { adapter: { kind: 'bundled', id: 'test.own' } });
   assert.equal(run.ownTab, true);
   assert.equal(run.tabId, 9);
-  // No copy and no load: the guard on the person's tab, its banner, the capture there, waiting longer.
-  assert.deepEqual(world.calls.slice(0, 6).map(named), ['guard', 'quiet', 'guard-tab', 'banner', 'capture', 'inject']);
+  // No copy and no load: the guard on the person's tab, the capture there (listening before the banner shows), its banner.
+  assert.deepEqual(world.calls.slice(0, 6).map(named), ['guard', 'quiet', 'guard-tab', 'capture', 'banner', 'inject']);
   assert.deepEqual(world.calls[2], ['guard-tab', 9]);
-  assert.deepEqual(world.calls[3], ['banner', 9, 'Test Bank']);
-  assert.equal(world.calls[4][1], 9);
+  assert.deepEqual(world.calls[4], ['banner', 9, 'Test Bank']);
+  assert.equal(world.calls[3][1], 9);
   assert.ok(!world.calls.some((c) => c[0] === 'own' || c[0] === 'reload'));
   // What the person opens from their tab is theirs: never closed.
   world.runner.tabOpened({ id: 71, openerTabId: 9 });
@@ -958,8 +958,8 @@ test("an adapter that runs in the person's own tab: guarded there, told there, n
   assert.equal((await report).result.outcome, 'complete');
   assert.ok(!world.calls.some((c) => c[0] === 'close'), 'no tab closed');
   // The banner goes before the guard does.
-  assert.deepEqual(world.calls.slice(-4).map(named), ['uncapture', 'banner', 'unquiet', 'unguard']);
-  assert.deepEqual(world.calls.at(-3), ['banner', 9, null]);
+  assert.deepEqual(world.calls.slice(-4).map(named), ['banner', 'uncapture', 'unquiet', 'unguard']);
+  assert.deepEqual(world.calls.at(-4), ['banner', 9, null]);
 
   // The person closing their tab ends the run; a banner that can't show stops nothing.
   const second = fakes({ runBanner: async () => { throw new Error('no tab'); } });
@@ -981,6 +981,160 @@ test("an adapter that runs in the person's own tab: guarded there, told there, n
   assert.equal(fourth.runner.current.ownTab, false);
   fourth.timers.at(-1)();
   await scheduled;
+});
+
+/**
+ * A run in the person's own tab whose captured header comes when `arrive()`
+ * is called: the world, its clock (`now`), the countdown's ticks, and the
+ * run started, asked for the header; `summary` what its capture saw.
+ */
+async function lateWorld(over = {}, adapter = 'test.own', summary = null) {
+  const state = { now: 1000, ticks: [] };
+  let arrive;
+  const header = new Promise((resolve) => {
+    arrive = resolve;
+  });
+  const world = fakes({
+    ms: () => state.now,
+    capture: { summaryLine: captureModule.summaryLine, OWN_TAB_WAIT_MS: captureModule.OWN_TAB_WAIT_MS, WAIT_MS: captureModule.WAIT_MS, start: (e, c, tabId, origin, wait) => { world.calls.push(['capture', tabId]); return { captured: () => header, deadline: () => 1000 + wait, holds: () => false, summary: () => summary, stop: () => {} }; } },
+    every: (fn, ms) => {
+      state.ticks.push(fn);
+      world.calls.push(['every', ms]);
+      return () => world.calls.push(['every-stop']);
+    },
+    waitBanner: async (tabId, name, seconds) => world.calls.push(['wait-banner', tabId, name, seconds]),
+    ...over,
+  });
+  const base = world.env.bundled;
+  world.env.bundled = async () => ({
+    ...(await base()),
+    'test.own-sign-in': { manifest: { ...MANIFEST, id: 'test.own-sign-in', sign_in_url: 'https://bank.example/login?lang=en' }, file: 'runner/adapters/test.own.js', page: null, run_in: 'own_tab' },
+  });
+  const going = await started(world, { adapter: { kind: 'bundled', id: adapter } });
+  await going.say({ id: 1, op: 'captured', name: 'authorization', hosts: ['bank.example'] });
+  const late = world.timers.at(-1);
+  return { world, state, arrive: async (value) => { arrive(value); await tick(); }, late: async () => { late(); await tick(); await tick(); }, ...going };
+}
+
+test("in the person's own tab the capture listens before the banner shows; a late header: the banner asks to open an account, with the seconds left, the tab never loaded again (ADR-1002 decision 39)", async () => {
+  const { world, state, arrive, late, say, report, replies } = await lateWorld();
+  // The capture first: the person may click as soon as the banner shows.
+  assert.deepEqual(world.calls.map(named).filter((n) => n === 'capture' || n === 'banner'), ['capture', 'banner']);
+  // A second ask meanwhile waits as the first: nothing more is scheduled.
+  const timers = world.timers.length;
+  await say({ id: 2, op: 'captured', name: 'authorization', hosts: ['bank.example'] });
+  assert.equal(world.timers.length, timers);
+  const from = world.calls.length;
+  state.now = 1000 + runs.OWN_TAB_LATE_MS;
+  await late();
+  const seconds = () => Math.ceil((1000 + captureModule.OWN_TAB_WAIT_MS - state.now) / 1000);
+  assert.deepEqual(world.calls.slice(from), [['wait-banner', 9, 'Test Bank', seconds()], ['every', runs.COUNTDOWN_MS]]);
+  // Each second the countdown again, while the header waits.
+  state.now += 10_000;
+  state.ticks[0]();
+  assert.deepEqual(world.calls.at(-1), ['wait-banner', 9, 'Test Bank', seconds()]);
+  // The page's own call came: the run's own words again, and no more countdown.
+  await arrive('Bearer SYNTHETIC-late');
+  state.ticks[0]();
+  assert.deepEqual(world.calls.at(-1), ['banner', 9, 'Test Bank']);
+  state.ticks[0]();
+  assert.deepEqual(world.calls.at(-1), ['banner', 9, 'Test Bank'], 'told once');
+  assert.deepEqual(replies().filter((r) => r.id === 1), [{ id: 1, ok: true, value: 'Bearer SYNTHETIC-late' }]);
+  await say({ id: 0, op: 'done', result: { outcome: 'complete', refusals: [] } });
+  const done = await report;
+  assert.equal(done.result.outcome, 'complete');
+  assert.equal(done.own_tab, 9, 'the report names the tab it ran in');
+  assert.deepEqual(done.logs, ['Your tab: no captured header came within 3 s, so its banner asked you to open any account there.']);
+  assert.ok(!world.calls.some((c) => c[0] === 'reload'), 'never loaded again');
+  assert.ok(world.calls.some((c) => c[0] === 'every-stop'));
+  // The wait running out gives the run's own words back too.
+  const out = await lateWorld();
+  out.state.now = 1000 + runs.OWN_TAB_LATE_MS;
+  await out.late();
+  out.state.now = 1000 + captureModule.OWN_TAB_WAIT_MS;
+  out.state.ticks[0]();
+  assert.deepEqual(out.world.calls.at(-1), ['banner', 9, 'Test Bank']);
+  await out.arrive(null);
+  await out.say({ id: 0, op: 'done', result: { outcome: 'complete', refusals: [] } });
+  await out.report;
+});
+
+test("in the person's own tab a header that comes in time, or a run that ended, shows no countdown; a copy schedules none", async () => {
+  const quick = await lateWorld();
+  await quick.arrive('Bearer SYNTHETIC-quick');
+  await quick.late();
+  assert.ok(!quick.world.calls.some((c) => c[0] === 'wait-banner'));
+  await quick.say({ id: 0, op: 'done', result: { outcome: 'complete', refusals: [] } });
+  assert.deepEqual((await quick.report).logs, []);
+  // Ended before: its timer goes with it.
+  const ended = await lateWorld({ clearTimeout: (id) => ended.world.calls.push(['clear', id]) });
+  await ended.say({ id: 0, op: 'done', result: { outcome: 'complete', refusals: [] } });
+  await ended.report;
+  assert.ok(ended.world.calls.some((c) => c[0] === 'clear'));
+  await ended.late();
+  assert.ok(!ended.world.calls.some((c) => c[0] === 'wait-banner'));
+  // Ended while the banner went up: the countdown stops at once.
+  const box = {};
+  const racing = await lateWorld({
+    waitBanner: async () => {
+      await box.racing.say({ id: 0, op: 'done', result: { outcome: 'complete', refusals: [] } });
+    },
+  });
+  box.racing = racing;
+  racing.state.now = 1000 + runs.OWN_TAB_LATE_MS;
+  await racing.late();
+  await racing.report;
+  assert.deepEqual(racing.world.calls.filter((c) => c[0] === 'every' || c[0] === 'every-stop').map((c) => c[0]), ['every', 'every-stop']);
+  // A copy loads again anyway: its asks schedule nothing.
+  const copy = fakes();
+  const going = await started(copy, { adapter: { kind: 'bundled', id: 'test.bank' } });
+  const timers = copy.timers.length;
+  await going.say({ id: 1, op: 'captured', name: 'authorization', hosts: ['bank.example'] });
+  assert.equal(copy.timers.length, timers);
+  assert.equal('own_tab' in (await (async () => {
+    await going.say({ id: 0, op: 'done', result: { outcome: 'complete', refusals: [] } });
+    return going.report;
+  })()), false);
+});
+
+test("in the person's own tab, signed out only because the page sent nothing the capture saw: it fails saying to open an account there, no sign-in to wait for", async () => {
+  const NOTHING = { hosts: ['bank.example'], tab: { requests: 0, headers: [] }, workers: { requests: 0, headers: [] } };
+  const end = async (over, adapter, summary, outcome = 'signed_out') => {
+    const w = await lateWorld(over, adapter, summary);
+    await w.arrive(null);
+    await w.say({ id: 0, op: 'done', result: { outcome, reason: "the page sent no session", refusals: [] } });
+    return (await w.report).result;
+  };
+  const none = await end({}, 'test.own', NOTHING);
+  assert.equal(none.outcome, 'failed');
+  assert.equal(none.reason, "Test Bank's page sent nothing while Il Conto waited: open any account in your Test Bank tab, then run again");
+  assert.deepEqual(none.reason_words, { word: 'run_no_session', params: { name: 'Test Bank' } });
+  // Off its sign-in page, likewise.
+  assert.equal((await end({}, 'test.own-sign-in', NOTHING)).outcome, 'failed');
+  // Signed out as it is: the page sent requests, or is on its sign-in page (a tab that can't be read is off it), or nothing was missed.
+  assert.equal((await end({}, 'test.own', { ...NOTHING, tab: { requests: 2, headers: [] } })).outcome, 'signed_out');
+  assert.equal((await end({}, 'test.own', { ...NOTHING, workers: { requests: 1, headers: [] } })).outcome, 'signed_out');
+  assert.equal((await end({ tab: async () => ({ url: 'https://bank.example/login/mfa' }) }, 'test.own-sign-in', NOTHING)).outcome, 'signed_out');
+  assert.equal((await end({}, 'test.own', null)).outcome, 'signed_out');
+  assert.equal((await end({}, 'test.own', NOTHING, 'complete')).outcome, 'complete');
+  const gone = { now: false };
+  const closing = await lateWorld({ tab: async () => { if (gone.now) throw new Error('gone'); return { url: 'https://bank.example/accounts' }; } }, 'test.own-sign-in', NOTHING);
+  await closing.arrive(null);
+  gone.now = true;
+  await closing.say({ id: 0, op: 'done', result: { outcome: 'signed_out', reason: 'no session', refusals: [] } });
+  assert.equal((await closing.report).result.outcome, 'failed');
+  // In a copy: signed out as it is.
+  const copy = fakes({ capture: { summaryLine: captureModule.summaryLine, start: () => ({ captured: async () => null, holds: () => false, summary: () => NOTHING, stop: () => {} }) } });
+  const going = await started(copy, { adapter: { kind: 'bundled', id: 'test.bank' } });
+  await going.say({ id: 0, op: 'done', result: { outcome: 'signed_out', reason: 'no session', refusals: [] } });
+  assert.equal((await going.report).result.outcome, 'signed_out');
+  // Without a capture: as it is.
+  const plain = fakes();
+  const own = plain.env.bundled;
+  plain.env.bundled = async () => ({ ...(await own()), 'test.own-plain': { manifest: { ...PLAIN, id: 'test.own-plain' }, file: 'x.js', page: null, run_in: 'own_tab' } });
+  const p = await started(plain, { adapter: { kind: 'bundled', id: 'test.own-plain' } });
+  await p.say({ id: 0, op: 'done', result: { outcome: 'signed_out', reason: 'no session', refusals: [] } });
+  assert.equal((await p.report).result.outcome, 'signed_out');
 });
 
 test("a tab the copy's page opens as it first loads, before the copy's id is known, and a popup's popup, close with the run", async () => {

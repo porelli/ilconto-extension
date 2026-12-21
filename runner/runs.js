@@ -5,8 +5,9 @@
 // with its session; or a new one at the adapter's page, for a scheduled
 // run), or in the person's own tab for a bundled adapter that says
 // `run_in: own_tab` (ADR-1002 decision 32: guarded for the run, its banner
-// meanwhile, never loaded again nor closed). A run closes only the tabs it
-// opened, never one open when it started (decision 33):
+// meanwhile, never loaded again nor closed; its capture listening before the
+// banner shows, decision 39). A run closes only the tabs it opened, never
+// one open when it started (decision 33):
 //
 // 1. the adapter is resolved and its manifest checked (Il Conto's runtime);
 //    a run where the person paused the extension doesn't start (a scheduled
@@ -16,7 +17,8 @@
 //    exists, WebRTC and the browser's preconnects go off (runner/privacy.js),
 //    then the tab opens under the guard; header capture for an adapter
 //    declaring capture_header, whose page is then loaded again so the page's
-//    own calls send the headers;
+//    own calls send the headers (never in the person's own tab, whose
+//    banner asks for a click once a header is late: see `late`);
 // 3. the agent goes into the tab (runner/agent.js), with the page-world
 //    bridge for an adapter declaring page_script;
 // 4. the adapter runs in a realm of its own (runner/realm.html), and every
@@ -93,6 +95,14 @@
   const BLOCK_WAIT_MS = 1000;
   /** How often a run asks its tab's agent for what the page's timing lists, for the live domains. */
   const PAGE_POLL_MS = 2000;
+  /**
+   * How long a run in the person's own tab waits for a captured header
+   * before its banner asks the person to open an account, with the seconds
+   * left (ADR-1002 decision 39).
+   */
+  const OWN_TAB_LATE_MS = 3000;
+  /** How often that banner's seconds left are told again. */
+  const COUNTDOWN_MS = 1000;
   /** What stops a check run, in words (ADR-1185 decision 4). */
   const STOP_WORDS = { busy: 'build_stop_busy', robot_check: 'build_stop_robot_check', signed_out: 'build_stop_signed_out' };
   /** The recipe runner, wrapped as bundled adapters are (scripts/build-adapters.mjs). */
@@ -151,6 +161,16 @@
     counts: {},
     reason_words: I18n.coded('run_sent_to_host', { host, name }),
   });
+
+  /**
+   * A run in the person's own tab whose page sent nothing while the capture
+   * waited (ADR-1002 decision 39): not signed out, so no sign-in wait; it
+   * fails, saying what to do.
+   */
+  const noSession = (name) => failedRun(
+    `${name}'s page sent nothing while Il Conto waited: open any account in your ${name} tab, then run again`,
+    I18n.coded('run_no_session', { name }),
+  );
 
   /** What a run skipped for the person's pause reports. */
   const SKIPPED = 'paused by you in the extension';
@@ -472,6 +492,65 @@
       return { status: loaded.status, url: doc.url, headers: loaded.headers, html: doc.html };
     }
 
+    /**
+     * A captured header `asked` in the person's own tab: counted while it
+     * waits, and once one has waited OWN_TAB_LATE_MS, the run's `late` step
+     * (once a run).
+     */
+    function waiting(run, asked) {
+      run.waits += 1;
+      let done = false;
+      const settled = () => {
+        done = true;
+        run.waits -= 1;
+      };
+      asked.then(settled, settled);
+      if (run.late) return;
+      run.late = true;
+      const timer = env.setTimeout(() => {
+        if (!done && !run.ended) late(run).catch(() => {});
+      }, OWN_TAB_LATE_MS);
+      run.releases.push(() => env.clearTimeout(timer));
+    }
+
+    /** A line of the run's log, kept with its domains too. */
+    function logged(run, line) {
+      run.logs.push(line);
+      if (run.activity) run.activity.log(line);
+    }
+
+    /**
+     * The person's own tab, whose page sent no captured header within
+     * OWN_TAB_LATE_MS (ADR-1002 decision 39): its banner says "Open any
+     * account in this tab now", with the seconds left in the wait, told
+     * again every COUNTDOWN_MS until no header waits, then the run's own
+     * words again. The tab is never loaded again for it: a new document
+     * of the person's tab is what a site that ends its session in a second
+     * tab may take for one (its sessionStorage is the same in a reload as
+     * in a copy), and BMO's token lives in the page's memory only.
+     */
+    async function late(run) {
+      const name = run.manifest.name;
+      const left = () => Math.max(0, Math.ceil((run.capture.deadline() - env.ms()) / 1000));
+      const show = () => env.waitBanner(run.tabId, name, left()).catch(() => {});
+      let counting = true;
+      const tell = () => {
+        if (!counting) return;
+        if (run.waits > 0 && left() > 0) {
+          show();
+          return;
+        }
+        counting = false;
+        env.runBanner(run.tabId, name).catch(() => {});
+      };
+      await show();
+      await hold(run, async () => env.every(tell, COUNTDOWN_MS), (stop) => {
+        counting = false;
+        stop();
+      });
+      logged(run, `Your tab: no captured header came within ${OWN_TAB_LATE_MS / 1000} s, so its banner asked you to open any account there.`);
+    }
+
     /** How many bytes `base64` holds. */
     const bytesOf = (base64) => atob(String(base64)).length;
 
@@ -611,7 +690,9 @@
           throw new Refusal('header_not_declared', I18n.coded('error_header_path', { name: String(m.name) }));
         }
         if (run.synthetic) return run.synthetic.header(m.name, hosts[0]);
-        return run.capture.captured(m.name, hosts, m.path);
+        const asked = run.capture.captured(m.name, hosts, m.path);
+        if (run.ownTab) waiting(run, asked);
+        return asked;
       },
       async output(run, m) {
         if (!run.manifest.outputs.includes(m.kind) || !Array.isArray(m.items)) {
@@ -732,6 +813,8 @@
         const away = (await awayHost(run)) || stopped || null;
         if (away !== null) result = sentAway(away, run.manifest.name);
       }
+      // Signed out in the person's own tab only because its page sent nothing: said so, no sign-in to wait for.
+      if (run.refusal === null && !run.paused && await sawNoSession(run, result)) result = noSession(run.manifest.name);
       // What the page's own document saw blocked, before the agent goes.
       let page = run.earlier;
       if (run.agentIn) {
@@ -781,7 +864,7 @@
       const { outputs, files, progress, logs } = run;
       const report = run.paused
         ? { adapter: run.about, skipped: { reason: 'paused', message: SKIPPED, words: SKIPPED_WORDS }, result: null, outputs: {}, files: [], progress, logs, notice, network }
-        : { adapter: run.about, result: outcome, outputs, files, progress, logs, notice, network, ...(run.check || run.synthetic ? { stopped: run.stopped || null } : {}) };
+        : { adapter: run.about, result: outcome, outputs, files, progress, logs, notice, network, ...(run.check || run.synthetic ? { stopped: run.stopped || null } : {}), ...(run.ownTab ? { own_tab: run.tabId } : {}) };
       if (notice !== null && env.onNotice) env.onNotice(notice, run.about);
       run.resolve(report);
     }
@@ -870,6 +953,32 @@
       }
     }
 
+    /**
+     * Whether `run`, in the person's own tab, ended signed out only because
+     * its page sent nothing the capture saw (ADR-1002 decision 39): a header
+     * asked for never came, no request to the capture hosts came from the
+     * tab or the site's workers, and the tab isn't on the adapter's sign-in
+     * page. The person isn't signed out there: their page sent nothing yet.
+     */
+    async function sawNoSession(run, result) {
+      if (!run.ownTab || result.outcome !== 'signed_out' || !run.capture) return false;
+      const seen = run.capture.summary();
+      if (seen === null || seen.tab.requests > 0 || seen.workers.requests > 0) return false;
+      return !(await onSignIn(run));
+    }
+
+    /** Whether `run`'s tab is on its adapter's sign-in page (its `sign_in_url`'s origin, under its path). */
+    async function onSignIn(run) {
+      const signIn = run.manifest.sign_in_url;
+      if (typeof signIn !== 'string') return false;
+      try {
+        const [at, page] = [new URL((await env.tab(run.tabId)).url), new URL(signIn)];
+        return at.origin === page.origin && at.pathname.startsWith(page.pathname);
+      } catch {
+        return false;
+      }
+    }
+
     /** Throws `run`'s end as signed out if its tab is off the manifest's hosts now. */
     async function onHosts(run) {
       const away = await awayHost(run);
@@ -937,11 +1046,15 @@
       // Only the tabs the run opened close: never the person's, nor any tab
       // open when it started, whatever the site or the browser says of them.
       const close = (ids) => Promise.all(ids.filter((id) => !run.before.has(id)).map((id) => env.closeTab(id).catch(() => {})));
+      const caps = capabilities(run);
+      const capturing = () => hold(run, () => capture.start(env.captureEnv, caps.capture_header, run.tabId, new URL(url).origin, run.ownTab ? capture.OWN_TAB_WAIT_MS : capture.WAIT_MS), (c) => c.stop());
       if (run.ownTab) {
         // The person's own tab (its page's memory with it), guarded now and
-        // given back when the run ends, open, with the person told meanwhile.
+        // given back when the run ends, open, with the person told meanwhile:
+        // the capture listens first, as the person may click once the banner shows.
         run.tabId = run.from;
         await hold(run, () => run.guard.addTab(run.from), () => {});
+        if (caps.capture_header) run.capture = await capturing();
         await hold(run, () => env.runBanner(run.from, run.manifest.name).catch(() => {}), () => env.runBanner(run.from, null).catch(() => {}));
       } else {
         await env.ownTab(run.from === undefined ? { url } : run.behind ? { from: run.from, behind: true } : { from: run.from }, async (tabId) => {
@@ -953,8 +1066,7 @@
         });
       }
       alive(run);
-      const caps = capabilities(run);
-      if (caps.capture_header) run.capture = await hold(run, () => capture.start(env.captureEnv, caps.capture_header, run.tabId, new URL(url).origin, run.ownTab ? capture.OWN_TAB_WAIT_MS : capture.WAIT_MS), (c) => c.stop());
+      if (caps.capture_header && !run.ownTab) run.capture = await capturing();
       // A local adapter's world (Firefox loads the page again for it), or a
       // fresh load of the page under the capture for captured headers.
       let reloaded = false;
@@ -1070,6 +1182,9 @@
           // What the documents the run's tab left sent requests to (ADR-1228).
           earlier: [],
           bridge: null,
+          // In the person's own tab: the captured headers waiting now, and the late step (`late`).
+          waits: 0,
+          late: false,
           progress: [],
           logs: [],
           refusal: null,
@@ -1183,5 +1298,5 @@
     };
   }
 
-  return { KNOWN_LIMITS, COPY, OWN_TAB, declaredKnown, knownAnswer, RUN_MS, FILES_BYTES, BLOCK_WAIT_MS, PAGE_POLL_MS, RECIPE_FILE, SKIPPED, ABORTED, KNOWN_WRITES, PAGE_WRITES, FAILED_IN_PAGE, writeText, aborted, Refusal, Ended, failedRun, sentAway, noticeOf, bodyOf, hostNames, createRunner };
+  return { KNOWN_LIMITS, COPY, OWN_TAB, OWN_TAB_LATE_MS, COUNTDOWN_MS, declaredKnown, knownAnswer, RUN_MS, FILES_BYTES, BLOCK_WAIT_MS, PAGE_POLL_MS, RECIPE_FILE, SKIPPED, ABORTED, KNOWN_WRITES, PAGE_WRITES, FAILED_IN_PAGE, writeText, aborted, Refusal, Ended, failedRun, sentAway, noSession, noticeOf, bodyOf, hostNames, createRunner };
 });

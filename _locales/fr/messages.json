@@ -5077,6 +5077,14 @@
       }
     }
   },
+  "run_no_session": {
+    "message": "La page de $name$ n’a rien envoyé pendant qu’Il Conto attendait : ouvrez l’un de vos comptes dans votre onglet $name$, puis relancez.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "run_notice_known_writes": {
     "message": "Une partie était des écritures que $name$ sait que la page envoie d’elle-même et dont il n’a pas besoin : elles restent bloquées, et n’ont pas arrêté l’exécution.",
     "placeholders": {
@@ -5108,6 +5116,30 @@
     "message": "Pendant cette exécution, quelque chose sur la page a essayé d’atteindre $hosts$. Cela a été bloqué.",
     "placeholders": {
       "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_open_account_now": {
+    "message": "Ouvrez maintenant l’un de vos comptes dans cet onglet : Il Conto attend que la page de $name$ envoie votre session.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_seconds_left_one": {
+    "message": "$n$ seconde restante",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_seconds_left_other": {
+    "message": "$n$ secondes restantes",
+    "placeholders": {
+      "n": {
         "content": "$1"
       }
     }
@@ -5414,6 +5446,20 @@
   },
   "run_waiting_sign_in": {
     "message": "En attente de votre connexion à $name$ ($position$ sur $total$). Tout exporter reprend tout seul une fois que vous êtes connecté.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "position": {
+        "content": "$2"
+      },
+      "total": {
+        "content": "$3"
+      }
+    }
+  },
+  "run_waiting_sign_in_here": {
+    "message": "Connectez-vous à $name$ dans cet onglet ($position$ sur $total$). Tout exporter reprend tout seul une fois que vous êtes connecté.",
     "placeholders": {
       "name": {
         "content": "$1"

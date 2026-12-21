@@ -662,6 +662,15 @@ test("Export all's sign-in waits (ADR-1351): its tab opened and brought to the f
     }, { frameId: 0 }]);
     await env.runBanner(1, null);
     assert.deepEqual(last(1)[0], ['send', 1, { ilcontoSignIn: 'hide' }, { frameId: 0 }]);
+    // Its captured headers late (ADR-1002 decision 39): open any account there, with the seconds left.
+    for (const [n, left] of [[57, '57 seconds left'], [1, '1 second left']]) {
+      await env.waitBanner(1, 'Example Bank', n);
+      assert.deepEqual(plain(api.calls.filter((c) => c[0] === 'send').at(-1)), ['send', 1, {
+        ilcontoSignIn: 'show', lang: 'en', label: 'Il Conto',
+        text: "Open any account in this tab now: Il Conto is waiting for Example Bank's page to send your session.",
+        countdown: left,
+      }, { frameId: 0 }]);
+    }
     assert.equal(exporterEnv.signInTab, env.signInTab);
     assert.equal(exporterEnv.front, env.front);
     // The tabs' loads and closes, told the exporter.

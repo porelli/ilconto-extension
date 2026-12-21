@@ -5077,6 +5077,14 @@
       }
     }
   },
+  "run_no_session": {
+    "message": "$name$'s page sent nothing while Il Conto waited: open any account in your $name$ tab, then run again.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "run_notice_known_writes": {
     "message": "Some of it was writes $name$ knows the page sends on its own and doesn't need: they stay blocked, and didn't stop the run.",
     "placeholders": {
@@ -5108,6 +5116,30 @@
     "message": "During this run, something on the page tried to reach $hosts$. It was blocked.",
     "placeholders": {
       "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_open_account_now": {
+    "message": "Open any account in this tab now: Il Conto is waiting for $name$'s page to send your session.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_seconds_left_one": {
+    "message": "$n$ second left",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_seconds_left_other": {
+    "message": "$n$ seconds left",
+    "placeholders": {
+      "n": {
         "content": "$1"
       }
     }
@@ -5414,6 +5446,20 @@
   },
   "run_waiting_sign_in": {
     "message": "Waiting for you to sign in to $name$ ($position$ of $total$). Export all carries on by itself once you're in.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "position": {
+        "content": "$2"
+      },
+      "total": {
+        "content": "$3"
+      }
+    }
+  },
+  "run_waiting_sign_in_here": {
+    "message": "Sign in to $name$ in this tab ($position$ of $total$). Export all carries on by itself once you're in.",
     "placeholders": {
       "name": {
         "content": "$1"

@@ -797,8 +797,11 @@ test("capture waits for a header the page hasn't sent yet, until one deadline fr
   };
   const c = capture.start(env, { headers: ['authorization', 'x-xsrf-token'], hosts: ['api.store.example'] }, 4);
   const send = (headers) => api.webRequest.onSendHeaders.fire({ tabId: 4, url: 'https://api.store.example/me', requestHeaders: headers });
+  assert.equal(c.deadline(), null, 'no ask waited yet');
   // The app signs its requests after the page loaded: the ask waits for it.
   const bearer = c.captured('authorization', ['api.store.example']);
+  // The one deadline, from the first ask (the person's own tab counts it down).
+  assert.equal(c.deadline(), 1000 + capture.WAIT_MS);
   const xsrf = c.captured('x-xsrf-token', ['api.store.example']);
   assert.deepEqual([...timers.values()].map((t) => t.ms), [capture.WAIT_MS, capture.WAIT_MS]);
   send([{ name: 'Authorization', value: 'Bearer late' }]);
@@ -807,6 +810,7 @@ test("capture waits for a header the page hasn't sent yet, until one deadline fr
   // A header the app never sends: null at the deadline, which later asks share.
   now += 4000;
   const other = c.captured('x-xsrf-token', ['api.store.example']);
+  assert.equal(c.deadline(), 1000 + capture.WAIT_MS, 'later asks share it');
   assert.deepEqual([...timers.values()].map((t) => t.ms), [capture.WAIT_MS, capture.WAIT_MS - 4000]);
   for (const t of [...timers.values()]) t.fn();
   assert.equal(await xsrf, null);

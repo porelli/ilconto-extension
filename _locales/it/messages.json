@@ -5077,6 +5077,14 @@
       }
     }
   },
+  "run_no_session": {
+    "message": "La pagina di $name$ non ha inviato nulla mentre Il Conto aspettava: apri uno qualsiasi dei tuoi conti nella scheda di $name$, poi esegui di nuovo.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "run_notice_known_writes": {
     "message": "In parte si trattava di scritture che $name$ sa che la pagina invia da sola e di cui non ha bisogno: restano bloccate, e non hanno fermato l’esecuzione.",
     "placeholders": {
@@ -5108,6 +5116,30 @@
     "message": "Durante questa esecuzione, qualcosa nella pagina ha provato a raggiungere $hosts$. È stato bloccato.",
     "placeholders": {
       "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_open_account_now": {
+    "message": "Apri ora uno qualsiasi dei tuoi conti in questa scheda: Il Conto aspetta che la pagina di $name$ invii la tua sessione.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_seconds_left_one": {
+    "message": "$n$ secondo rimasto",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_seconds_left_other": {
+    "message": "$n$ secondi rimasti",
+    "placeholders": {
+      "n": {
         "content": "$1"
       }
     }
@@ -5414,6 +5446,20 @@
   },
   "run_waiting_sign_in": {
     "message": "In attesa che tu acceda a $name$ ($position$ di $total$). Esporta tutto riprende da solo appena sei dentro.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "position": {
+        "content": "$2"
+      },
+      "total": {
+        "content": "$3"
+      }
+    }
+  },
+  "run_waiting_sign_in_here": {
+    "message": "Accedi a $name$ in questa scheda ($position$ di $total$). Esporta tutto riprende da solo appena sei dentro.",
     "placeholders": {
       "name": {
         "content": "$1"

@@ -5077,6 +5077,14 @@
       }
     }
   },
+  "run_no_session": {
+    "message": "La página de $name$ no envió nada mientras Il Conto esperaba: abre cualquiera de tus cuentas en tu pestaña de $name$ y vuelve a ejecutar.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "run_notice_known_writes": {
     "message": "Una parte eran escrituras que $name$ sabe que la página envía por su cuenta y que no necesita: siguen bloqueadas y no detuvieron la ejecución.",
     "placeholders": {
@@ -5108,6 +5116,30 @@
     "message": "Durante esta ejecución, algo en la página intentó llegar a $hosts$. Se bloqueó.",
     "placeholders": {
       "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_open_account_now": {
+    "message": "Abre ahora cualquiera de tus cuentas en esta pestaña: Il Conto espera a que la página de $name$ envíe tu sesión.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_seconds_left_one": {
+    "message": "Queda $n$ segundo",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_seconds_left_other": {
+    "message": "Quedan $n$ segundos",
+    "placeholders": {
+      "n": {
         "content": "$1"
       }
     }
@@ -5414,6 +5446,20 @@
   },
   "run_waiting_sign_in": {
     "message": "Esperando a que inicies sesión en $name$ ($position$ de $total$). Exportar todo sigue solo en cuanto entres.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "position": {
+        "content": "$2"
+      },
+      "total": {
+        "content": "$3"
+      }
+    }
+  },
+  "run_waiting_sign_in_here": {
+    "message": "Inicia sesión en $name$ en esta pestaña ($position$ de $total$). Exportar todo sigue solo en cuanto entres.",
     "placeholders": {
       "name": {
         "content": "$1"

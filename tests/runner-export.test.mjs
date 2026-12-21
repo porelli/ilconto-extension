@@ -1536,6 +1536,40 @@ test('signed out, a source waits for the person (ADR-1351): its sign-in page in 
   }
 });
 
+test("signed out in the person's own tab (ADR-1002 decision 39): it waits on that tab, opening none, its banner saying to sign in there, and \"Sign in\" brings that tab to the front", async () => {
+  let tries = 0;
+  const w = world({
+    ends: {
+      'example.example-bank': (r) => {
+        tries += 1;
+        // Run in the person's tab 7, as an adapter that runs there: signed out, then signed in.
+        return { ...reportOf(r.adapter, tries < 2 ? 'signed_out' : 'complete'), own_tab: 7 };
+      },
+    },
+  });
+  await withSources(w, ['example.example-bank']);
+  w.env.tabs = async () => [{ id: 7, url: 'https://bank.example/accounts' }];
+  await w.exporter.start({ files: true });
+  await until(() => w.exporter.state().results[0].waiting === true);
+  const [bank] = w.exporter.state().results;
+  assert.deepEqual([bank.status, bank.tab_id, en(bank.detail)], ['waiting', 7, "Sign in to Example Bank in this tab (1 of 1). Export all carries on by itself once you're in."]);
+  assert.deepEqual(w.signIns, [], 'no tab opened');
+  assert.deepEqual(w.fronted, [7]);
+  assert.deepEqual(w.banners, [[7, en(bank.detail)]]);
+  // "Sign in": that tab to the front, never another of its site.
+  await w.exporter.signIn('bundled:example.example-bank');
+  assert.deepEqual([w.opened, w.fronted], [[], [7, 7]]);
+  // Signed in there: its next load tries again, in that tab, and reads.
+  w.exporter.tabLoaded(7, 'https://bank.example/accounts');
+  await w.exporter.settled();
+  assert.equal(w.runs.at(-1).tabId, 7);
+  assert.deepEqual(w.exporter.state().results.map((r) => r.status), ['complete']);
+  assert.deepEqual(w.banners.at(-1), [7, null]);
+  // Not waiting: "Sign in" opens its page as before.
+  await w.exporter.signIn('bundled:example.example-bank');
+  assert.deepEqual(w.opened, ['https://bank.example/accounts']);
+});
+
 test('waiting sources (ADR-1351): the second waits behind the first, Skip and a closed tab skip them, the banner\'s buttons are heard only from their tabs, Stop skips what is left', async () => {
   const w = world({ ends: { 'example.example-bank': (r) => reportOf(r.adapter, 'signed_out'), 'example.example-broker': (r) => reportOf(r.adapter, 'signed_out') } });
   await withSources(w);

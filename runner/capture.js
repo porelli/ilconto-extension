@@ -10,7 +10,8 @@
 // The run's tab loads its page again for the capture, and a single-page app
 // sends its signed-in requests after the load: a header not seen yet is
 // waited for, up to WAIT_MS from the run's first ask (ADR-1003), and the
-// asks after that one wait only until the same deadline.
+// asks after that one wait only until the same deadline (`deadline`, which
+// the person's own tab counts down in its banner, runner/runs.js).
 //
 // What it saw is counted for the run's log when a header never came
 // (`summary`, ADR-1002 decision 30): the requests to the capture hosts from
@@ -33,9 +34,10 @@
   /** How long the page has, from the run's first ask, to send a header. */
   const WAIT_MS = 15_000;
   /**
-   * How long in the person's own tab (runner/runs.js), which isn't loaded
-   * again: the page's next request may wait for the person to open a page
-   * of it, as its banner asks.
+   * How long in the person's own tab (runner/runs.js), which is loaded again
+   * only once a header is late (ADR-1002 decision 39), and not at all on its
+   * sign-in page or with a form being filled in: the page's next request may
+   * wait for the person to open a page of it, as its banner asks.
    */
   const OWN_TAB_WAIT_MS = 60_000;
 
@@ -167,6 +169,8 @@
           waiter.timer = env.setTimeout(() => settle(waiter, null), left);
         });
       },
+      /** When the asks' wait ends (epoch ms), or null before the first ask that waited. */
+      deadline: () => deadline,
       /**
        * What the capture saw, once a header asked for never came (else
        * null): the requests to its hosts from the run's tab and from the

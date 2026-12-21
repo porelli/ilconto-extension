@@ -797,7 +797,8 @@ signed-in BMO tab): BMO's page in the run's copy said at once "Your session has 
      rules on the tab's id; the institution's pages' other tabs, popups and workers held
      by the initiator rules as before), and only then goes;
    - **it is never loaded again nor navigated**: the capture waits for the page's own next
-     call (60 s, `OWN_TAB_WAIT_MS`, against 15 s in a copy that loads again), and an
+     call (60 s, `OWN_TAB_WAIT_MS`, against 15 s in a copy that loads again; listening before
+     the banner shows, and counted down in it once late, decision 39), and an
      adapter declaring `navigate` can't say `own_tab` (the build refuses it);
    - **the person sees it**: the sign-in banner's strip (`runner/sign-in-banner.js`, with
      words only, no button) at the top of the tab, "Il Conto is reading <name> in this
@@ -944,6 +945,49 @@ and 35.
    site while a run holds the tab); the claim statements and the page's own writes stay
    blocked. The retirement adapter (1.1.2) keeps running in a copy.
 
+### Amendment, 2026-12-21: a run in the person's own tab whose page sends nothing yet
+
+The operator's run of 2026-12-21 (BMO 1.1.4, extension 1.0.10.1, in the person's own tab): it
+ended signed out, "BMO's page sent no session yet", the capture having seen no request in its
+60 s, though the person clicked BMO's own "Accounts" (a route change calling BMO's API) about
+6 s in. Export all then waited for a sign-in (ADR-1351) in a second BMO tab it opened, and BMO
+ended the session in the person's tab (`/banking/digital/error/system`): the second tab that
+decision 32 is there to avoid. The designer's calls, by decisions 30 and 32.
+
+39. **The capture listens first, the banner counts down, and nothing loads again.**
+   - **The capture before the banner.** The capture used to start after the banner, and the
+     guard and banner take seconds to go on: a click as soon as the strip shows could come
+     before anything listened. In the person's tab it now starts right after the guard holds
+     the tab, before the banner shows. Whether the operator's click came before the capture
+     listened is not known (a hypothesis); the browser tests show a click the moment the strip
+     shows is captured, by `fetch` and by XHR, on a route change with no load.
+   - **The banner asks, with the seconds left.** A header still missing 3 s
+     (`OWN_TAB_LATE_MS`) after the run first asked: the strip says "Open any account in this
+     tab now: Il Conto is waiting for <name>'s page to send your session.", with the seconds
+     left in the capture's wait (`deadline()`), told again each second in place (not read out
+     each time), and the run's own words again once no header waits. The run's log says so.
+   - **Never loaded again.** Loading the person's tab again, once, was weighed (the user's
+     first call) and left out: BMO's token lives in the page's memory only (32), so a new
+     document of the tab has none, and a site that tells a second tab by its sessionStorage
+     (which a reload keeps exactly as a copy gets it) can't tell a reload from one. The
+     synthetic Session Bank's check is that kind, and ends the session on a reload.
+   - **"Nothing came" isn't "signed out".** A run there that ends signed out while a header it
+     asked for never came, with no request to the capture hosts from the tab or the site's
+     workers, and its tab not on the adapter's `sign_in_url` (its origin, under its path),
+     fails instead, saying "<name>'s page sent nothing while Il Conto waited: open any account
+     in your <name> tab, then run again." (`run_no_session`): no sign-in wait for it.
+   - **Export all's sign-in wait stays in that tab.** A source that ran in the person's own tab
+     (the report's `own_tab`, the tab's id) and ended signed out waits on that tab and opens
+     none; its strip says "Sign in to <name> in this tab (<n> of <total>)", "Sign in" on its
+     line brings that tab to the front, and the tab's next page of the adapter's hosts tries
+     again there, as a sign-in tab's does (ADR-1351).
+   The browser tests (`tests/browser/own-tab-capture.e2e.mjs`, both browsers) serve a synthetic
+   single-page bank whose app calls its API only on a route change: run in the person's tab,
+   a click the moment the strip shows is read; a late one after the countdown is read, the page
+   never loaded again; signed out, Export all opens no tab, waits on the person's, and reads
+   from it once they signed in there.
+
+## Alternatives considered
 ## Alternatives considered
 
 - **The content script's isolated world for bundled adapters and recipes** (call 17's): see 4.

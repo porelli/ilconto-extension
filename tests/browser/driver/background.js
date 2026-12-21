@@ -45,6 +45,20 @@
           return started.get(message.id);
         case 'running':
           return own().runner.current === null ? null : own().runner.current.tabId === undefined ? 'starting' : own().runner.current.tabId;
+        // The banners' words the background put in tabs from now on (their strip is in a closed shadow root).
+        case 'banners': {
+          const env = own().env;
+          if (env.testBanners === undefined) {
+            const shown = [];
+            const banner = env.banner;
+            env.banner = (tabId, words) => {
+              shown.push({ tabId, words });
+              return banner(tabId, words);
+            };
+            env.testBanners = shown;
+          }
+          return env.testBanners.slice(message.from || 0);
+        }
         case 'tabs':
           return (await api.tabs.query({})).map((t) => ({ id: t.id, url: t.url, openerTabId: t.openerTabId, active: t.active, windowId: t.windowId }));
         case 'close-tab':
