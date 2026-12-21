@@ -153,3 +153,17 @@ test('accounts: offerings named, closed ones marked, none at all', async () => {
   const empty = await runAdapter(DIR, { answer: (m, url) => (url.pathname === ACCOUNTS ? json(one) : json(null)) });
   assert.equal(empty.outputs.balances[0].amount, '0.00');
 });
+
+test('its log says how many rows it read and how many it sends, since the run\'s first day', async () => {
+  const rows = [cash('2026-01-01', 'DEPOSIT', 100, 100, 'r1'), cash('2026-03-01', 'INTEREST', 1, 101, 'r2')];
+  const orders = [order('2026-02-01', 'MANAGED_FUND_TRANSACTION', 10, 50, 'n1')];
+  // Everything before its first day is left out: the log says so, not only what it read.
+  const later = await account(rows, orders, {}, { since: '2026-11-23' });
+  assert.deepEqual(later.outputs.transactions ?? [], []);
+  assert.deepEqual(later.outputs.investments ?? [], []);
+  assert.ok(later.logs.includes('Vanguard Personal Investor 2345: 2 cash rows and 1 fund transactions read, 0 rows since 2026-11-23'), later.logs.join('\n'));
+  const some = await account(rows, orders, {}, { since: '2026-02-01' });
+  assert.ok(some.logs.includes('Vanguard Personal Investor 2345: 2 cash rows and 1 fund transactions read, 3 rows since 2026-02-01'), some.logs.join('\n'));
+  const all = await account(rows, orders);
+  assert.ok(all.logs.includes('Vanguard Personal Investor 2345: 2 cash rows and 1 fund transactions read, 4 rows from its first one'), all.logs.join('\n'));
+});
