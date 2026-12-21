@@ -106,8 +106,9 @@ function pageXhr(send) {
 
 /**
  * Runs the adapter in `dir`. `options`: `setup` (merged over harness.json's
- * page), `since` (else harness.json's), `answer(method, url, body)` (a
- * response `{status, type, body}` served before the site's, or undefined),
+ * page), `since` (else harness.json's), `answer(method, url, body, headers,
+ * navigation)` (a response `{status, type, body}` served before the site's,
+ * or undefined; `navigation` when the run's tab opens the page),
  * `source` (adapter.js replaced), `manifest` (adapter.json replaced),
  * `pageSource` (the page's own script, in place of harness.json's),
  * `pdf(file, init)` (what the runtime's PDF reader, `ctx.pdf.read`, answers
@@ -132,10 +133,10 @@ export async function runAdapter(dir, options = {}) {
 
   // The network layer: blocks as the guard does, else the site answers.
   // `credentials` is the runtime's, listed when it leaves the page's cookies out.
-  const send = (method, target, body, headers = {}, credentials = 'include') => {
+  const send = (method, target, body, headers = {}, credentials = 'include', navigation = false) => {
     const url = new URL(target, pageUrl);
     const sent = credentials === 'include' ? {} : { credentials };
-    const log = (status, blocked) => report.requests.push({ method, url: url.href, status, ...(blocked ? { blocked } : {}), ...sent });
+    const log = (status, blocked) => report.requests.push({ method, url: url.href, status, ...(blocked ? { blocked } : {}), ...sent, ...(navigation ? { navigation } : {}) });
     if (url.protocol !== 'https:' || !runtime.hostAllowed(manifest.hosts, url.hostname)) {
       log(0, 'host');
       throw new TypeError(`network: ${url.hostname} is blocked`);
@@ -157,7 +158,7 @@ export async function runAdapter(dir, options = {}) {
         throw new TypeError(`network: ${method} ${url.pathname} is blocked`);
       }
     }
-    const answer = (options.answer && options.answer(method, url, body, headers)) || a.site.respond(method, url, body, headers.authorization);
+    const answer = (options.answer && options.answer(method, url, body, headers, navigation)) || a.site.respond(method, url, body, headers.authorization, navigation);
     log(answer.status);
     // An answer may say where a redirect ended (`url`), as a browser's fetch does.
     return { status: answer.status, url: answer.url ?? url.href, headers: { 'content-type': answer.type }, body: new Uint8Array(answer.body) };
@@ -224,7 +225,14 @@ export async function runAdapter(dir, options = {}) {
         const value = await fn(...args);
         return JSON.parse(JSON.stringify(value === undefined ? null : value));
       },
+      // A page the run's tab opens (Il Conto's ADR-1228): the same network layer, as a navigation.
+      navigate: async (url) => {
+        const opened = send('GET', url, undefined, {}, 'include', true);
+        return { status: opened.status, url: opened.url, headers: opened.headers, html: decoder.decode(opened.body) };
+      },
     },
+    // The page's own cookies its script reads (Il Conto's ADR-1246), as the harness gives them.
+    cookies: { get: async (name) => (Object.hasOwn(page.cookies || {}, name) ? page.cookies[name] : null) },
     storage: { get: async (key) => stored('local', key) ?? stored('session', key) },
     sink: {
       output: (kind, items) => {

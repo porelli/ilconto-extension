@@ -26,6 +26,7 @@ function secretsOf(a) {
     ...Object.values(page.local_storage || {}),
     ...Object.values(page.session_storage || {}),
     ...(page.sent_headers || []).map((h) => h.value),
+    ...Object.values(page.cookies || {}),
   ];
   const found = [];
   for (const v of values) found.push(...(String(v).match(/[a-z]+\.SYNTHETIC-[A-Za-z0-9-]+/g) || []));
@@ -61,8 +62,8 @@ for (const dir of dirs) {
   test(`${id}: no token it read is in what it reports`, async () => {
     const secrets = secretsOf(a);
     // Tokens come only from the page: captured headers, storage, page code (saving or reading a file reads none).
-    const { capture_header, read_storage, page_script } = a.raw.capabilities || {};
-    assert.ok(secrets.length > 0 || !(capture_header || read_storage || page_script), 'its fixtures hold the tokens it reads');
+    const { capture_header, read_storage, page_script, read_cookie } = a.raw.capabilities || {};
+    assert.ok(secrets.length > 0 || !(capture_header || read_storage || page_script || read_cookie), 'its fixtures hold the tokens it reads');
     const report = await runAdapter(dir);
     const told = JSON.stringify({ result: report.result, outputs: report.outputs, progress: report.progress, logs: report.logs });
     for (const secret of secrets) assert.ok(!told.includes(secret), `${secret} is reported`);
