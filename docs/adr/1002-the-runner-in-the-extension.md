@@ -654,6 +654,12 @@ designer's calls, but decisions 26, 29 and 31, the user's.
    never read or kept, since a site's worker serves all its tabs, the person's too. With the
    run's blocked domains (14) that tells a page that never called its API (a host it needs
    blocked) from one whose calls go through its worker, or without its headers.
+   Since 2026-12-21 (the operator's Vanguard run, read in the person's own tab, decision 32,
+   whose line still said "a copy of yours, loaded again") the line names the tab the run had:
+   "your own tab, which the run read in without loading it again", "the run's tab (a copy
+   of yours, loaded again)" or "the run's tab (a new one, opened on its start page)", and
+   says the adapter's own requests are among the tab's (its fetches go from the tab, so the
+   header names it sent itself are counted too).
 31. **Third parties the site can't run without are allowed by the adapter** (decisions 3 and
    29, amended; the user's decision of 2026-11-29, through the operator: "about loblaws, why
    don't we simply allow these sites?"). Loblaw's run still ended `signed_out` with 29 in

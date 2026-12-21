@@ -7,7 +7,8 @@
 // each kept in memory for that run only and dropped when it ends: never
 // stored, never logged, and never from another host or tab.
 //
-// The run's tab loads its page again for the capture, and a single-page app
+// A copy of the person's tab loads its page again for the capture (their own
+// tab, for an adapter run there, doesn't), and a single-page app
 // sends its signed-in requests after the load: a header not seen yet is
 // waited for, up to WAIT_MS from the run's first ask (ADR-1003), and the
 // asks after that one wait only until the same deadline.
@@ -198,15 +199,23 @@
     };
   }
 
+  /** The run's tab, by where it ran (runner/runs.js): the person's own, a copy of theirs, or a new one. */
+  const TABS = {
+    own: 'your own tab, which the run read in without loading it again',
+    copy: "the run's tab (a copy of yours, loaded again)",
+    new: "the run's tab (a new one, opened on its start page)",
+  };
+
   /**
-   * The run's log line of a capture's `summary` (null for none): where the
-   * page's requests to its hosts came from, and the declared headers they
-   * carried, by name.
+   * The run's log line of a capture's `summary` (null for none), for a run
+   * in `tab` ('own', 'copy' or 'new', TABS): where the requests to its hosts
+   * came from, and the declared headers they carried, by name. The tab's
+   * count holds the adapter's own requests (its fetches go from the tab).
    */
-  function summaryLine(summary) {
+  function summaryLine(summary, tab = 'copy') {
     if (summary === null) return null;
     const part = (c, where) => `${c.requests} from ${where}${c.requests > 0 ? ` (${c.headers.length === 0 ? 'none of its headers' : c.headers.join(', ')})` : ''}`;
-    return `Captured headers: a header the adapter asked for never came. The page's requests to ${summary.hosts.join(', ')} during the run: ${part(summary.tab, "the run's tab (a copy of yours, loaded again)")}, ${part(summary.workers, "the site's workers")}.`;
+    return `Captured headers: a header the adapter asked for never came. The page's requests to ${summary.hosts.join(', ')} during the run, the adapter's own among them: ${part(summary.tab, TABS[tab] || TABS.copy)}, ${part(summary.workers, "the site's workers")}.`;
   }
 
   return { WAIT_MS, OWN_TAB_WAIT_MS, MIN_SECRET, patterns, matches, placeOf, secretForms, initiatorOrigin, start, summaryLine };
