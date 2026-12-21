@@ -72,8 +72,9 @@
   }
 
   /** What "Export everything again" does to a source, said before the person confirms it (ADR-1052). */
-  function againText(name, from, t = english()) {
-    return from ? t('sources_again_from', { name, from }) : t('sources_again_all', { name });
+  function againText(name, t = english()) {
+    // Everything the site gives, the first day the person chose aside (ADR-1052, amended 2026-12-21).
+    return t('sources_again_all', { name });
   }
 
   /** Where Export all sends (`kept`, the person's last choice, or null), To Il Conto only while `connected`: files when nothing else. */
@@ -526,9 +527,10 @@
 
     /**
      * "Add N sources": each ticked row as a source on its page, its first
-     * export from the day under "Change the start" if one is set, else
-     * from the day after the last Il Conto has of its accounts, if it has
-     * one; said once they are in. Those added before a refused one stay,
+     * export from the day under "Change the start" if one is set (the
+     * person's own bound), else where Il Conto says when it runs (the day
+     * after the last it has of its accounts, asked then: never kept here,
+     * as it goes stale); said once they are in. Those added before a refused one stay,
      * said with the refusal after them (the page's one status region).
      */
     async function addSource() {
@@ -538,7 +540,7 @@
       let refused = null;
       for (const c of checklist().chosen()) {
         try {
-          await ask({ action: 'export-source-add', adapter: { kind: c.kind, id: c.id }, url: checklist().pageOf(c), from: from || c.from || '' });
+          await ask({ action: 'export-source-add', adapter: { kind: c.kind, id: c.id }, url: checklist().pageOf(c), from: from || '' });
         } catch (error) {
           refused = error;
           break;
@@ -568,7 +570,7 @@
     /** "Export everything again": what it does, said, for the person to confirm. */
     function askAgain(source) {
       again = source.key;
-      $('be-again-text').textContent = againText(source.name, source.from, words());
+      $('be-again-text').textContent = againText(source.name, words());
       inWords($('be-again-text'), 'sources_again_all');
       $('be-again').hidden = false;
       $('be-again-yes').focus();

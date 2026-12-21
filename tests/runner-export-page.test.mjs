@@ -450,8 +450,8 @@ test("sources: added from the choices with their page, listed with their own act
   await buttons(byId['be-src-list'])['Export everything again from example.example-store'].click();
   assert.equal(byId['be-again'].hidden, false);
   assert.equal(focused.at, byId['be-again-yes']);
-  assert.equal(byId['be-again-text'].textContent, page.againText('example.example-store', '2026-10-01'));
-  assert.match(page.againText('X', null), /^The next export of X reads and sends its whole history again, from as far back as the site goes\. Il Conto drops the rows it already has/);
+  assert.equal(byId['be-again-text'].textContent, page.againText('example.example-store'));
+  assert.match(page.againText('X'), /^The next export of X reads and sends its whole history again, from as far back as the site goes\. Il Conto drops the rows it already has/);
   await byId['be-again-no'].click();
   assert.equal(byId['be-again'].hidden, true);
   assert.equal(api.sent.some((m) => m.action === 'export-source-again'), false);
@@ -1403,10 +1403,10 @@ test('"Add sources" (Il Conto\'s ADR-1352): an account in Il Conto ticks its row
     // The bank's first day said under its start page; the broker's (everything) not.
     assert.deepEqual([bank.page.children.length, bank.page.children[2].textContent, bank.page.children[2].attrs.lang], [3, I18n.say(lang, 'sources_add_starts', { day: '2026-12-01' }), lang]);
     assert.equal(broker.page.children.length, 2);
-    // Added: the bank from that day, the broker from its start.
+    // Added with no first day of the person's: Il Conto's day is asked again when it runs, never kept as a bound (it goes stale).
     tickChoice(broker, false);
     await byId['be-src-add'].click();
-    assert.deepEqual(api.sent.filter((m) => m.action === 'export-source-add').at(-1), { action: 'export-source-add', adapter: { kind: 'bundled', id: 'example.example-bank' }, url: 'https://bank.example/', from: '2026-12-01' });
+    assert.deepEqual(api.sent.filter((m) => m.action === 'export-source-add').at(-1), { action: 'export-source-add', adapter: { kind: 'bundled', id: 'example.example-bank' }, url: 'https://bank.example/', from: '' });
     tickChoice(choiceOf(byId, 'bundled:example.example-broker'), true);
     await byId['be-src-add'].click();
     assert.equal(api.sent.filter((m) => m.action === 'export-source-add').at(-1).from, '');

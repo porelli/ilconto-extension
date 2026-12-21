@@ -228,8 +228,8 @@ for (const name of BROWSERS) {
           const sources = (await action(world, { action: 'export-sources' })).filter((s) => [bank, broker, store].map(key).includes(s.key));
           return sources.length === 3 && sources;
         });
-        // The bank's first export after the last day Il Conto has; the broker's account has none yet: from its start.
-        assert.deepEqual(new Map(added.map((s) => [s.key, s.from])), new Map([[key(bank), '2026-12-01'], [key(broker), null], [key(store), null]]));
+        // No first day of the person's kept: where each starts is asked of Il Conto when it runs (a day kept now goes stale).
+        assert.deepEqual(new Map(added.map((s) => [s.key, s.from])), new Map([[key(bank), null], [key(broker), null], [key(store), null]]));
       } finally {
         ilconto.institutions = null;
         await world.browser.closeTab(panel);

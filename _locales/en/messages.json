@@ -2408,17 +2408,6 @@
       }
     }
   },
-  "details_again_from": {
-    "message": "The next export of $name$ reads and sends its whole history again, from $from$, the day you chose for its first export. Il Conto drops the rows it already has; saved files hold all of it.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      },
-      "from": {
-        "content": "$2"
-      }
-    }
-  },
   "details_again_title": {
     "message": "Export everything again?"
   },
@@ -5989,17 +5978,6 @@
     "placeholders": {
       "name": {
         "content": "$1"
-      }
-    }
-  },
-  "sources_again_from": {
-    "message": "The next export of $name$ reads and sends its whole history again, from $from$, the day you chose for its first export. Il Conto drops the rows it already has; saved files hold all of it.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      },
-      "from": {
-        "content": "$2"
       }
     }
   },

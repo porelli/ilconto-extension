@@ -412,8 +412,9 @@
   const sourcesOf = (sources, id) => sources.filter((s) => s.key.slice(s.key.indexOf(':') + 1) === id);
 
   /** What "Export everything again" does to a source, said before the person confirms it. */
-  function againText(name, from) {
-    return from ? t('details_again_from', { name, from }) : t('details_again_all', { name });
+  function againText(name) {
+    // Everything the site gives, the first day the person chose aside (ADR-1052, amended 2026-12-21).
+    return t('details_again_all', { name });
   }
 
   /**
@@ -619,7 +620,7 @@
 
     function askAgain(source) {
       again = source.key;
-      $('be-again-text').textContent = againText(source.name, source.from);
+      $('be-again-text').textContent = againText(source.name);
       $('be-again').hidden = false;
       $('be-again-yes').focus();
     }

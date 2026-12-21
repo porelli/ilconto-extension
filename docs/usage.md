@@ -189,7 +189,7 @@ type filter that narrow it as you type and keep every tick (those they hide stil
 those you use ticked and saying why (a tab open on its site in this window, receipts
 your Il Conto has from its stores, an account with it in your Il Conto, a run in this browser),
 each with its start page filled in and, for a bank or broker your Il Conto has, its first export
-from the day after the last day it has (Il Conto's ADR-1352,
+from the day after the last day it has, asked again when it runs (Il Conto's ADR-1352,
 `GET /api/v1/import/institutions`; an Il Conto without it: from the start, as before),
 then "Add N sources"; another first day only under "Change the start". It opens on "Yours":
 the site scripts that brought your data (your Il Conto keeps them for you after each export it
@@ -219,6 +219,11 @@ replaces only its own link (amendment of 2026-11-28). Save files saves
 the files instead, or as well; each source remembers when it last reached Il Conto and files,
 and its next export starts a week before the earlier of the two you chose
 ([docs/adr/1005-export-all-and-export-to-il-conto.md](adr/1005-export-all-and-export-to-il-conto.md)).
+To Il Conto, it starts earlier still when your Il Conto has less of it than that (you undid a
+run there, or deleted rows): a week before the last day Il Conto has of the bank's accounts
+(`GET /api/v1/import/institutions`), or of the store's orders, asked before each export; from
+the start when it has none of them, never before the first day you chose; as before when Il
+Conto doesn't answer. Only a first day you chose under "Change the start" is kept as a bound.
 Each source says what Il Conto did with its rows ("1 new, 791 already imported, 0 waiting for
 review", and why rows wait; how many receipts wait in your Inbox, with "Open your Inbox", and how many were refused), or ends failed when Il Conto couldn't import it (and why), and "Export everything again" (in Settings › Sources, and on the
 site script's Details page) makes its next export send its whole history, once you confirm
@@ -233,7 +238,8 @@ A store's first export to Il Conto starts a week before the newest of its orders
 Conto has (its receipts' purchase days when Il Conto lists `import.known.dates`, else the day
 it last got them), said on its row before it runs ("From Nov 27, a week before your newest
 Amazon.ca order in Il Conto"); it reads everything only when Il Conto has none. A run for
-files, a bank's first export and the one after "Export everything again" read everything.
+files, a bank's first export when Il Conto has none of it, and the one after "Export
+everything again" read everything (that one even before a first day you chose).
 A run for Il Conto never ends complete before Il Conto took it: while Il Conto imports it says
 "Sending to Il Conto…", and when sending fails, what it read is kept in this browser and its row says so, with "Send again", which sends the same
 rows without running the site. Declaring `known` is approved as a domain is, and an update adding a kind waits

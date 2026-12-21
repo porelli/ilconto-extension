@@ -2408,17 +2408,6 @@
       }
     }
   },
-  "details_again_from": {
-    "message": "La prossima esportazione di $name$ legge e invia di nuovo tutto il suo storico, dal $from$, il giorno che hai scelto per la sua prima esportazione. Il Conto scarta le righe che ha già; i file salvati lo contengono tutto.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      },
-      "from": {
-        "content": "$2"
-      }
-    }
-  },
   "details_again_title": {
     "message": "Esportare di nuovo tutto?"
   },
@@ -5989,17 +5978,6 @@
     "placeholders": {
       "name": {
         "content": "$1"
-      }
-    }
-  },
-  "sources_again_from": {
-    "message": "La prossima esportazione di $name$ legge e invia di nuovo tutto il suo storico, dal $from$, il giorno che hai scelto per la sua prima esportazione. Il Conto scarta le righe che ha già; i file salvati lo contengono tutto.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      },
-      "from": {
-        "content": "$2"
       }
     }
   },

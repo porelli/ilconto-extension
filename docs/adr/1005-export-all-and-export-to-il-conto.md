@@ -1,7 +1,7 @@
 # ADR-1005: Export all, Export to Il Conto, Save files
 
 - Status: Proposed
-- Date: 2026-11-24; amended 2026-11-28 (several browsers linked to one Il Conto, below; decisions 6 and 7 by ADR-1041) and 2026-12-19 (a run for Il Conto ends once Il Conto took it, Send again, a store's first export, below)
+- Date: 2026-11-24; amended 2026-11-28 (several browsers linked to one Il Conto, below; decisions 6 and 7 by ADR-1041) 2026-12-19 (a run for Il Conto ends once Il Conto took it, Send again, a store's first export, below) and 2026-12-21 (a later export to Il Conto starts from what Il Conto has when that is less, decision 13)
 - Builds on ADR-1002 (the runner in the extension), Il Conto's ADR-0050 (the OAuth server, the `ilconto-extension` client), ADR-0051 and ADR-0585 (the import API's batches and balances), ADR-0661 (review batches and per-source trust), ADR-0991 (provenance of pushed data), ADR-0952/0953 (`ilconto.receipts` and its import) and ADR-0984 (the grants import); stream X-5 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md`, the bank-adapters design's goals 4 and 5 and Decision 6
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 
@@ -27,7 +27,8 @@ adapter's kind, id and version) that is the extension's to send or save.
    reached it (`last.ilconto`, `last.files`), kept in `storage.local`. A run starts a week
    before the earliest of the chosen destinations' last exports (from the first day for one
    that got nothing yet), so rows only ever saved as files still reach Il Conto later, and the
-   other way round; Il Conto drops what it already has, by canonical id. Only a complete run
+   other way round; Il Conto drops what it already has, by canonical id. A run for Il Conto may
+   start earlier still, by what Il Conto has (decision 13). Only a complete run
    moves a destination's day: Il Conto's once it was sent there without error, files' once the
    export page saved them (from a run that was for files).
 2. **Export all** runs every source, or the ones named, one after the other, through the
@@ -197,6 +198,27 @@ export in a new browser read its whole history, as `firstDay` looked only at acc
     run, on the source's row, in "Add sources" and in "On this site": "From Nov 27, a week
     before your newest Amazon.ca order in Il Conto". A run for files alone still reads
     everything (a file holds what the run read, whole).
+13. **A later export to Il Conto starts from what Il Conto has, when that is less** (amended
+    2026-12-21, the operator's ubank run: its run of the day before was undone in Il Conto,
+    whose newest rows of its accounts were then of Nov 16 and Nov 18, and today's run read
+    from Dec 12 only, a week before its last export, so Nov 19 to Dec 11 would never have been
+    read again). Before every export to Il Conto of a source that reached it before (not only
+    its first), the extension asks Il Conto, before the run's guard goes on, the newest day it
+    has: for a bank (any adapter reading accounts) `GET /api/v1/import/institutions`'s
+    `last_day` of its institutions (the earliest among their accounts, as Il Conto's ADR-1352
+    gives it), for a store `GET /api/v1/import/known`'s newest purchase day (decision 12's,
+    `imported_at` from an Il Conto without `import.known.dates`). The run starts on the earlier
+    of a week before its last export (decision 1) and a week before that day; from the start
+    when Il Conto has nothing of it (no account with its institutions, an account not mapped
+    yet, no receipt), as a first export does; never before the first day the person chose.
+    Unchanged: a store's first export (decision 12), a run for files alone (not asked), and an
+    Il Conto that doesn't answer (an older one without the route, or a question that failed):
+    the run then starts as before, and
+    nothing new is said. Il Conto's day is never kept as the source's first day: "Add sources"
+    keeps only a day the person chose (ADR-1350, amended 2026-12-21), and a bank's first export
+    to Il Conto with none asks Il Conto as it runs (the day after the last it has; from the
+    start when it has none, doesn't answer, or the run is for files too). "Export everything
+    again" reads everything, the first day aside (ADR-1052, amended 2026-12-21).
 
 ## Alternatives considered
 
@@ -242,5 +264,9 @@ export in a new browser read its whole history, as `firstDay` looked only at acc
   without `import.known.dates`, a store's first export may start after orders Il Conto never
   got, if the import that brought the newest left older ones out. "Export everything again" or
   a first day chosen in "Change the start" reads them.
+- Decision 13 starts a bank's export a week before the *earliest* last day of its accounts in
+  Il Conto: an account with nothing new for months (a dormant savings account) has each export
+  read from then, and one not mapped yet has each read everything, until it is mapped. Il Conto
+  drops what it already has, so this costs reading time, never duplicates.
 - The sign-in tab is the person's: "Export again" is pressed by them once they signed in; the
   extension doesn't watch the tab.
