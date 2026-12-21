@@ -4,6 +4,7 @@
 // security check and throttling, and the session.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 
 import { ADAPTERS, json, runAdapter, text } from './helpers/harness-x3b.mjs';
@@ -69,11 +70,121 @@ test("Bitstamp's security check: on the export the run asks to confirm; on the c
   assert.match(start.result.reason, /confirm it's you/);
   const cards = await runAdapter(DIR, { answer: (m, url) => (url.pathname === HISTORY && url.searchParams.get('from_date') === '2026-01-01' ? check : undefined) });
   assert.equal(cards.result.outcome, 'partial');
-  assert.match(cards.result.accounts[0].reason, /confirm it's you.*card purchases were read to 2026-02-23 only/);
+  // The oldest day read is the start of the last window that answered, not the end of the one that didn't.
+  assert.match(cards.result.accounts[0].reason, /confirm it's you.*\(card purchases were read back to 2026-02-24 only\)$/);
   assert.equal(cards.outputs.transactions.filter((t) => t.sub_type === 'card').length, 0);
   assert.ok(cards.outputs.investments.length > 0);
   const balances = await runAdapter(DIR, { answer: on(BALANCES, () => check) });
   assert.equal(balances.result.outcome, 'signed_out');
+});
+
+test("Bitstamp's security check on the first window of the history: no card purchases were read, and the run says so", async () => {
+  const first = await runAdapter(DIR, { answer: (m, url) => (url.pathname === HISTORY && url.searchParams.get('to_date') === '2026-11-20' ? check : undefined) });
+  assert.equal(first.result.outcome, 'partial');
+  const { reason } = first.result.accounts[0];
+  assert.match(reason, /confirm it's you: .*, then run it again \(no card purchases were read\)$/);
+  assert.doesNotMatch(reason, /read (back )?to/, 'it names no day as read');
+  assert.equal(first.outputs.transactions.filter((t) => t.sub_type === 'card').length, 0);
+  assert.ok(first.outputs.investments.length > 0, 'the export is kept');
+});
+
+test('months or years without a transaction: windows answering no rows, in any empty form, are empty and the walk goes on', async () => {
+  const card = { type: 'Crypto currency purchase', timestamp: String(Date.parse('2019-03-04T00:00:00Z') / 1000), amount: '40.00 EUR', fee: '1.00 EUR', tradeAccount: 'Main Account' };
+  // Newest first: no `data`, an empty list, null, an empty object, then every window empty but the one of 2019-03-04.
+  const empties = [{}, { data: [] }, { data: null }, { data: {} }];
+  const windows = [];
+  const report = await runAdapter(DIR, {
+    since: undefined,
+    answer: (m, url) => {
+      if (url.pathname === EXPORT) return csv();
+      if (url.pathname !== HISTORY) return undefined;
+      const [from, to] = [url.searchParams.get('from_date'), url.searchParams.get('to_date')];
+      windows.push(from);
+      if (from <= '2019-03-04' && to >= '2019-03-04') return json({ data: [card] });
+      return json(empties[(windows.length - 1) % empties.length]);
+    },
+  });
+  assert.equal(report.result.outcome, 'complete', JSON.stringify(report.result));
+  assert.equal(windows.at(-1), '2011-08-01', "the walk reached Bitstamp's start");
+  assert.deepEqual(report.outputs.transactions.map((t) => [t.date, t.amount, t.currency, t.sub_type]), [['2019-03-04', '39.00', 'EUR', 'card']]);
+  // Rows in a form it doesn't know are no empty window: the run fails rather than drop them.
+  const odd = await runAdapter(DIR, { answer: (m, url) => (url.pathname === EXPORT ? csv() : url.pathname === HISTORY ? json({ data: 'SYNTHETIC rows' }) : undefined) });
+  assert.equal(odd.result.outcome, 'failed');
+});
+
+const PAGE = '/account/transactions/';
+const CSRF = 'csrf.SYNTHETIC-7f3a9c2e51d0';
+const security = (pathname, file) => ({ ...text(fs.readFileSync(path.join(DIR, 'pages', file), 'utf8'), 200, 'text/html'), url: `https://www.bitstamp.net${pathname}` });
+
+test("the history is read as its page reads it: the tab opens the Transaction History page first, each call with the page's CSRF header", async () => {
+  // Bitstamp's risk check, as the operator's run met it: the history goes to the security page unless its page was opened first.
+  let opened = false;
+  const seen = [];
+  const report = await runAdapter(DIR, {
+    answer: (method, url, body, headers, navigation) => {
+      seen.push({ path: url.pathname, navigation, headers });
+      if (navigation && url.pathname === PAGE) opened = true;
+      if (url.pathname === HISTORY && !opened) return security('/security/request-token/', 'security-code.html');
+      return undefined;
+    },
+  });
+  assert.equal(report.result.outcome, 'complete', JSON.stringify(report.result));
+  const first = seen.findIndex((s) => s.path === HISTORY);
+  assert.ok(first > 0 && seen.slice(0, first).some((s) => s.path === PAGE && s.navigation), 'the page opened before the first window');
+  const calls = seen.filter((s) => s.path === HISTORY || s.path === BALANCES);
+  assert.ok(calls.length > 0 && calls.every((s) => s.headers['x-csrftoken'] === CSRF && s.headers['x-requested-with'] === 'XMLHttpRequest'), 'the CSRF header from its cookie');
+  // Never a risk token of the page's: only its ordinary same-origin headers.
+  assert.ok(seen.every((s) => !Object.keys(s.headers).some((h) => /castle|sentry|baggage/i.test(h))));
+  assert.ok(report.requests.filter((r) => new URL(r.url).pathname === HISTORY).every((r) => new URL(r.url).searchParams.get('limit') === '1000'));
+  assert.ok(!JSON.stringify(report).includes(CSRF), 'the cookie is never reported');
+  // Without the cookie, no CSRF header (the session's cookies still go).
+  const bare = [];
+  await runAdapter(DIR, { setup: { cookies: {} }, answer: (m, url, b, headers) => { if (url.pathname === HISTORY) bare.push(headers); } });
+  assert.ok(bare.length > 0 && bare.every((h) => h['x-csrftoken'] === undefined && h['x-requested-with'] === 'XMLHttpRequest'));
+});
+
+test("a call that still lands on Bitstamp's security page: its code form is the step-up; without one, Bitstamp didn't let the run read the history", async () => {
+  const landing = (file, pathname, when) => (method, url) => (url.pathname === HISTORY && when(url) ? security(pathname, file) : undefined);
+  // The code form, after two windows: what was read is named.
+  const code = await runAdapter(DIR, { answer: landing('security-code.html', '/security/request-token/', (url) => url.searchParams.get('to_date') === '2026-05-24') });
+  assert.equal(code.result.outcome, 'partial');
+  assert.match(code.result.accounts[0].reason, /^Bitstamp asks you to confirm it's you: .* \(card purchases were read back to 2026-05-25 only\)$/);
+  // The tab opened the page the call landed on, to see what it shows.
+  assert.ok(code.requests.some((r) => r.navigation && new URL(r.url).pathname === '/security/request-token/'));
+  // No code form: not a step-up.
+  for (const [when, read] of [[() => true, 'no card purchases were read'], [(url) => url.searchParams.get('to_date') === '2026-02-23', 'card purchases were read back to 2026-02-24 only']]) {
+    const none = await runAdapter(DIR, { answer: landing('security-no-code.html', '/security/check/', when) });
+    assert.equal(none.result.outcome, 'partial');
+    assert.equal(none.result.accounts[0].reason, `Bitstamp didn't let the extension read your card history this time: open your transaction history on bitstamp.net, then run it again (${read})`);
+    assert.ok(none.outputs.investments.length > 0, 'the export is kept');
+  }
+  // The security page gone by the time the tab opens it: not a step-up either.
+  const gone = await runAdapter(DIR, {
+    answer: (method, url, body, headers, navigation) => {
+      if (url.pathname === HISTORY) return security('/security/request-token/', 'security-code.html');
+      if (navigation && url.pathname === '/security/request-token/') return { ...text('<!doctype html><title>Dashboard</title>', 200, 'text/html'), url: 'https://www.bitstamp.net/dashboard/' };
+      return undefined;
+    },
+  });
+  assert.match(gone.result.accounts[0].reason, /^Bitstamp didn't let the extension read your card history this time: .* \(no card purchases were read\)$/);
+});
+
+test("the Transaction History page itself: sent to the security page, or not answering, as the tab shows it", async () => {
+  const opening = (answer) => (method, url, body, headers, navigation) => (navigation && url.pathname === PAGE ? answer : undefined);
+  const code = await runAdapter(DIR, { answer: opening(security('/security/request-token/', 'security-code.html')) });
+  assert.equal(code.result.outcome, 'partial');
+  assert.match(code.result.accounts[0].reason, /^Bitstamp asks you to confirm it's you: .* \(no card purchases were read\)$/);
+  assert.equal(code.requests.filter((r) => new URL(r.url).pathname === HISTORY).length, 0, 'no window asked');
+  const none = await runAdapter(DIR, { answer: opening(security('/security/check/', 'security-no-code.html')) });
+  assert.match(none.result.accounts[0].reason, /^Bitstamp didn't let the extension read your card history this time: .* \(no card purchases were read\)$/);
+  // A page that doesn't load: said in the log, and the history is still asked.
+  const down = await runAdapter(DIR, { answer: opening(text('oops', 500)) });
+  assert.equal(down.result.outcome, 'complete');
+  assert.ok(down.logs.some((l) => /Transaction History page answered 500/.test(typeof l === 'string' ? l : l.message)));
+  // A last import of today or later: nothing to read, no page opened.
+  const none2 = await runAdapter(DIR, { since: '2026-11-21', answer: (m, url) => (url.pathname === EXPORT ? csv() : undefined) });
+  assert.equal(none2.result.outcome, 'complete');
+  assert.ok(!none2.requests.some((r) => r.navigation));
 });
 
 test('throttled: a page instead of the export ends the run, instead of the history it keeps the rest', async () => {
@@ -83,7 +194,10 @@ test('throttled: a page instead of the export ends the run, instead of the histo
   assert.match(exp.result.reason, /instead of its export: sign in again/);
   const hist = await runAdapter(DIR, { answer: (m, url) => (url.pathname === HISTORY ? page : undefined) });
   assert.equal(hist.result.outcome, 'partial');
-  assert.match(hist.result.accounts[0].reason, /stopped answering at 2026-11-20: run it again later for the older card purchases/);
+  assert.match(hist.result.accounts[0].reason, /^Bitstamp stopped answering before any card purchases were read: run it again later for them$/);
+  const later = await runAdapter(DIR, { answer: (m, url) => (url.pathname === HISTORY && url.searchParams.get('to_date') === '2026-05-24' ? page : undefined) });
+  assert.equal(later.result.outcome, 'partial');
+  assert.match(later.result.accounts[0].reason, /^Bitstamp stopped answering after the card purchases back to 2026-05-25: run it again later for the older ones$/);
   const bal = await runAdapter(DIR, { answer: on(BALANCES, () => page) });
   assert.equal(bal.result.outcome, 'signed_out');
 });
@@ -152,6 +266,51 @@ test('a full run sends where the account starts, at 0 the day before its first r
   assert.ok(!cut.outputs.balances.some((b) => b.opening));
   const empty = await runAdapter(DIR, { since: undefined, answer: (m, url) => (url.pathname === EXPORT ? csv() : url.pathname === HISTORY ? json({ data: [] }) : undefined) });
   assert.ok(!empty.outputs.balances.some((b) => b.opening));
+});
+
+test("the EUR cash it sends is Bitstamp's EUR balance: a card deposit and a buy, a SEPA deposit and a buy, a card purchase, an EUR/USD exchange", async () => {
+  const at = (on) => String(Date.parse(`${on}T09:30:00Z`) / 1000);
+  const rows = csv(
+    // A card's deposit (its fee charged in EUR) and the BTC it bought.
+    '5001,Main Account,Deposit,,2026-03-02T09:30:00Z,200.00,EUR,,,,,4.00,EUR,',
+    '5002,Main Account,Market,Buy,2026-03-02T09:31:00Z,0.00392000,BTC,196.00,EUR,50000.00,EUR,0.00,EUR,1',
+    // A SEPA transfer in and a buy with its fee.
+    '5003,Main Account,Deposit,,2026-03-10T08:00:00Z,500.00,EUR,,,,,,,',
+    '5004,Main Account,Market,Buy,2026-03-11T08:00:00Z,0.00990000,BTC,495.00,EUR,50000.00,EUR,5.00,EUR,2',
+    '5005,Main Account,Deposit,,2026-04-01T08:00:00Z,150.00,EUR,,,,,,,',
+    // EUR sold for USD.
+    '5006,Main Account,Market,Sell,2026-04-02T08:00:00Z,100.00,EUR,108.00,USD,1.08,USD,0.20,USD,3',
+  );
+  // The web history's card purchase: the same money as the card's deposit, which the export already has.
+  const card = { type: 'Crypto currency purchase', timestamp: at('2026-03-02'), amount: '200.00 EUR', fee: '4.00 EUR', tradeAccount: 'Main Account' };
+  // And one the export has no deposit for (a deposit of another day and amount doesn't stand for it).
+  const alone = { type: 'Crypto currency purchase', timestamp: at('2026-03-10'), amount: '30.00 EUR', fee: '1.00 EUR', tradeAccount: 'Main Account' };
+  const stated = { data: { total: [
+    { code: 'BTC', balance: '0.01382000', isCrypto: true, value: '829.20' },
+    { code: 'EUR', balance: '79.00', isCrypto: false, value: '79.00' },
+    { code: 'USD', balance: '107.80', isCrypto: false, value: '99.81' },
+  ] } };
+  const report = await runAdapter(DIR, {
+    answer: (m, url) => {
+      if (url.pathname === EXPORT) return rows;
+      if (url.pathname === BALANCES) return json(stated);
+      if (url.pathname === HISTORY) return json({ data: url.searchParams.get('from_date') === '2026-02-24' ? [alone, card] : [] });
+      return undefined;
+    },
+  });
+  assert.equal(report.result.outcome, 'complete', JSON.stringify(report.result));
+  const n = net(report);
+  assert.equal(n.EUR, 79, 'the EUR cash adds up to the EUR balance Bitstamp states');
+  assert.equal(n.USD, 107.8);
+  assert.equal(n.BTC, 0.01382);
+  // The card's money once: its export deposit, net of its fee; the other purchase from the web history.
+  const cards = report.outputs.transactions.filter((t) => t.date === '2026-03-02');
+  assert.deepEqual(cards.map((t) => [t.canonical_id, t.amount]), [['bitstamp_5001', '196.00']]);
+  assert.deepEqual(report.outputs.transactions.filter((t) => t.sub_type === 'card').map((t) => [t.date, t.amount]), [['2026-03-10', '29.00']]);
+  assert.ok(report.logs.some((l) => /card purchases already in the export as deposits, left out of the web history's: 1/.test(typeof l === 'string' ? l : l.message)));
+  // A purchase in a crypto asset's units is no deposit of money: it isn't matched (it is sent as the web history states it).
+  const units = await runAdapter(DIR, { answer: (m, url) => (url.pathname === EXPORT ? rows : url.pathname === HISTORY ? json({ data: url.searchParams.get('from_date') === '2026-02-24' ? [{ ...card, amount: '0.00400000 BTC', fee: null }] : [] }) : undefined) });
+  assert.equal(units.outputs.transactions.filter((t) => t.sub_type === 'card').length, 1);
 });
 
 const OHLC = '/api/v2/ohlc/eurusd/';

@@ -1,6 +1,11 @@
 {
   "pages": "pages",
-  "page": { "url": "https://www.bitstamp.net/dashboard/" },
+  "page": {
+    "url": "https://www.bitstamp.net/dashboard/",
+    "cookies": {
+      "csrftoken": "csrf.SYNTHETIC-7f3a9c2e51d0"
+    }
+  },
   "since": "2026-01-01",
   "today": "2026-11-20"
 }

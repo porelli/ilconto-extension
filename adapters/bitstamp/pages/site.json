@@ -8,6 +8,22 @@
     },
     {
       "method": "GET",
+      "url": "https://www.bitstamp.net/account/transactions/",
+      "navigation": true,
+      "file": "transactions.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.bitstamp.net/security/request-token/",
+      "file": "security-code.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.bitstamp.net/security/check/",
+      "file": "security-no-code.html"
+    },
+    {
+      "method": "GET",
       "url": "https://www.bitstamp.net/api-internal/users/me/balances/?counter=EUR",
       "file": "balances.json"
     },
@@ -24,7 +40,7 @@
     {
       "method": "GET",
       "url": "https://www.bitstamp.net/api-internal/users/me/history-transactions/?limit=1000&type=all&from_date=2026-05-25&to_date=2026-08-22&currency=all&tradeAccount=all&sort_by=datetime&sort=desc",
-      "file": "history-empty.json"
+      "file": "history-none.json"
     },
     {
       "method": "GET",

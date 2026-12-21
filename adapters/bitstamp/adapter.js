@@ -11,7 +11,11 @@
 // into the other.
 // Card purchases ("Crypto currency purchase") aren't in the export: they
 // are read from the web history (api-internal, at most 90 days a request,
-// newest first), the fiat they paid in, net of their fee.
+// newest first), the fiat they paid in, net of their fee. One the export
+// does hold as a deposit of its money (its day, currency and amount, gross
+// or net of its fee) is that deposit's, sent once: two records of it would
+// leave the EUR cash above Bitstamp's (the operator's 1.1.0 run,
+// 2026-12-21, unverified against its rows).
 //
 // Il Conto keeps a security in one currency, the account's (EUR): a trade
 // of a crypto asset priced in another fiat currency (BTC/USD) is that
@@ -28,6 +32,19 @@
 // so left out. When Bitstamp asks for a security code again before it
 // shows the history (it redirects to its security page), or answers with
 // a page instead of data, the run keeps what it read and says what to do.
+//
+// The web history is read as its own page reads it: the run's tab first
+// opens the Transaction History page, as a person does, and each call
+// carries the page's same-origin headers (X-CSRFToken, its csrftoken
+// cookie, and X-Requested-With). Without that visit Bitstamp sent the
+// calls to its security page, though the person opening the page was
+// asked for no code (the operator's run of 2026-12-21). The page's
+// per-request risk token (Castle's) is never sent: the run doesn't
+// imitate the site's risk checks. When a call still lands on the security
+// page, the tab opens it: a form asking for a code is Bitstamp's step-up;
+// without one, Bitstamp didn't let the run read the history this time.
+// The windows ask for 1000 rows: the page asks for 25, but its paging
+// isn't known, and 25 a window could leave card purchases out.
 // Today's balances: the crypto positions, and the cash in each fiat
 // currency apart, as Il Conto keeps cash in other currencies in accounts
 // of their own.
@@ -52,6 +69,13 @@ class Throttled extends Error {}
 // (it redirects to /security/request-token/).
 class StepUp extends Error {}
 const STEP_UP = "Bitstamp asks you to confirm it's you: open your transaction history on bitstamp.net, enter the code it asks for, then run it again";
+// Its security page without a code to enter: Bitstamp didn't let the run read the history.
+const NOT_LET = "Bitstamp didn't let the extension read your card history this time: open your transaction history on bitstamp.net, then run it again";
+const ORIGIN = "https://www.bitstamp.net";
+// The Transaction History page, opened before its calls as a person opens it.
+const HISTORY_PAGE = `${ORIGIN}/account/transactions/`;
+const CSRF_COOKIE = "csrftoken";
+const SECURITY = /^https:\/\/www\.bitstamp\.net\/security\//;
 
 const day = (date) => date.toISOString().slice(0, 10);
 
@@ -65,37 +89,82 @@ const cents = (text) => Math.round(Number(text) * 100);
 const money = (c) => (c / 100).toFixed(2);
 const fiat = (code) => FIAT.has(code);
 
-/** GET `path` of Bitstamp's internal API; answers its JSON. */
-async function api(ctx, path) {
-  const response = await ctx.fetch(`https://www.bitstamp.net/api-internal/${path}`, { headers: { accept: "application/json" } });
+/**
+ * GET `path` of Bitstamp's internal API, with its page's same-origin
+ * headers (`csrf`, the csrftoken cookie, when the page has one); answers
+ * its JSON. Landing on the security page throws StepUp with where it landed.
+ */
+async function api(ctx, path, csrf) {
+  const headers = { accept: "application/json", "x-requested-with": "XMLHttpRequest", ...(csrf ? { "x-csrftoken": csrf } : {}) };
+  const response = await ctx.fetch(`${ORIGIN}/api-internal/${path}`, { headers });
   if (response.status === 401 || response.status === 403) throw new SignedOut("Bitstamp refused the session");
-  if (/^https:\/\/www\.bitstamp\.net\/security\//.test(String(response.url ?? ""))) throw new StepUp(STEP_UP);
+  if (SECURITY.test(String(response.url ?? ""))) throw Object.assign(new StepUp(STEP_UP), { at: String(response.url) });
   const text = response.text();
   if (/^\s*</.test(text)) throw new Throttled("Bitstamp answered with a page instead of data");
   if (!response.ok) throw new Error(`${path.split("?")[0]} answered ${response.status}`);
   return JSON.parse(text);
 }
 
-/** The history, newest first, window by window, from `from` (inclusive) to `to`. */
-async function history(ctx, from, to) {
+/**
+ * A window's rows. A window without any (months with no transactions)
+ * answers no `data`, or an empty one: it is simply empty.
+ */
+function windowRows(answer) {
+  const data = answer?.data;
+  if (data === undefined || data === null || (typeof data === "object" && Object.keys(data).length === 0)) return [];
+  if (!Array.isArray(data)) throw new Error("the web history answered its rows in a form the adapter doesn't know");
+  return data;
+}
+
+/**
+ * Whether `html`, Bitstamp's security page, asks for a code: a form with a
+ * field to type in (Bitstamp's own form isn't captured yet, so any form
+ * with a visible field counts).
+ */
+const asksCode = (html) => /<form\b[^>]*>(?:(?!<\/form>)[\s\S])*<input\b(?![^>]*\btype\s*=\s*["']?(?:hidden|submit|button)\b)[^>]*>/i.test(String(html ?? ""));
+
+/**
+ * Why Bitstamp's security page at `url` stopped the history: the tab opens
+ * it, as the person would see it; "step_up" when it asks for a code, else
+ * "not_let".
+ */
+async function securityStop(ctx, url) {
+  const page = await ctx.page.navigate(url);
+  return SECURITY.test(String(page.url ?? "")) && asksCode(page.html) ? "step_up" : "not_let";
+}
+
+/**
+ * The history, newest first, window by window, from `from` (inclusive) to
+ * `to`, after the run's tab opened its page. When Bitstamp stops it,
+ * `stopped` says why ("throttled", "step_up" or "not_let") and `readFrom`
+ * is the oldest day read, null when no window was.
+ */
+async function history(ctx, from, to, csrf) {
   const rows = [];
+  let readFrom = null;
+  if (new Date(`${to}T00:00:00Z`) < new Date(`${from}T00:00:00Z`)) return { rows, readFrom, stopped: null };
+  ctx.progress({ message: "Bitstamp's Transaction History page" });
+  const opened = await ctx.page.navigate(HISTORY_PAGE);
+  if (SECURITY.test(String(opened.url ?? ""))) return { rows, readFrom, stopped: asksCode(opened.html) ? "step_up" : "not_let" };
+  if (!opened.ok) ctx.log(`Bitstamp's Transaction History page answered ${opened.status}`);
   let end = new Date(`${to}T00:00:00Z`);
   const start = new Date(`${from}T00:00:00Z`);
   while (end >= start) {
     const begin = new Date(Math.max(start.getTime(), end.getTime() - (WINDOW_DAYS - 1) * DAY_MS));
     ctx.progress({ message: `Bitstamp's history to ${day(end)}` });
-    let data;
+    let answer;
     try {
-      data = await api(ctx, `users/me/history-transactions/?limit=1000&type=all&from_date=${day(begin)}&to_date=${day(end)}&currency=all&tradeAccount=all&sort_by=datetime&sort=desc`);
+      answer = await api(ctx, `users/me/history-transactions/?limit=1000&type=all&from_date=${day(begin)}&to_date=${day(end)}&currency=all&tradeAccount=all&sort_by=datetime&sort=desc`, csrf);
     } catch (error) {
-      if (error instanceof Throttled) return { rows, stoppedAt: day(end) };
-      if (error instanceof StepUp) return { rows, stoppedAt: day(end), stepUp: true };
+      if (error instanceof Throttled) return { rows, readFrom, stopped: "throttled" };
+      if (error instanceof StepUp) return { rows, readFrom, stopped: await securityStop(ctx, error.at) };
       throw error;
     }
-    rows.push(...(data.data ?? []));
+    rows.push(...windowRows(answer));
+    readFrom = day(begin);
     end = new Date(begin.getTime() - DAY_MS);
   }
-  return { rows, stoppedAt: null };
+  return { rows, readFrom, stopped: null };
 }
 
 /** Every kind of row the export can hold, as its Transaction History page asks for them. */
@@ -106,7 +175,7 @@ async function exported(ctx, from, to) {
   const query = [`fromDate=${from}`, `toDate=${to}`, "useRfc4180=true", ...EXPORT_KINDS.map((k) => `${k}=true`)].join("&");
   const response = await ctx.fetch(`https://www.bitstamp.net/account/transactions/csv/export/?${query}`, { headers: { accept: "text/csv" } });
   if (response.status === 401 || response.status === 403) throw new SignedOut("Bitstamp refused the session");
-  if (/^https:\/\/www\.bitstamp\.net\/security\//.test(String(response.url ?? ""))) throw new StepUp(STEP_UP);
+  if (SECURITY.test(String(response.url ?? ""))) throw new StepUp(STEP_UP);
   const text = response.text();
   if (!/^ID,/.test(text)) {
     if (/^\s*</.test(text)) throw new Throttled("Bitstamp answered with a page instead of its export");
@@ -287,6 +356,48 @@ function cardRecords(row) {
   return fee && !same ? [paid, { ...common, canonical_id: `${common.canonical_id}_fee`, activity_type: "cash_withdrawal", sub_type: "card_fee", amount: money(-cents(fee.value)), currency: fee.code, description: "Card purchase fee" }] : [paid];
 }
 
+/**
+ * The export's deposits of fiat money, by day, currency and amount in
+ * cents (gross, and net of a fee in the same currency): each a count, so
+ * that a card purchase takes one.
+ */
+function depositsOf(rows) {
+  const keys = new Map();
+  for (const row of rows) {
+    const cur = row["Amount currency"];
+    if (row.Type !== "Deposit" || !fiat(cur)) continue;
+    const gross = cents(String(Math.abs(Number(row.Amount))));
+    const fee = row["Fee currency"] === cur ? cents(row.Fee || 0) : 0;
+    const key = { day: String(row.Datetime ?? "").slice(0, 10), cur, amounts: [gross, gross - fee] };
+    for (const c of new Set(key.amounts)) {
+      const k = `${key.day} ${cur} ${c}`;
+      keys.set(k, [...(keys.get(k) ?? []), key]);
+    }
+  }
+  return keys;
+}
+
+/**
+ * Whether the export holds `row`'s card purchase as a deposit (its day, its
+ * fiat currency, its amount gross or net of its fee): takes that deposit,
+ * so it stands for one purchase only.
+ */
+function takeDeposit(deposits, row) {
+  const a = amount(row.amount);
+  if (a === null || !fiat(a.code)) return false;
+  const f = amount(row.fee);
+  const fee = f && f.code === a.code ? cents(f.value) : 0;
+  const on = day(new Date(Number(row.timestamp) * 1000));
+  for (const c of new Set([cents(a.value), cents(a.value) - fee])) {
+    const found = (deposits.get(`${on} ${a.code} ${c}`) ?? []).find((d) => !d.taken);
+    if (found) {
+      found.taken = true;
+      return true;
+    }
+  }
+  return false;
+}
+
 const cardCommon = (row) => ({
   canonical_id: `bitstamp_card_${row.timestamp}_${String(row.amount ?? "").replace(/[^0-9A-Za-z.-]/g, "")}`,
   date: day(new Date(Number(row.timestamp) * 1000)),
@@ -299,7 +410,9 @@ const cardCommon = (row) => ({
 defineAdapter(async (ctx) => {
   const today = day(new Date());
   try {
-    const balances = (await api(ctx, `users/me/balances/?counter=${CURRENCY}`)).data ?? {};
+    // The page's CSRF header is its csrftoken cookie's value, sent back as its own calls send it.
+    const csrf = await ctx.cookies.get(CSRF_COOKIE);
+    const balances = (await api(ctx, `users/me/balances/?counter=${CURRENCY}`, csrf)).data ?? {};
     await ctx.output.accounts([{ account_id: ACCOUNT, institution_name: INSTITUTION, source: SOURCE, name: "Bitstamp", currency: CURRENCY, kind: "investment" }]);
     const from = ctx.since ?? FIRST_DAY;
     const unknown = new Set();
@@ -334,9 +447,17 @@ defineAdapter(async (ctx) => {
       transactions.push(...out.transactions);
     }
     if (missing.size > 0) problems.push(`Bitstamp gave no EUR rate for ${[...missing].join(", ")}: those trades were sent in their own currency`);
-    // Card purchases, from the web history (the export leaves them out).
-    const read = await history(ctx, from, today);
-    for (const row of read.rows) if (row.type === "Crypto currency purchase") transactions.push(...cardRecords(row));
+    // Card purchases, from the web history (the export leaves them out),
+    // unless the export has the purchase's money as a deposit of its own.
+    const read = await history(ctx, from, today, csrf);
+    const deposits = depositsOf(rows);
+    let inExport = 0;
+    for (const row of read.rows) {
+      if (row.type !== "Crypto currency purchase") continue;
+      if (takeDeposit(deposits, row)) inExport++;
+      else transactions.push(...cardRecords(row));
+    }
+    if (inExport > 0) ctx.log(`card purchases already in the export as deposits, left out of the web history's: ${inExport}`);
     if (investments.length > 0) await ctx.output.investments(investments);
     if (transactions.length > 0) await ctx.output.transactions(transactions);
     // Today's holdings: every crypto asset of every sub-account, with the
@@ -351,8 +472,15 @@ defineAdapter(async (ctx) => {
     const others = [...new Set([...total.filter((b) => !b.isCrypto).map((b) => b.code), ...moved])].filter((code) => code !== CURRENCY).sort();
     await ctx.output.balances([balance(CURRENCY, { positions }), balance(CURRENCY), ...others.map((code) => balance(code))]);
     ctx.log(`Bitstamp: ${investments.length} activities, ${transactions.length} cash movements`);
-    if (read.stepUp) problems.push(`${STEP_UP} (card purchases were read to ${read.stoppedAt} only)`);
-    else if (read.stoppedAt) problems.push(`Bitstamp stopped answering at ${read.stoppedAt}: run it again later for the older card purchases`);
+    // What the web history gave before Bitstamp stopped it: nothing, or the card purchases back to a day.
+    const readSoFar = read.readFrom === null ? "no card purchases were read" : `card purchases were read back to ${read.readFrom} only`;
+    if (read.stopped === "step_up") problems.push(`${STEP_UP} (${readSoFar})`);
+    else if (read.stopped === "not_let") problems.push(`${NOT_LET} (${readSoFar})`);
+    else if (read.stopped === "throttled") {
+      problems.push(read.readFrom === null
+        ? "Bitstamp stopped answering before any card purchases were read: run it again later for them"
+        : `Bitstamp stopped answering after the card purchases back to ${read.readFrom}: run it again later for the older ones`);
+    }
     if (unknown.size > 0) ctx.log(`rows of kinds read by their amount only: ${[...unknown].join(", ")}`);
     if (problems.length > 0) ctx.accountFailed(ACCOUNT, problems.join("; "));
     const first = [...investments, ...transactions].reduce((a, r) => (a === null || r.date < a ? r.date : a), null);
