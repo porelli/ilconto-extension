@@ -213,8 +213,7 @@ async function readAccount(ctx, auth, account, today) {
     currency: "AUD",
     positions,
   };
-  ctx.log(`${account.name}: ${cash.length} cash rows, ${orders.length} fund transactions`);
-  return { transactions, investments, balance, problems };
+  return { transactions, investments, balance, problems, read: `${cash.length} cash rows and ${orders.length} fund transactions read` };
 }
 
 defineAdapter(async (ctx) => {
@@ -253,6 +252,9 @@ defineAdapter(async (ctx) => {
       }
       const transactions = read.transactions.filter(since);
       const investments = read.investments.filter(since);
+      // What it sends, not only what it read: a first day after the site's newest row sends none.
+      const rows = transactions.length + investments.length;
+      ctx.log(`${account.name}: ${read.read}, ${rows} rows ${ctx.since === undefined ? "from its first one" : `since ${ctx.since}`}`);
       if (transactions.length > 0) await ctx.output.transactions(transactions);
       if (investments.length > 0) await ctx.output.investments(investments);
       await ctx.output.balances(read.balance);

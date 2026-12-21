@@ -2309,6 +2309,17 @@
       },
       "changes": [
         {
+          "version": "1.0.3",
+          "summary": {
+            "en": "Its log says how many rows each account sends and from which day, beside what it read: a first day after the newest row Vanguard lists sends none.",
+            "fr": "Son journal indique combien de lignes chaque compte envoie et à partir de quel jour, à côté de ce qu’il a lu : un premier jour après la ligne la plus récente de Vanguard n’en envoie aucune.",
+            "it": "Il suo registro dice quante righe invia ogni conto e da quale giorno, accanto a ciò che ha letto: un primo giorno dopo la riga più recente di Vanguard non ne invia nessuna.",
+            "de": "Sein Protokoll nennt neben dem Gelesenen, wie viele Zeilen jedes Konto sendet und ab welchem Tag: Ein erster Tag nach Vanguards neuester Zeile sendet keine.",
+            "es": "Su registro dice cuántas filas envía cada cuenta y desde qué día, junto a lo que leyó: un primer día posterior a la fila más reciente de Vanguard no envía ninguna.",
+            "pt": "O registro dele diz quantas linhas cada conta envia e a partir de qual dia, ao lado do que leu: um primeiro dia depois da linha mais recente da Vanguard não envia nenhuma."
+          }
+        },
+        {
           "version": "1.0.2",
           "summary": {
             "en": "Runs in your own signed-in Vanguard tab instead of a copy of it. In a copy, Vanguard’s site started again and went to identity.vanguard.com.au to renew your sign-in, which the guard blocks, so the run ended signed out. A strip at the top of the tab says Il Conto is reading it; keep the tab open until the run ends, and if nothing happens, open one of your accounts there. The tab is never closed or loaded again.",

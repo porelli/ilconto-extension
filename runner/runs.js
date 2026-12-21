@@ -764,7 +764,7 @@
       // The run's domains, as they ended (the guard's last events are in),
       // with how it ended; kept with its report, for the export to send.
       // A header the adapter asked for never came: where the page's requests went, by name and count (decision 30).
-      const caught = run.capture ? capture.summaryLine(run.capture.summary()) : null;
+      const caught = run.capture ? capture.summaryLine(run.capture.summary(), run.ownTab ? 'own' : run.from === undefined ? 'new' : 'copy') : null;
       if (caught !== null) {
         run.logs.push(caught);
         if (run.activity) run.activity.log(caught);
