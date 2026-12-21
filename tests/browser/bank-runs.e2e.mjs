@@ -4,7 +4,10 @@
 // Conto, today's read from a week before that run only, so the days in
 // between would never be read again), on Il Conto's synthetic Example Bank
 // against the stand-in Il Conto on this computer:
-// - its first export starts on the person's first day, as before;
+// - its first export starts on the person's first day, as before, or with
+//   none on the day after the last Il Conto has, asked as it runs (a day
+//   kept when the source was added goes stale);
+// - "Export everything again" reads everything, the first day aside;
 // - a later one asks Il Conto the last day it has of the bank's accounts
 //   (`GET /api/v1/import/institutions`) and starts a week before it when
 //   that is earlier than a week before its last export.
@@ -52,6 +55,27 @@ for (const name of BROWSERS) {
       const questions = ilconto.to(INSTITUTIONS).slice(asked);
       assert.equal(questions.length, 1, 'asked once, before its run');
       assert.equal(questions[0].query.countries, [...bank.manifest.countries].sort().join(','));
+      // "Export everything again": everything the site gives, the first day the person chose aside (an operator's
+      // Vanguard source couldn't get back rows before its first day); then the usual rule, that day its bound again.
+      await action(world, { action: 'export-source-again', key: key(bank) });
+      const everything = await exportAll(world, { keys: [key(bank)], ilconto: true });
+      assert.deepEqual([everything.results[0].status, everything.results[0].reading.since], ['complete', null]);
+      ilconto.institutions = [];
+      const usual = await exportAll(world, { keys: [key(bank)], ilconto: true });
+      assert.deepEqual([usual.results[0].status, usual.results[0].reading.since], ['complete', bank.setup.since]);
+      ilconto.institutions = null;
+    });
+
+    test("a bank added with no first day: its first export starts the day after the last Il Conto has, asked as it runs, never kept", async () => {
+      await action(world, { action: 'export-source-remove', key: key(bank) });
+      ilconto.institutions = [{ domain: bank.manifest.institutions[0].domain, last_day: '2026-10-08' }];
+      await action(world, { action: 'export-source-add', adapter: { kind: 'bundled', id: bank.manifest.id }, url: bank.setup.page.url, from: '' });
+      const [added] = (await action(world, { action: 'export-sources' })).filter((s) => s.key === key(bank));
+      assert.equal(added.from, null, "Il Conto's day isn't kept as the source's first day");
+      // Il Conto lost rows since (an undo there): the export asks again, and starts from what it has now.
+      ilconto.institutions = [{ domain: bank.manifest.institutions[0].domain, last_day: '2026-09-30' }];
+      const first = await exportAll(world, { keys: [key(bank)], ilconto: true });
+      assert.deepEqual([first.results[0].status, first.results[0].reading.since], ['complete', '2026-10-01']);
       ilconto.institutions = null;
     });
   });

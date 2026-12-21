@@ -497,7 +497,7 @@ test("a run the extension stopped says so in plain words, its field named; the p
   assert.deepEqual(w.sent, []);
 });
 
-test('"Export everything again": a source\'s last exports forgotten, its next run from its first day', async () => {
+test('"Export everything again": a source\'s last exports forgotten, its next run reads everything, its first day aside', async () => {
   let release;
   const gate = new Promise((r) => { release = r; });
   const w = world({ ends: { 'example.example-broker': async (r) => { await gate; return reportOf(r.adapter); } } });
@@ -518,8 +518,14 @@ test('"Export everything again": a source\'s last exports forgotten, its next ru
   assert.deepEqual((await w.exporter.sources()).map((s) => s.last.ilconto), [null, NOW, null]);
   await w.exporter.start({ ilconto: true });
   await w.exporter.settled();
-  // Its whole history: the adapter's own default, or the first day the person chose; the broker from a week before its last.
-  assert.deepEqual(w.runs.slice(-3).map((r) => r.since), [undefined, '2026-11-17', '2026-10-01']);
+  // Its whole history, the store's first day (2026-10-01) aside (amended 2026-12-21: it must recover what that day left out);
+  // the broker from a week before its last.
+  assert.deepEqual(w.runs.slice(-3).map((r) => r.since), [undefined, '2026-11-17', undefined]);
+  // Once that reached Il Conto, the usual rule again: the first day the person chose stays the lower bound.
+  w.kept[exporter.SOURCES][2].last = { ilconto: null, files: null };
+  await w.exporter.start({ ilconto: true, keys: ['bundled:example.example-store'] });
+  await w.exporter.settled();
+  assert.equal(w.runs.at(-1).since, '2026-10-01');
   await assert.rejects(w.exporter.again('bundled:nope'), (e) => e.code === 'no_source');
 });
 
@@ -2176,10 +2182,21 @@ test("a bank's export to Il Conto after a run undone there starts from what Il C
   const w = world({ server: { institutions: async (institutions, countries) => { asked.push([institutions.map((i) => i.domain), countries]); if (answer instanceof Error) throw answer; return answer; } } });
   await withSources(w, ['example.example-bank']);
   const key = 'bundled:example.example-bank';
-  // Its first export: from the start, as ever (Il Conto not asked: nothing could start earlier).
+  // Its first export, no first day of the person's: the day after the last Il Conto has, asked as it runs
+  // (never a day kept from when it was added, which goes stale).
   await w.exporter.start({ ilconto: true });
   await w.exporter.settled();
-  assert.deepEqual([w.runs.at(-1).since, asked.length], [undefined, 0]);
+  assert.deepEqual([w.runs.at(-1).since, asked.length], ['2026-11-17', 1]);
+  // Il Conto has nothing of it, or doesn't answer: from the start; with files too, from the start (a file holds what it read).
+  for (const [said, files] of [[[], false], [new Error('404'), false], [[{ domain: 'bank.example', last_day: '2026-11-16' }], true]]) {
+    answer = said;
+    w.kept[exporter.SOURCES][0].last = { ilconto: null, files: null };
+    await w.exporter.start({ ilconto: true, files });
+    await w.exporter.settled();
+    assert.equal(w.runs.at(-1).since, undefined);
+  }
+  answer = [{ domain: 'bank.example', last_day: '2026-11-16' }];
+  asked.length = 0;
   // Exported to Il Conto on Dec 19 (its last export less a week: Dec 12), then undone there.
   w.kept[exporter.SOURCES][0].last = { ilconto: '2026-12-19T10:00:00.000Z', files: null };
   w.tick(25 * 86_400_000);

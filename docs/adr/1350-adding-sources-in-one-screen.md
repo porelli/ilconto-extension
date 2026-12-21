@@ -1,7 +1,7 @@
 # ADR-1350: Adding sources in one screen
 
 - Status: Accepted
-- Date: 2026-12-11
+- Date: 2026-12-11; amended 2026-12-21 (Il Conto's day asked as a source runs, not kept, below)
 - The user's request (2026-12-11, through the operator): "the way we have to add a source for
   bulk updates is very clunky and forces me to do a million clicks". The operator's suggestion
   shaped here; the details below the designer's call
@@ -192,3 +192,19 @@ The click test now holds a returning person (the bank and the broker brought dat
 being sources) to one click after opening the panel: "Yours" ticks them, Il Conto's receipts
 the store, and "Add 3 sources" adds them; it walks the stop, its Undo and "Suggest again" by
 keyboard, with no axe-core violation.
+
+## Amended 2026-12-21: Il Conto's day asked as a source runs, not kept
+
+"Add N sources" kept each ticked row's day after Il Conto's `last_day` as the source's first day
+(`from`), a hard lower bound of all its exports. That day goes stale: it never saw a run undone
+in Il Conto later, nor rows removed there, and an operator's Vanguard source started a day
+after rows Il Conto no longer had (its `last_day` counted a holdings snapshot, fixed in Il
+Conto). Now only a day under "Change the start" (the person's own) is kept as `from`. The note
+under a row still says where its first export would start by what Il Conto says now; the
+export itself asks Il Conto again before it runs (ADR-1005 decision 13): a bank's first export
+to Il Conto starts the day after the last day Il Conto then has of its accounts (from the start
+when it has none, doesn't answer, or the run is for files too). Sources added before keep the
+`from` they have, as a day the person chose: one filled in by this checklist can't be told
+apart from one typed under "Change the start", and treating a typed one as Il Conto's could
+send rows the person left out. "Export everything again" reads past it (ADR-1052, amended
+2026-12-21), and removing the source and adding it again clears it.

@@ -19,7 +19,11 @@
 //   Conto but its first) or of its receipts (a store's, `GET
 //   /api/v1/import/known`), from the start when it has none, never before
 //   the person's first day, as before when Il Conto doesn't answer
-//   (ADR-1005, amended 2026-12-21); a source whose site signed the person out
+//   (ADR-1005, amended 2026-12-21). The first day kept is only one the
+//   person chose (a bank's first export with none starts the day after
+//   the last Il Conto has, asked as it runs), and "Export everything
+//   again" reads everything, that day aside, until it reached Il Conto;
+//   a source whose site signed the person out
 //   says so, with "Sign in" (the adapter's sign-in page, else its source's
 //   page, in a tab of the person's own) and
 //   "Export again": nobody is asked to sign in anywhere else. Each source
@@ -180,10 +184,14 @@
   /**
    * The day `since` a source's run for `destinations` starts from: before the
    * earliest of their last exports, so each gets every row since it last got
-   * some; from the start for a destination that got nothing yet. A run for
+   * some; from the start for a destination that got nothing yet (the
+   * person's first day, if they chose one); everything after "Export
+   * everything again", until it reached Il Conto. A run for
    * Il Conto may then start earlier still, by what Il Conto has (startFor).
    */
   function sinceFor(source, destinations) {
+    // "Export everything again" (ADR-1052): everything the site gives, the person's first day aside, until it reached Il Conto.
+    if (source.everything === true) return undefined;
     const last = source.last || {};
     const days = DESTINATIONS.filter((d) => destinations[d]).map((d) => last[d] || null);
     if (days.includes(null)) return sinceOf(null, source.from);
@@ -823,6 +831,15 @@
         const start = await storeStart(manifest);
         return start === null ? undefined : start.day;
       }
+      const last = await accountsLastDay(manifest);
+      return last === null || last === undefined ? last : sinceOf(last);
+    }
+    /**
+     * The last day Il Conto has of bank `manifest`'s accounts, asked now
+     * (lastDayOf, `GET /api/v1/import/institutions`): null when it has
+     * nothing of them, undefined when it didn't answer.
+     */
+    async function accountsLastDay(manifest) {
       let got;
       try {
         got = await env.server.institutions(manifest.institutions, countriesOf(manifest));
@@ -831,8 +848,7 @@
       }
       if (!Array.isArray(got)) return undefined;
       const at = new Map(got.filter((i) => i && typeof i.domain === 'string').map((i) => [i.domain, isDay(i.last_day) ? i.last_day : null]));
-      const last = lastDayOf(manifest, at);
-      return last === null ? null : sinceOf(last);
+      return lastDayOf(manifest, at);
     }
     /**
      * Whether a source's next export to Il Conto is its first, with no first
@@ -1012,7 +1028,16 @@
       }
       // A store's first export to Il Conto in this browser: from a week before the newest Il Conto has of it
       // (asked now, before the run's guard goes on), as a bank's starts after its accounts' last day.
-      if (since === undefined && destinations.ilconto && firstToIlConto(source)) {
+      if (since === undefined && destinations.ilconto && !destinations.files && firstToIlConto(source) && !isStore(manifest)) {
+        // A bank's first export to Il Conto with no first day the person chose: the day after the last Il
+        // Conto has of its accounts, asked now (not a day kept from when it was added, which goes stale);
+        // from the start when it has none, or doesn't answer.
+        const last = await accountsLastDay(manifest);
+        if (typeof last === 'string') {
+          since = dayAfter(last);
+          result.reading.since = since;
+        }
+      } else if (since === undefined && destinations.ilconto && firstToIlConto(source)) {
         const start = await startOf(manifest, always);
         if (start !== null && start.day !== null) {
           since = start.day;
@@ -1881,7 +1906,10 @@
       /**
        * Adds a source: `adapter` ({kind, id}, or a recipe {kind, entry})
        * starting on `url`, on its hosts; its first export from the day
-       * `from` (YYYY-MM-DD), if given.
+       * `from` (YYYY-MM-DD), if given: a day the person chose, kept as the
+       * lower bound of every export but "Export everything again". A day
+       * Il Conto would say is never kept here (it goes stale: ADR-1005
+       * decision 13): each export asks Il Conto again.
        */
       async add(adapter, url, from) {
         const manifest = adapter && typeof adapter === 'object' ? await manifestOf(adapter) : null;
@@ -1907,9 +1935,10 @@
 
       /**
        * "Export everything again" (ADR-1052): forgets source `key`'s last
-       * exports, so its next run starts from its first day (the one the
-       * person chose, else the adapter's own) and sends its whole history;
-       * Il Conto drops what it already has. Not while an export goes on.
+       * exports, so its next run reads everything the site gives (the
+       * person's first day aside, amended 2026-12-21) and sends its whole
+       * history, until that reached Il Conto; Il Conto drops what it
+       * already has. Not while an export goes on.
        */
       async again(key) {
         if (starting || state.running) throw new ExportError('busy', I18n.coded('error_busy'));

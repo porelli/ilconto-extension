@@ -1,7 +1,7 @@
 # ADR-1052: Export everything again, what Il Conto did with the rows, opening balances
 
 - Status: Accepted
-- Date: 2026-11-27
+- Date: 2026-11-27; amended 2026-12-21 (Export everything again reads everything, the first day aside, below)
 - Amends ADR-1005 (Export all, Export to Il Conto, Save files) and ADR-1003 (the adapters
   ported: BIL's, BMO's, TD EasyWeb's and CTFS's statement reading); the extension's side of
   Il Conto's ADR-1050 (opening balances for sources that start mid-history) and ADR-1051 (a review
@@ -96,3 +96,13 @@ Designer's calls, decided by the orchestrator on 2026-11-27.
 - The pinned runtime's balance validator takes `opening` once the extension is pinned to an
   Il Conto with ADR-1050 (it is a boolean there); before that the extra property already
   passes.
+
+## Amended 2026-12-21: everything, the first day aside
+
+An operator's Vanguard run: its source's first day had been filled in by "Add sources" from Il
+Conto's last day (ADR-1350), a day after rows Il Conto had lost, and "Export everything again"
+still started there, so it couldn't bring them back; only removing the source and adding it
+with no first day did. Now "Export everything again" (`everything`) makes the source's next
+export read everything the site gives, its first day aside, whatever the destinations, until
+an export of it reached Il Conto; then the usual rule again (ADR-1005 decisions 1 and 13), the
+first day the person chose its lower bound as before.

@@ -526,9 +526,10 @@
 
     /**
      * "Add N sources": each ticked row as a source on its page, its first
-     * export from the day under "Change the start" if one is set, else
-     * from the day after the last Il Conto has of its accounts, if it has
-     * one; said once they are in. Those added before a refused one stay,
+     * export from the day under "Change the start" if one is set (the
+     * person's own bound), else where Il Conto says when it runs (the day
+     * after the last it has of its accounts, asked then: never kept here,
+     * as it goes stale); said once they are in. Those added before a refused one stay,
      * said with the refusal after them (the page's one status region).
      */
     async function addSource() {
@@ -538,7 +539,7 @@
       let refused = null;
       for (const c of checklist().chosen()) {
         try {
-          await ask({ action: 'export-source-add', adapter: { kind: c.kind, id: c.id }, url: checklist().pageOf(c), from: from || c.from || '' });
+          await ask({ action: 'export-source-add', adapter: { kind: c.kind, id: c.id }, url: checklist().pageOf(c), from: from || '' });
         } catch (error) {
           refused = error;
           break;

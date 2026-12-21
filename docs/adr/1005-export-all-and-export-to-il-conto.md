@@ -210,11 +210,15 @@ export in a new browser read its whole history, as `firstDay` looked only at acc
     `imported_at` from an Il Conto without `import.known.dates`). The run starts on the earlier
     of a week before its last export (decision 1) and a week before that day; from the start
     when Il Conto has nothing of it (no account with its institutions, an account not mapped
-    yet, no receipt), as a first export does; never before the person's first day. Unchanged:
-    a first export (decision 1, and decision 12 for a store's), "Export everything again"
-    (ADR-1052), a run for files alone (not asked), and an Il Conto that doesn't answer (an older
-    one without the route, or a question that failed): the run then starts as before, and
-    nothing new is said.
+    yet, no receipt), as a first export does; never before the first day the person chose.
+    Unchanged: a store's first export (decision 12), a run for files alone (not asked), and an
+    Il Conto that doesn't answer (an older one without the route, or a question that failed):
+    the run then starts as before, and
+    nothing new is said. Il Conto's day is never kept as the source's first day: "Add sources"
+    keeps only a day the person chose (ADR-1350, amended 2026-12-21), and a bank's first export
+    to Il Conto with none asks Il Conto as it runs (the day after the last it has; from the
+    start when it has none, doesn't answer, or the run is for files too). "Export everything
+    again" reads everything, the first day aside (ADR-1052, amended 2026-12-21).
 
 ## Alternatives considered
 
