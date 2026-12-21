@@ -436,6 +436,94 @@ describe('wealthsimple', () => {
     assert.ok(report.logs.includes("activities of kinds it doesn't map, kept as cash: ADJ in a statement ×1, INCENTIVE ×1, NEW_KIND ×1"));
   });
 
+  // A statement and the feed list the same cash, and the same month's fee:
+  // the feed's goes out once (the id and wording earlier runs sent), the
+  // statement's line left out and counted.
+  test("what a statement and the feed both list goes out once, as the feed's; the statement's lines left out are logged", async () => {
+    const many = (files) => {
+      const [[first, replace], ...rest] = Object.entries(files);
+      const site = changed(NAME, first, replace);
+      for (const [file, change] of rest) {
+        const serve = site.serve;
+        site.serve = (status, served) => {
+          const answer = serve(status, served);
+          if (served !== file) return answer;
+          return { ...answer, body: Buffer.from(JSON.stringify(change(JSON.parse(answer.body.toString('utf8'))))) };
+        };
+      }
+      return site;
+    };
+    const line = (transactionDate, transactionType, description, cashMovement) => ({ transactionDate, transactionType, description, cashMovement, balance: '1.00', unit: null });
+    const node = (id, date, type, amount, extra = {}) => ({ node: { accountId: TFSA, canonicalId: id, occurredAt: `${date}T15:00:00.000000+00:00`, amount, type, unifiedStatus: 'COMPLETED', currency: 'CAD', ...extra } });
+    const site = many({
+      'statement-tfsa-2026-10.json': (d) => {
+        d.data.monthlyStatement.data = { isMultiCurrency: false, currentTransactions: [
+          line('2026-10-02', 'CONT', 'Contribution', '500.00'),
+          line('2026-10-09', 'REIMB', 'Reimbursement', '5.00'),
+          line('2026-10-12', 'REIMB', 'Reimbursement', '5.00'),
+          line('2026-10-12', 'TRFIN', 'Money transfer into', '490.00'),
+          line('2026-10-20', 'TRFOUT', 'Money transfer out of the account', '-490.00'),
+          line('2026-10-31', 'FEE', 'Management Fee', '-1.22'),
+        ] };
+        return d;
+      },
+      // November's feed: the month's fee, charged the Monday after.
+      'feed-1.json': (d) => {
+        d.data.activityFeedItems.edges.unshift(node('ws-fee-11', '2026-11-02', 'FEE', '1.22', { subType: 'MANAGEMENT_FEE', amountSign: 'negative' }));
+        return d;
+      },
+      // October's: the transfers (the one in a day after the statement's), a
+      // deposit four days from the statement's contribution, and the
+      // reimbursement after another account's of the same amount a day off.
+      'feed-2.json': (d) => {
+        d.data.activityFeedItems.edges.unshift(
+          node('ws-out-10', '2026-10-20', 'INTERNAL_TRANSFER', '490.00', { subType: 'SOURCE', opposingAccountId: MSB }),
+          node('ws-in-10', '2026-10-13', 'INTERNAL_TRANSFER', '490.00', { subType: 'DESTINATION', opposingAccountId: MSB }),
+          node('ws-dep-10', '2026-10-06', 'DEPOSIT', '500.00'),
+        );
+        d.data.activityFeedItems.edges.push(node('ws-reimb-10', '2026-10-10', 'REIMBURSEMENT', '5.00', { subType: 'ATM' }));
+        return d;
+      },
+    });
+    const report = await run(NAME, { site });
+    const tfsa = (list) => list.filter((x) => x.account_id === TFSA && x.date < '2026-11-01').map((x) => [x.canonical_id, x.date, x.amount, x.description]);
+    assert.deepEqual(tfsa(report.outputs.transactions), [
+      ['wsst_tfsa-SYNTH03_2026-10-02_CONT_500.00_1.00_0', '2026-10-02', '500.00', 'Contribution'],
+      // Another reimbursement, two days from the feed's: the nearer is the feed's.
+      ['wsst_tfsa-SYNTH03_2026-10-12_REIMB_5.00_1.00_0', '2026-10-12', '5.00', 'Reimbursement'],
+      ['ws-out-10', '2026-10-20', '-490.00', 'Transfer to Cash'],
+      ['ws-in-10', '2026-10-13', '490.00', 'Transfer from Cash'],
+      ['ws-reimb-10', '2026-10-10', '5.00', 'REIMBURSEMENT - ATM'],
+    ]);
+    // The other account's reimbursement is its own.
+    assert.ok(report.outputs.transactions.some((t) => t.canonical_id === 'ws-SYNTH-0111' && t.account_id === MSB));
+    // One fee for October: the feed's.
+    const fees = report.outputs.investments.filter((l) => l.account_id === TFSA && l.investment.kind === 'fee');
+    assert.deepEqual(fees.map((l) => [l.canonical_id, l.date, l.amount, l.description]), [['ws-fee-11', '2026-11-02', '-1.22', 'FEE - MANAGEMENT_FEE']]);
+    assert.ok(report.logs.includes("4 monthly statement lines the activity feed gives too, left out (the feed's sent instead): FEE ×1, TRFOUT ×1, TRFIN ×1, REIMB ×1"), report.logs.join('\n'));
+    // Those left out are no longer counted as kept.
+    assert.ok(report.logs.includes("activities of kinds it doesn't map, kept as cash: REIMB in a statement ×1, INCENTIVE ×1"), report.logs.join('\n'));
+
+    // A line the feed lists too that moved units it couldn't count: no
+    // longer the account's failure; another such line still is.
+    const units = many({
+      'statement-tfsa-2026-10.json': (d) => {
+        d.data.monthlyStatement.data = { isMultiCurrency: false, currentTransactions: [
+          { ...line('2026-10-12', 'TRFIN', 'Money transfer into', '490.00'), unit: '2' },
+          { ...line('2026-10-12', 'TRFIN', 'Money transfer into', '40.00'), unit: '1' },
+        ] };
+        return d;
+      },
+      'feed-2.json': (d) => {
+        d.data.activityFeedItems.edges.unshift(node('ws-in-10', '2026-10-13', 'INTERNAL_TRANSFER', '490.00', { subType: 'DESTINATION' }));
+        return d;
+      },
+    });
+    const partial = await run(NAME, { site: units });
+    assert.match(partial.result.accounts.find((f) => f.account_id === TFSA).reason, /\(TRFIN in a statement ×1, STOCK_DIVIDEND ×1\)/);
+    assert.ok(partial.logs.includes("1 monthly statement lines the activity feed gives too, left out (the feed's sent instead): TRFIN ×1"));
+  });
+
   test('a subdivision is a split, its ratio from its parts; without them it is counted', async () => {
     const report = await run(NAME);
     const split = report.outputs.investments.find((l) => l.canonical_id === 'ws-SYNTH-0121');
