@@ -12,7 +12,14 @@
 //   tab's sessionStorage comes with it, ADR-1002's amendment of
 //   2026-11-27), else a new one at its page; from a week before its last export (Il Conto
 //   drops what it already has): the earliest of the chosen destinations'
-//   days, so neither misses rows only the other received; a source whose site signed the person out
+//   days, so neither misses rows only the other received; for Il Conto,
+//   earlier when Il Conto has less of it than that (a run undone there):
+//   a week before the newest day Il Conto has of its accounts (a bank's,
+//   `GET /api/v1/import/institutions`, asked before every export to Il
+//   Conto but its first) or of its receipts (a store's, `GET
+//   /api/v1/import/known`), from the start when it has none, never before
+//   the person's first day, as before when Il Conto doesn't answer
+//   (ADR-1005, amended 2026-12-21); a source whose site signed the person out
 //   says so, with "Sign in" (the adapter's sign-in page, else its source's
 //   page, in a tab of the person's own) and
 //   "Export again": nobody is asked to sign in anywhere else. Each source
@@ -129,9 +136,36 @@
    * has no day.
    */
   function firstDay(manifest, at) {
+    const last = lastDayOf(manifest, at);
+    return last === null ? null : dayAfter(last);
+  }
+
+  /**
+   * The last day Il Conto has of `manifest`'s accounts, by what it says of
+   * their institutions (`at`, by domain: `GET /api/v1/import/institutions`'s
+   * `last_day`, the earliest among each one's accounts): the earliest of
+   * those found; null (it has nothing to skip) when none is, or one has no
+   * day (an account not mapped yet, or empty).
+   */
+  function lastDayOf(manifest, at) {
     const days = manifest.institutions.filter((i) => at.has(i.domain)).map((i) => at.get(i.domain));
     if (days.length === 0 || days.includes(null)) return null;
-    return dayAfter(days.sort()[0]);
+    return days.sort()[0];
+  }
+
+  /**
+   * Where a run for Il Conto starts (ADR-1005, amended 2026-12-21): from
+   * `since` (sinceFor's, its last exports less a week; undefined, from the
+   * start), unless Il Conto has less of it than that says (`back`: a week
+   * before the newest day Il Conto has of its accounts or receipts, null
+   * when it has none of them, undefined when it didn't say): then from
+   * `back`, or from the start. Never before the person's first day `from`.
+   */
+  function startFor(since, back, from) {
+    if (since === undefined || back === undefined) return since;
+    const floor = from || undefined;
+    const day = back === null || (floor !== undefined && back < floor) ? floor : back;
+    return day === undefined || day < since ? day : since;
   }
 
   /**
@@ -146,7 +180,8 @@
   /**
    * The day `since` a source's run for `destinations` starts from: before the
    * earliest of their last exports, so each gets every row since it last got
-   * some; from the start for a destination that got nothing yet.
+   * some; from the start for a destination that got nothing yet. A run for
+   * Il Conto may then start earlier still, by what Il Conto has (startFor).
    */
   function sinceFor(source, destinations) {
     const last = source.last || {};
@@ -758,16 +793,46 @@
       if (!isStore(manifest)) return null;
       if (!fresh && starts.has(manifest.id)) return starts.get(manifest.id);
       if (!(await ask())) return null;
-      let start = null;
-      try {
-        const takes = env.server.capabilities ? await env.server.capabilities() : [];
-        start = storeStartOf(await env.server.known(manifest, ['receipts']), takes.includes(CAPABILITIES.knownDates));
-      } catch {
-        // Not known: said nothing of, and its first export reads everything.
-      }
+      const start = await storeStart(manifest);
       if (start !== null) starts.set(manifest.id, start);
       else starts.delete(manifest.id);
       return start;
+    }
+    /** Where store `manifest`'s export starts by what Il Conto says of it now (storeStartOf), or null: not known (said nothing of). */
+    async function storeStart(manifest) {
+      try {
+        const takes = env.server.capabilities ? await env.server.capabilities() : [];
+        return storeStartOf(await env.server.known(manifest, ['receipts']), takes.includes(CAPABILITIES.knownDates));
+      } catch {
+        return null;
+      }
+    }
+    /**
+     * A week before the newest day Il Conto has of `manifest`'s data, asked
+     * now (before the run's guard goes on), for a run that isn't its first
+     * to Il Conto (startFor's `back`): a bank's (any adapter reading
+     * accounts, every one but a store's) the last day of its accounts there (lastDayOf, `GET
+     * /api/v1/import/institutions`), a store's its newest purchase
+     * (storeStartOf, `GET /api/v1/import/known`); null when Il Conto has
+     * nothing of it; undefined when it didn't answer (an older Il Conto
+     * without the route, or a question that failed): the run then starts as
+     * before.
+     */
+    async function ilContoBack(manifest) {
+      if (isStore(manifest)) {
+        const start = await storeStart(manifest);
+        return start === null ? undefined : start.day;
+      }
+      let got;
+      try {
+        got = await env.server.institutions(manifest.institutions, countriesOf(manifest));
+      } catch {
+        return undefined;
+      }
+      if (!Array.isArray(got)) return undefined;
+      const at = new Map(got.filter((i) => i && typeof i.domain === 'string').map((i) => [i.domain, isDay(i.last_day) ? i.last_day : null]));
+      const last = lastDayOf(manifest, at);
+      return last === null ? null : sinceOf(last);
     }
     /**
      * Whether a source's next export to Il Conto is its first, with no first
@@ -953,6 +1018,11 @@
           since = start.day;
           result.reading.since = since;
         }
+      } else if (since !== undefined && destinations.ilconto && !(source.from && since <= source.from)) {
+        // Any later export to Il Conto: from earlier than its last export there when Il Conto has less of it
+        // than that (a run undone in Il Conto, rows deleted there), so the days in between are read again.
+        since = startFor(since, await ilContoBack(manifest), source.from);
+        result.reading.since = since || null;
       }
       let report;
       const adapter = await inPlace(source.adapter);
@@ -2074,5 +2144,5 @@
     };
   }
 
-  return { SOURCES, UNSENT, CHANGED, UNSENT_CHARS, CAPABILITIES, MAX_ACCOUNTS, siteAccounts, failedAccounts, ranAs, runReport, reviewUrl, storeStartOf, isStore, ROWS, problemsOf, receiptsFor, stepOf, OVERLAP_DAYS, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, STOPPED, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
+  return { SOURCES, UNSENT, CHANGED, UNSENT_CHARS, CAPABILITIES, MAX_ACCOUNTS, siteAccounts, failedAccounts, ranAs, runReport, reviewUrl, storeStartOf, isStore, ROWS, problemsOf, receiptsFor, stepOf, OVERLAP_DAYS, startFor, lastDayOf, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, STOPPED, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
 });

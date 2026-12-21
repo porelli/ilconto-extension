@@ -2148,6 +2148,118 @@ test("a store's first export to Il Conto in a new browser starts from what Il Co
   assert.equal((await fresh.choices({ suggest: true })).find((c) => c.id === STORE).why, null, 'none: not ticked for receipts');
 });
 
+test('where a run for Il Conto starts by what Il Conto has (startFor, lastDayOf)', () => {
+  const { startFor, lastDayOf } = exporter;
+  // Il Conto has less than the last export says (a run undone there): from a week before its newest day.
+  assert.equal(startFor('2026-12-12', '2026-11-09', null), '2026-11-09');
+  // It has as much or more: from the last export, as before.
+  assert.equal(startFor('2026-12-12', '2026-12-13', null), '2026-12-12');
+  // It has nothing of it: from the start, or the person's first day.
+  assert.equal(startFor('2026-12-12', null, null), undefined);
+  assert.equal(startFor('2026-12-12', null, '2026-10-01'), '2026-10-01');
+  // Never before the person's first day.
+  assert.equal(startFor('2026-12-12', '2026-11-09', '2026-11-20'), '2026-11-20');
+  // It didn't answer, or the run reads from the start anyway: as before.
+  assert.equal(startFor('2026-12-12', undefined, null), '2026-12-12');
+  assert.equal(startFor(undefined, '2026-11-09', null), undefined);
+  const bank = { institutions: [{ domain: 'bank.example' }, { domain: 'two.example' }] };
+  assert.equal(lastDayOf(bank, new Map([['bank.example', '2026-11-18'], ['two.example', '2026-11-16']])), '2026-11-16');
+  assert.equal(lastDayOf(bank, new Map([['bank.example', '2026-11-18']])), '2026-11-18', 'an institution the person has no account with is left out');
+  assert.equal(lastDayOf(bank, new Map([['bank.example', '2026-11-18'], ['two.example', null]])), null);
+  assert.equal(lastDayOf(bank, new Map()), null);
+});
+
+test("a bank's export to Il Conto after a run undone there starts from what Il Conto has, not from its last export", async () => {
+  const asked = [];
+  // ubank's run of yesterday undone in Il Conto: its accounts' newest rows there are of Nov 16 and Nov 18 (synthetic).
+  let answer = [{ domain: 'bank.example', last_day: '2026-11-16' }];
+  const w = world({ server: { institutions: async (institutions, countries) => { asked.push([institutions.map((i) => i.domain), countries]); if (answer instanceof Error) throw answer; return answer; } } });
+  await withSources(w, ['example.example-bank']);
+  const key = 'bundled:example.example-bank';
+  // Its first export: from the start, as ever (Il Conto not asked: nothing could start earlier).
+  await w.exporter.start({ ilconto: true });
+  await w.exporter.settled();
+  assert.deepEqual([w.runs.at(-1).since, asked.length], [undefined, 0]);
+  // Exported to Il Conto on Dec 19 (its last export less a week: Dec 12), then undone there.
+  w.kept[exporter.SOURCES][0].last = { ilconto: '2026-12-19T10:00:00.000Z', files: null };
+  w.tick(25 * 86_400_000);
+  await w.exporter.start({ ilconto: true });
+  await w.exporter.settled();
+  assert.equal(w.runs.at(-1).since, '2026-11-09', 'a week before the last day Il Conto has of its accounts');
+  assert.equal(w.exporter.state().results[0].reading.since, '2026-11-09');
+  assert.deepEqual(asked, [[['bank.example'], ['CA']]], 'asked once, before the run, in its countries');
+  const again = () => {
+    w.kept[exporter.SOURCES][0].last = { ilconto: '2026-12-19T10:00:00.000Z', files: null };
+    return w.exporter.start({ ilconto: true }).then(() => w.exporter.settled()).then(() => w.runs.at(-1).since);
+  };
+  // Il Conto has as much as the last export says, or more: from its last export, as before.
+  answer = [{ domain: 'bank.example', last_day: '2026-12-19' }];
+  assert.equal(await again(), '2026-12-12');
+  answer = [{ domain: 'bank.example', last_day: '2026-12-18' }];
+  assert.equal(await again(), '2026-12-11', 'a day short: from a week before it');
+  // An account not mapped yet (no day), or no account with it there: from the start, as a first export.
+  answer = [{ domain: 'bank.example', last_day: null }];
+  assert.equal(await again(), undefined);
+  answer = [{ domain: 'other.example', last_day: '2026-11-16' }, null];
+  assert.equal(await again(), undefined);
+  answer = [{ domain: 'bank.example', last_day: 'soon' }];
+  assert.equal(await again(), undefined, 'a day that is none: nothing to skip');
+  // Il Conto not answering (an older one without the route, or a failure), or an answer that isn't one: as before.
+  answer = new Error('404');
+  assert.equal(await again(), '2026-12-12');
+  answer = { domain: 'bank.example' };
+  assert.equal(await again(), '2026-12-12');
+  // Files alone: as before, Il Conto not asked.
+  answer = [{ domain: 'bank.example', last_day: '2026-11-16' }];
+  asked.length = 0;
+  w.kept[exporter.SOURCES][0].last = { ilconto: '2026-12-19T10:00:00.000Z', files: '2026-12-19T10:00:00.000Z' };
+  await w.exporter.start({ files: true });
+  await w.exporter.settled();
+  assert.deepEqual([w.runs.at(-1).since, asked.length], ['2026-12-12', 0]);
+  // Both: the earlier of the destinations' days and Il Conto's.
+  w.kept[exporter.SOURCES][0].last = { ilconto: '2026-12-19T10:00:00.000Z', files: '2026-12-19T10:00:00.000Z' };
+  await w.exporter.start({ ilconto: true, files: true });
+  await w.exporter.settled();
+  assert.equal(w.runs.at(-1).since, '2026-11-09');
+  // The person's first day stays the lower bound; one at or after the last export's day: Il Conto not asked.
+  w.kept[exporter.SOURCES][0].from = '2026-11-20';
+  assert.equal(await again(), '2026-11-20');
+  asked.length = 0;
+  w.kept[exporter.SOURCES][0].from = '2026-12-15';
+  w.kept[exporter.SOURCES][0].last = { ilconto: '2026-12-19T10:00:00.000Z', files: null };
+  await w.exporter.start({ ilconto: true });
+  await w.exporter.settled();
+  assert.deepEqual([w.runs.at(-1).since, asked.length], ['2026-12-12', 0]);
+  // "Export everything again": its whole history, as ever.
+  w.kept[exporter.SOURCES][0].from = null;
+  await w.exporter.again(key);
+  await w.exporter.start({ ilconto: true });
+  await w.exporter.settled();
+  assert.deepEqual([w.runs.at(-1).since, asked.length], [undefined, 0]);
+});
+
+test("a store's later export to Il Conto starts from its newest purchase there when that is earlier than its last export", async () => {
+  let known = { receipts: [{ store: 'store.example', id: 'R-1', complete: true, imported_at: '2026-11-17T10:00:00Z', date: '2026-11-16' }] };
+  const w = world({ server: { known: async () => { if (known instanceof Error) throw known; return known; }, capabilities: async () => ['import.known.dates'] } });
+  await w.exporter.add({ kind: 'bundled', id: STORE }, 'https://www.store.example/orders');
+  w.kept[exporter.SOURCES][0].last = { ilconto: '2026-12-19T10:00:00.000Z', files: null };
+  w.tick(25 * 86_400_000);
+  await w.exporter.start({ ilconto: true });
+  await w.exporter.settled();
+  assert.equal(w.runs.at(-1).since, '2026-11-09', 'a week before its newest order in Il Conto');
+  // None there: from the start. Not known: from its last export, as before.
+  known = { receipts: [] };
+  w.kept[exporter.SOURCES][0].last = { ilconto: '2026-12-19T10:00:00.000Z', files: null };
+  await w.exporter.start({ ilconto: true });
+  await w.exporter.settled();
+  assert.equal(w.runs.at(-1).since, undefined);
+  known = new Error('unreachable');
+  w.kept[exporter.SOURCES][0].last = { ilconto: '2026-12-19T10:00:00.000Z', files: null };
+  await w.exporter.start({ ilconto: true });
+  await w.exporter.settled();
+  assert.equal(w.runs.at(-1).since, '2026-12-12');
+});
+
 // Il Conto's ADR-1391: the extension's runs as they ran (each part only to an Il Conto listing its capability).
 const TODAY = ['import.provenance.countries', 'network.blocked_writes'];
 const CONTRACT = [...TODAY, 'import.run_times', 'import.source_runs', 'import.account_names', 'import.known.dates'];
