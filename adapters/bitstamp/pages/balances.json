@@ -1,11 +1,24 @@
 { "data": {
   "total": [
-    { "code": "BTC", "balance": "0.00697000", "counter": { "code": "EUR", "balance": "418.20" }, "isCrypto": true, "value": "418.20", "migrationStatus": null },
-    { "code": "XRP", "balance": "100.00000000", "counter": { "code": "EUR", "balance": "50.00" }, "isCrypto": true, "value": "50.00", "migrationStatus": null },
-    { "code": "FLR", "balance": "150.50000000", "counter": { "code": "EUR", "balance": "3.01" }, "isCrypto": true, "value": "3.01", "migrationStatus": null },
-    { "code": "ETH", "balance": "0.00000000", "counter": { "code": "EUR", "balance": "0.00" }, "isCrypto": true, "value": "0.00", "migrationStatus": null },
-    { "code": "EUR", "balance": "308.50", "counter": { "code": "EUR", "balance": "308.50" }, "isCrypto": false, "value": "308.50", "migrationStatus": null },
-    { "code": "USD", "balance": "10.00", "counter": { "code": "EUR", "balance": "9.20" }, "isCrypto": false, "value": "9.20", "migrationStatus": null }
+    { "code": "BTC", "balance": "0.00697000", "counter": { "code": "EUR", "balance": "418.20" }, "isCrypto": true, "value": "0.00412731", "migrationStatus": null },
+    { "code": "XRP", "balance": "100.00000000", "counter": { "code": "EUR", "balance": "50.00" }, "isCrypto": true, "value": "0.00052170", "migrationStatus": null },
+    { "code": "FLR", "balance": "150.50000000", "counter": { "code": "EUR", "balance": "3.01" }, "isCrypto": true, "value": "0.00008409", "migrationStatus": null },
+    { "code": "ETH", "balance": "0.00000000", "counter": { "code": "EUR", "balance": "0.00" }, "isCrypto": true, "value": "0.00000000", "migrationStatus": null },
+    { "code": "EUR", "balance": "308.50", "counter": { "code": "EUR", "balance": "308.50" }, "isCrypto": false, "value": "1.00000000", "migrationStatus": null },
+    { "code": "USD", "balance": "10.00", "counter": { "code": "EUR", "balance": "9.20" }, "isCrypto": false, "value": "0.92000000", "migrationStatus": null }
   ],
-  "accounts": [{ "account": "main", "balances": [] }]
+  "accounts": [
+    { "account": "main", "balances": [
+      { "code": "BTC", "balance": "0.00697000", "reserved": "0.00000000", "available": "0.00697000", "withdrawable": "0.00697000", "value": "0.00412731", "isCrypto": true, "counter": { "code": "EUR", "balance": "418.20", "reserved": "0.00", "available": "418.20", "withdrawable": "418.20" } },
+      { "code": "XRP", "balance": "60.00000000", "reserved": "0.00000000", "available": "60.00000000", "withdrawable": "60.00000000", "value": "0.00031302", "isCrypto": true, "counter": { "code": "EUR", "balance": "30.00", "reserved": "0.00", "available": "30.00", "withdrawable": "30.00" } },
+      { "code": "FLR", "balance": "150.50000000", "reserved": "0.00000000", "available": "150.50000000", "withdrawable": "150.50000000", "value": "0.00008409", "isCrypto": true, "counter": { "code": "EUR", "balance": "3.01", "reserved": "0.00", "available": "3.01", "withdrawable": "3.01" } },
+      { "code": "ETH", "balance": "0.00000000", "reserved": "0.00000000", "available": "0.00000000", "withdrawable": "0.00000000", "value": "0.00000000", "isCrypto": true, "counter": { "code": "EUR", "balance": "0.00", "reserved": "0.00", "available": "0.00", "withdrawable": "0.00" } },
+      { "code": "EUR", "balance": "308.50", "reserved": "0.00", "available": "308.50", "withdrawable": "308.50", "value": "1.00000000", "isCrypto": false, "counter": { "code": "EUR", "balance": "308.50", "reserved": "0.00", "available": "308.50", "withdrawable": "308.50" } },
+      { "code": "USD", "balance": "10.00", "reserved": "0.00", "available": "10.00", "withdrawable": "10.00", "value": "0.92000000", "isCrypto": false, "counter": { "code": "EUR", "balance": "9.20", "reserved": "0.00", "available": "9.20", "withdrawable": "9.20" } }
+    ] },
+    { "account": "savings", "balances": [
+      { "code": "XRP", "balance": "40.00000000", "reserved": "0.00000000", "available": "40.00000000", "withdrawable": "40.00000000", "value": "0.00020868", "isCrypto": true, "counter": { "code": "EUR", "balance": "20.00", "reserved": "0.00", "available": "20.00", "withdrawable": "20.00" } }
+    ] },
+    { "account": "trading", "balances": [] }
+  ]
 } }

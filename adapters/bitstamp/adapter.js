@@ -45,10 +45,10 @@
 // without one, Bitstamp didn't let the run read the history this time.
 // The windows ask for 1000 rows: the page asks for 25, but its paging
 // isn't known, and 25 a window could leave card purchases out.
-// Today's balances: the crypto positions, their units only (no price:
-// Bitstamp's balances answer has none the run can trust), and the cash in
-// each fiat currency apart, as Il Conto keeps cash in other currencies in
-// accounts of their own.
+// Today's balances: the crypto positions, and the cash in each fiat
+// currency apart, as Il Conto keeps cash in other currencies in accounts
+// of their own. A position's worth is its `counter.balance` (in the
+// currency the call asks for, the account's), never its `value`.
 //
 // A full run (no `since`) reads the export from Bitstamp's start, so the
 // account held nothing before its first row: when it read everything, it
@@ -399,6 +399,49 @@ function takeDeposit(deposits, row) {
   return false;
 }
 
+/** `n` as a decimal string: ten significant digits, no exponent, no trailing zeros. */
+function decimal(n) {
+  const places = Math.min(20, Math.max(0, 9 - Math.floor(Math.log10(Math.abs(n)))));
+  return n.toFixed(places).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
+}
+
+// The least worth a price is taken from: `counter.balance` is to the cent,
+// so below 1.00 its rounding alone would put the price over 0.5% off.
+const PRICED_FROM = 100;
+
+/**
+ * A crypto entry of the balances' `total[]` as a position: its units
+ * (`balance`, which matched the history's on the user's account,
+ * 2026-11-28), with its worth and price from `counter` when the counter is
+ * the account's currency. `value` is never read: it has 8 decimals and
+ * matches no EUR amount (value / balance gave prices hundreds to thousands
+ * of times off the market's, on the user's account, 2026-12-22).
+ * Answers `{ record, why }`, `why` being "priced", "other_counter" (with
+ * `counter`, its code), "no_counter" or "small".
+ */
+function position(b) {
+  const record = { security: crypto(b.code), quantity: String(b.balance) };
+  const counter = b.counter;
+  const worth = counter && /^-?\d+(?:\.\d+)?$/.test(String(counter.balance ?? "")) ? cents(counter.balance) : null;
+  if (worth === null) return { record, why: "no_counter" };
+  if (counter.code !== CURRENCY) return { record, why: "other_counter", counter: String(counter.code) };
+  if (Math.abs(worth) < PRICED_FROM) return { record, why: "small" };
+  return { record: { ...record, price: decimal(worth / 100 / Number(b.balance)), value: money(worth) }, why: "priced" };
+}
+
+/** What a run says, once, of the positions it sent (`position`'s answers). */
+function positionsSent(sent) {
+  const of = (why) => sent.filter((p) => p.why === why).map((p) => p.record.security.symbol);
+  const other = [...new Set(sent.filter((p) => p.why === "other_counter").map((p) => p.counter))];
+  const parts = [
+    ["priced", `with Bitstamp's ${CURRENCY} value and its price`],
+    ["other_counter", `with quantity only (no reliable price: Bitstamp valued them in ${other.join(", ")}, not ${CURRENCY})`],
+    ["no_counter", `with quantity only (no reliable price: Bitstamp gave no value in ${CURRENCY})`],
+    ["small", `with quantity only (no reliable price: worth under 1.00 ${CURRENCY}, too little to price)`],
+  ].filter(([why]) => of(why).length > 0).map(([why, how]) => `${how}: ${of(why).join(", ")}`);
+  return `positions sent ${parts.join("; ")}`;
+}
+
 const cardCommon = (row) => ({
   canonical_id: `bitstamp_card_${row.timestamp}_${String(row.amount ?? "").replace(/[^0-9A-Za-z.-]/g, "")}`,
   date: day(new Date(Number(row.timestamp) * 1000)),
@@ -464,17 +507,10 @@ defineAdapter(async (ctx) => {
     // Today's holdings: every crypto asset of every sub-account, with the
     // account currency's cash; then the cash of each fiat currency on its
     // own, which Il Conto checks against that currency's cash.
-    // Each position is its units only: Bitstamp's `balance`, which matched
-    // the units the history adds up to on the user's account (2026-11-28).
-    // Its `value` is no price: value / balance gave prices hundreds or
-    // thousands of times off the market's, for each asset by a different
-    // factor, on the user's account (2026-12-22), so it isn't the
-    // position's worth in EUR, and Il Conto took those as market prices.
-    // No price or value is sent until a captured answer shows which field
-    // is (Il Conto values the units at its own prices meanwhile).
     const total = (balances.total ?? []).filter((b) => Number(b.balance) !== 0);
-    const positions = total.filter((b) => b.isCrypto).map((b) => ({ security: crypto(b.code), quantity: String(b.balance) }));
-    if (positions.length > 0) ctx.log(`positions sent with quantity only (no reliable price): ${positions.map((p) => p.security.symbol).join(", ")}`);
+    const sent = total.filter((b) => b.isCrypto).map(position);
+    const positions = sent.map((p) => p.record);
+    if (sent.length > 0) ctx.log(positionsSent(sent));
     const cashIn = (code) => total.find((b) => b.code === code);
     const balance = (code, extra = {}) => ({ institution_name: INSTITUTION, account_id: ACCOUNT, source: SOURCE, date: today, amount: money(cashIn(code) ? cents(cashIn(code).balance) : 0), currency: code, ...extra });
     // Each other fiat currency it holds, or that the run's cash moved (its balance may be 0).

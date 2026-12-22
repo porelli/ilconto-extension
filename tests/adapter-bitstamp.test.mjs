@@ -242,7 +242,7 @@ test('card purchases: with a fee in another currency or none, and a zero balance
     answer: (m, url) => {
       if (url.pathname === EXPORT) return csv();
       if (url.pathname === HISTORY) return json({ data: url.searchParams.get('from_date') === '2026-08-23' ? [card('20.00 USD', '1.00 EUR', '2026-09-01T00:00:00Z'), card('30.00 EUR', null, '2026-09-02T00:00:00Z')] : [] });
-      if (url.pathname === BALANCES) return json({ data: { total: [{ code: 'BTC', balance: '0', isCrypto: true, value: '0' }] } });
+      if (url.pathname === BALANCES) return json({ data: { total: [entry('BTC', '0.00000000', '0.00')], accounts: [] } });
       return undefined;
     },
   });
@@ -253,29 +253,60 @@ test('card purchases: with a fee in another currency or none, and a zero balance
   assert.equal(none.result.outcome, 'complete');
 });
 
-test("today's positions are their units only: no price or value from Bitstamp's value over its balance, and the run says so once", async () => {
-  // Synthetic: `value` that is no position's worth in EUR (the same figure for every asset).
-  const stated = { data: { total: [
-    { code: 'BTC', balance: '0.50000000', isCrypto: true, value: '900.00' },
-    { code: 'XRP', balance: '3.00000000', isCrypto: true, value: '900.00' },
-    { code: 'EUR', balance: '12.34', isCrypto: false, value: '900.00' },
-  ] } };
-  const report = await runAdapter(DIR, { answer: (m, url) => (url.pathname === BALANCES ? json(stated) : url.pathname === EXPORT ? csv() : url.pathname === HISTORY ? json({ data: [] }) : undefined) });
+// A balances entry as Bitstamp writes it (synthetic numbers): `value` 8 decimals, no EUR amount.
+const entry = (code, balance, worth, counterCode = 'EUR', isCrypto = true) => ({ code, balance, counter: { code: counterCode, balance: worth }, isCrypto, value: '0.00031337', migrationStatus: null });
+const positionsRun = (total) => runAdapter(DIR, { answer: (m, url) => (url.pathname === BALANCES ? json({ data: { total, accounts: [] } }) : url.pathname === EXPORT ? csv() : url.pathname === HISTORY ? json({ data: [] }) : undefined) });
+const logged = (report) => report.logs.map((l) => (typeof l === 'string' ? l : l.message)).filter((l) => /^positions sent /.test(l));
+const sec = (symbol) => ({ symbol, name: symbol, asset_kind: 'crypto' });
+
+test("today's positions: worth counter.balance and priced by it in EUR, never by value, and the run says once what it sent", async () => {
+  const asked = [];
+  const report = await runAdapter(DIR, {
+    answer: (m, url) => {
+      if (url.pathname === BALANCES) {
+        asked.push(url.searchParams.get('counter'));
+        return json({ data: { total: [entry('BTC', '0.50000000', '40000.00'), entry('SHIB', '2000000.00000000', '25.00'), entry('EUR', '12.34', '12.34', 'EUR', false)], accounts: [] } });
+      }
+      return url.pathname === EXPORT ? csv() : url.pathname === HISTORY ? json({ data: [] }) : undefined;
+    },
+  });
   assert.equal(report.result.outcome, 'complete');
+  assert.deepEqual(asked, ['EUR'], "it asks for the account's currency as the counter");
   const [snapshot, ...cash] = report.outputs.balances;
   assert.deepEqual(snapshot.positions, [
-    { security: { symbol: 'BTC', name: 'BTC', asset_kind: 'crypto' }, quantity: '0.50000000' },
-    { security: { symbol: 'XRP', name: 'XRP', asset_kind: 'crypto' }, quantity: '3.00000000' },
+    { security: sec('BTC'), quantity: '0.50000000', price: '80000', value: '40000.00' },
+    { security: sec('SHIB'), quantity: '2000000.00000000', price: '0.0000125', value: '25.00' },
   ]);
-  assert.ok(snapshot.positions.every((p) => !('price' in p) && !('value' in p)));
-  // The cash is Bitstamp's balance of the currency, never its value.
+  // The cash is Bitstamp's balance of the currency.
   assert.equal(snapshot.amount, '12.34');
   assert.deepEqual(cash.map((b) => [b.currency, b.amount]), [['EUR', '12.34']]);
-  const said = report.logs.map((l) => (typeof l === 'string' ? l : l.message)).filter((l) => /positions sent with quantity only \(no reliable price\)/.test(l));
-  assert.deepEqual(said, ['positions sent with quantity only (no reliable price): BTC, XRP']);
-  // Without positions it says nothing of them.
-  const none = await runAdapter(DIR, { answer: (m, url) => (url.pathname === BALANCES ? json({ data: { total: [] } }) : url.pathname === EXPORT ? csv() : url.pathname === HISTORY ? json({ data: [] }) : undefined) });
-  assert.ok(!none.logs.some((l) => /positions sent/.test(typeof l === 'string' ? l : l.message)));
+  assert.deepEqual(logged(report), ["positions sent with Bitstamp's EUR value and its price: BTC, SHIB"]);
+});
+
+test('a position valued in another counter currency, with no counter, or worth under 1.00 EUR is sent with its quantity only, and the run says why', async () => {
+  const report = await positionsRun([
+    entry('BTC', '0.50000000', '43000.00', 'USD'),
+    entry('ETH', '2.00000000', '6000.00', 'GBP'),
+    { code: 'XRP', balance: '3.00000000', isCrypto: true, value: '0.00031337' },
+    { ...entry('ADA', '1.00000000', '0.40'), counter: { code: 'EUR', balance: null } },
+    entry('FLR', '10.00000000', '0.99'),
+    entry('DOT', '1.00000000', '5.00'),
+  ]);
+  assert.equal(report.result.outcome, 'complete');
+  assert.deepEqual(report.outputs.balances[0].positions, [
+    { security: sec('BTC'), quantity: '0.50000000' },
+    { security: sec('ETH'), quantity: '2.00000000' },
+    { security: sec('XRP'), quantity: '3.00000000' },
+    { security: sec('ADA'), quantity: '1.00000000' },
+    { security: sec('FLR'), quantity: '10.00000000' },
+    { security: sec('DOT'), quantity: '1.00000000', price: '5', value: '5.00' },
+  ]);
+  assert.deepEqual(logged(report), [
+    "positions sent with Bitstamp's EUR value and its price: DOT; with quantity only (no reliable price: Bitstamp valued them in USD, GBP, not EUR): BTC, ETH; with quantity only (no reliable price: Bitstamp gave no value in EUR): XRP, ADA; with quantity only (no reliable price: worth under 1.00 EUR, too little to price): FLR",
+  ]);
+  // Only unpriced ones: no priced part. Without positions it says nothing of them.
+  assert.deepEqual(logged(await positionsRun([entry('BTC', '1.00000000', '1.00', 'USD')])), ['positions sent with quantity only (no reliable price: Bitstamp valued them in USD, not EUR): BTC']);
+  assert.deepEqual(logged(await positionsRun([entry('EUR', '5.00', '5.00', 'EUR', false)])), []);
 });
 
 test('a full run sends where the account starts, at 0 the day before its first row; a later, cut or empty one, none', async () => {
@@ -311,10 +342,10 @@ test("the EUR cash it sends is Bitstamp's EUR balance: a card deposit and a buy,
   // And one the export has no deposit for (a deposit of another day and amount doesn't stand for it).
   const alone = { type: 'Crypto currency purchase', timestamp: at('2026-03-10'), amount: '30.00 EUR', fee: '1.00 EUR', tradeAccount: 'Main Account' };
   const stated = { data: { total: [
-    { code: 'BTC', balance: '0.01382000', isCrypto: true, value: '829.20' },
-    { code: 'EUR', balance: '79.00', isCrypto: false, value: '79.00' },
-    { code: 'USD', balance: '107.80', isCrypto: false, value: '99.81' },
-  ] } };
+    entry('BTC', '0.01382000', '829.20'),
+    entry('EUR', '79.00', '79.00', 'EUR', false),
+    entry('USD', '107.80', '99.81', 'EUR', false),
+  ], accounts: [] } };
   const report = await runAdapter(DIR, {
     answer: (m, url) => {
       if (url.pathname === EXPORT) return rows;
