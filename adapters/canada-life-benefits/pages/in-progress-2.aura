@@ -2,12 +2,13 @@ while(1);
 {
  "actions": [
   {
-   "id": "905;a",
-   "state": "SUCCESS",
-   "returnValue": {
-    "returnValue": [],
-    "cacheable": false
-   }
+   "id": "906;a",
+   "state": "ERROR",
+   "error": [
+    {
+     "message": "SYNTHETIC apex error"
+    }
+   ]
   }
  ],
  "events": []

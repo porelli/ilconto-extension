@@ -2,19 +2,19 @@ while(1);
 {
  "actions": [
   {
-   "id": "903;a",
+   "id": "904;a",
    "state": "SUCCESS",
    "returnValue": {
     "returnValue": [
      {
-      "uniqueIndex": "SYN-CLM-0006",
-      "benefitCode": "PARAMED",
+      "uniqueIndex": "7001000199-2026-11-18-SYN",
+      "benefitCode": "4",
       "benefitDescription": "Chiropractic",
       "name": "Synthetic Chiro",
       "status": "In progress",
       "patientsName": "SYNTHETIC PATIENT",
-      "relationToCustomerCode": "EE",
-      "serviceDate": "Nov 17, 2026",
+      "relationToCustomerCode": "1",
+      "serviceDate": "17 NOV 2026",
       "submitted": 75.0,
       "totalSubmittedAmount": 75.0,
       "submittedOn": "2026-11-18",

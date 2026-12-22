@@ -3,18 +3,23 @@
 // ADR-1393) beyond its synthetic run: the Aura session read from the claims
 // site's own requests, the namespace either way, the three Apex reads and
 // nothing else, what never leaves the page (names, drugs, remarks, the plan's
-// numbers), each claim checked as Il Conto checks it, the lists' pages, and
-// how it ends without a session or when the site changed.
+// numbers), each claim checked as Il Conto checks it, the list's pages
+// (offsets of 15, `{}` past the end), a claim as its payment and day with its
+// rows merged, the run's first day, the in-progress list best-effort, and how
+// it ends without a session (in its own words, within the page bridge's
+// limit) or when the site changed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
 import { ADAPTERS, adapterAt, runAdapter, runtime, text } from './helpers/harness-x3b.mjs';
+import { load } from './helpers/runner.mjs';
 
 const DIR = path.join(ADAPTERS, 'canada-life-benefits');
 const TOKEN = 'clb.SYNTHETIC-aura-token-7d1f30';
 const aura = (value) => text(`while(1);\n${JSON.stringify({ actions: [{ state: 'SUCCESS', returnValue: { returnValue: value } }], events: [] })}`);
+const failing = () => text(JSON.stringify({ actions: [{ state: 'ERROR', error: [{ message: 'SYNTHETIC apex error' }] }] }));
 const POLICY = { certificateNumber: 'SYNTH-CERT-9', policyNumber: 'SYNTH-POL-9', divisionNumber: 'SYNTH-DIV-9', id: 'a1BSYNTH9' };
 const claim = (over = {}) => ({
   uniqueIndex: 'SYN-T-1', benefitCode: 'PARAMED', benefitDescription: 'Massage therapy', name: 'Synthetic Clinic', status: 'Processed',
@@ -24,8 +29,14 @@ const claim = (over = {}) => ({
   services: [{ date: '2026-11-03', submittedAmount: 100, eligibleAmount: 100, deductibleAmount: 0, paid: 80 }],
   ...over,
 });
+/** The claims a page's rows hold: their payments and days, as the list's `count` counts them. */
+const keysOf = (rows) => new Set(rows.map((r) => `${r.uniqueIndex}|${r.serviceDate}`)).size;
 
-/** The claims site's Aura endpoint: each Apex method's answer, of its params and the form sent. */
+/**
+ * The claims site's Aura endpoint: each Apex method's answer, of its params
+ * and the form sent. `processed(params)` answers the list's value, or its
+ * rows: all on the first page, `{}` past it.
+ */
 function site({ policies = [POLICY], processed = () => [claim()], pending = () => [], overrides = {}, calls = [] } = {}) {
   return (method, url, body) => {
     if (method !== 'POST' || url.pathname !== '/identity/s/sfsites/aura' || !url.search.includes('ApexAction')) return undefined;
@@ -37,7 +48,8 @@ function site({ policies = [POLICY], processed = () => [claim()], pending = () =
     if (name === 'getPoliciesDetails') return aura({ count: policies.length, policies });
     if (name === 'getProcesseedClaimList') {
       const rows = processed(params);
-      return aura(Array.isArray(rows) ? { totalCount: rows.length, count: rows.length, tableResponse: rows } : rows);
+      if (!Array.isArray(rows)) return aura(rows);
+      return aura(params.offset === 0 ? { totalCount: keysOf(rows), count: keysOf(rows), tableResponse: rows } : {});
     }
     return aura(pending(params));
   };
@@ -77,12 +89,24 @@ test("the Apex calls carry the claims site's context, page and token, read from 
   assert.match(first.form.get('aura.context'), /clb\.SYNTHETIC-fwuid-9a20c7/);
   assert.deepEqual(JSON.parse(second.form.get('message')).actions[0].params, {
     namespace: '', classname: 'MclawClaimHistoryController', method: 'getProcesseedClaimList', cacheable: false, isContinuation: false,
-    params: { filter: JSON.stringify({ policyId: 'a1BSYNTH0000001', fromDate: '2026-09-01', toDate: '2026-11-20', pageNumber: 1 }) },
+    params: { policyId: 'a1BSYNTH0000001', offset: 0 },
   });
-  // Only the controller's three reads.
-  assert.deepEqual(forms.map((f) => JSON.parse(f.form.get('message')).actions[0].params.method), ['getPoliciesDetails', 'getProcesseedClaimList', 'getInProgressClaimList', 'getProcesseedClaimList', 'getInProgressClaimList']);
+  // Only the controller's three reads: the first plan's list in two pages, the second plan's empty (`{}`).
+  const actions = forms.map((f) => JSON.parse(f.form.get('message')).actions[0].params);
+  assert.deepEqual(actions.map((p) => [p.method, p.params.offset]), [
+    ['getPoliciesDetails', undefined], ['getProcesseedClaimList', 0], ['getProcesseedClaimList', 15], ['getInProgressClaimList', 0],
+    ['getProcesseedClaimList', 0], ['getInProgressClaimList', 0],
+  ]);
+  assert.deepEqual(report.logs.filter((l) => /claims read|in progress didn't|several rows/.test(l)), [
+    'plan 1: 6 claims read, 1 from before 2026-09-01 left out, 5 sent (3 processed, 1 refused, 1 in progress)',
+    "plan 1: claims of several rows whose rows' totals are the claim's 1, their own line's 0, neither 0",
+    "plan 2: its claims in progress didn't read (Canada Life refused its call getInProgressClaimList, which may have changed), left out",
+    'plan 2: 0 claims read, 0 from before 2026-09-01 left out, 0 sent (0 processed, 0 refused, 0 in progress)',
+  ]);
+  // Two claims one payment paid: the same payment number, for Il Conto to link one deposit to both.
+  assert.deepEqual(claimsOf(report).filter((c) => c.payment_number === '7001000101').map((c) => c.canonical_id), ['7001000101-2026-11-08-SYN|2026-11-03', '7001000101-2026-11-08-SYN|2026-11-05']);
   const told = JSON.stringify({ outputs: report.outputs, logs: report.logs, progress: report.progress, result: report.result });
-  for (const never of ['SYNTHETIC PATIENT', 'SYNTHETIC RELATION', 'SYNTHETIC PAYEE', 'SYNTHETIC DRUG', 'SYNTH-DIN', 'SYNTHETIC REMARK', 'SYNTHETIC SERVICE', 'SYNTH-CERT', 'SYNTH-POL', 'SYNTH-DIV', 'SYNTH-VALUE', 'a1BSYNTH']) {
+  for (const never of ['SYNTHETIC PATIENT', 'SYNTHETIC RELATION', 'SYNTHETIC PAYEE', 'SYNTHETIC DRUG', 'SYNTH-DIN', 'SYNTHETIC REMARK', 'SYNTHETIC SERVICE', 'SYN-CONF', 'SYNTH-CERT', 'SYNTH-POL', 'SYNTH-DIV', 'SYNTH-VALUE', 'a1BSYNTH']) {
     assert.ok(!told.includes(never), `${never} is in what it reports`);
   }
   // The in-progress list's fields it doesn't know: their names logged, never their values.
@@ -135,12 +159,27 @@ test("the page's own calls of the controller: their namespace followed, the name
   assert.deepEqual(other.logs.filter((l) => l.startsWith("the page's own")), []);
 });
 
-test('a page that sends no Aura request while the run waits: it asks to open the claims', async () => {
+test('a page that sends no Aura request while the run waits: it asks, in the run\'s line, to act on the page, and ends in its own words', async () => {
   // The page's clock runs fast, so the wait ends at once.
   const report = await run({ pageSource: 'var t = Date.now(); Date.now = function () { t += 20000; return t; };' });
+  assert.deepEqual(report.progress[0], { message: 'Press Next page, or open your claim history again, in this tab now', needs_you: 'you' });
   assert.equal(report.result.outcome, 'signed_out');
-  assert.match(report.result.reason, /open your claims history/);
+  assert.match(report.result.reason, /press Next page, or open your claim history again, in your Canada Life tab/);
   assert.deepEqual(report.requests, []);
+  // The page bridge's own error (its code failing, or not answering) never takes the adapter's words' place.
+  const broken = await run({ pageSource: 'XMLHttpRequest = undefined;' });
+  assert.equal(broken.result.outcome, 'signed_out');
+  assert.match(broken.result.reason, /press Next page/);
+  assert.match(broken.logs[0], /^the page's code ended without the session: /);
+});
+
+test("its wait for the session stays well under the page bridge's limit, so the bridge never answers first", () => {
+  const { PAGE_MS } = load('runner/agent.js');
+  const wait = Number(/const SESSION_WAIT_MS = (\d+);/.exec(adapterAt(DIR).source)[1]);
+  assert.equal(PAGE_MS, 60_000);
+  assert.ok(wait + 15_000 <= PAGE_MS, `SESSION_WAIT_MS ${wait} against PAGE_MS ${PAGE_MS}`);
+  // The page code's own deadline is that wait: what the adapter passes to it.
+  assert.match(adapterAt(DIR).source, /ctx\.page\.run\(claimsSession, SESSION_WAIT_MS, /);
 });
 
 test('signed out, the site changed, or a call failing', async () => {
@@ -149,40 +188,85 @@ test('signed out, the site changed, or a call failing', async () => {
   assert.equal((await outcome({ getPoliciesDetails: () => text(JSON.stringify({ events: [{ descriptor: 'markup://aura:invalidSession' }] })) })).outcome, 'signed_out');
   assert.equal((await outcome({ getPoliciesDetails: () => text(JSON.stringify({ events: [{ name: 'clientOutOfSync' }], actions: [] })) })).outcome, 'signed_out');
   assert.deepEqual(await outcome({ getPoliciesDetails: () => aura({ count: 0 }) }), { outcome: 'signed_out', reason: "Canada Life answered without the member's plans", accounts: [], refusals: [], counts: {} });
-  const refused = await outcome({ getProcesseedClaimList: () => text(JSON.stringify({ actions: [{ state: 'ERROR', error: [{ message: 'SYNTHETIC apex error' }] }] })) });
+  const refused = await outcome({ getProcesseedClaimList: failing });
   assert.deepEqual([refused.outcome, refused.reason], ['site_changed', 'Canada Life refused its call getProcesseedClaimList, which may have changed']);
-  assert.equal((await outcome({ getProcesseedClaimList: () => aura({ totalCount: 1 }) })).reason, "Canada Life's claims list came without its claims");
-  const failed = await outcome({ getInProgressClaimList: () => text(JSON.stringify({ actions: [] })) });
-  assert.deepEqual([failed.outcome, failed.reason], ['failed', 'the adapter stopped: getInProgressClaimList answered nothing']);
+  const failed = await outcome({ getProcesseedClaimList: () => text(JSON.stringify({ actions: [] })) });
+  assert.deepEqual([failed.outcome, failed.reason], ['failed', 'the adapter stopped: getProcesseedClaimList answered nothing']);
   const none = await run({ answer: site({ policies: [] }) });
   assert.deepEqual([none.result.outcome, none.outputs], ['complete', {}]);
 });
 
-test("a plan's claims page by page, until the total or a page with nothing new; a list that never ends stops", async () => {
-  const pages = [];
+test("a plan's claims page by page, offsets of 15, until the counts reach the total or a page is `{}`; a list that never ends stops", async () => {
+  const offsets = [];
+  const rows = (from, n) => Array.from({ length: n }, (_, i) => claim({ uniqueIndex: `P-${from + i}` }));
+  // Two pages of two claims each (a row a claim here), their counts reaching the total.
   const paged = await run({
     since: undefined,
     answer: site({
       processed: (params) => {
-        const filter = JSON.parse(params.filter);
-        pages.push([filter.pageNumber, filter.fromDate]);
-        const rows = filter.pageNumber === 1 ? [claim({ uniqueIndex: 'P-1' }), claim({ uniqueIndex: 'P-2' })] : filter.pageNumber === 2 ? [claim({ uniqueIndex: 'P-2' }), claim({ uniqueIndex: 'P-3' })] : [];
-        return { totalCount: 5, count: rows.length, tableResponse: rows };
+        offsets.push(params.offset);
+        return [{ totalCount: 4, count: 2, tableResponse: rows(0, 2) }, { totalCount: 4, count: 2, tableResponse: rows(2, 2) }][params.offset / 15] ?? {};
       },
     }),
   });
-  // Without a day to start from, two years back.
-  assert.deepEqual(pages, [[1, '2024-11-20'], [2, '2024-11-20'], [3, '2024-11-20']]);
-  assert.deepEqual(claimsOf(paged).map((c) => c.canonical_id), ['P-1', 'P-2', 'P-3']);
+  assert.deepEqual(offsets, [0, 15]);
+  assert.deepEqual(claimsOf(paged).map((c) => c.canonical_id), ['P-0|2026-11-03', 'P-1|2026-11-03', 'P-2|2026-11-03', 'P-3|2026-11-03']);
+  // Without a first day, the whole history.
+  assert.ok(paged.logs.includes('plan 1: 4 claims read, 4 sent (4 processed, 0 refused, 0 in progress)'));
+  // A page `{}` before the total: the list ends there, said; one without a total reads on until `{}`.
+  offsets.length = 0;
+  const short = await run({ answer: site({ processed: (params) => { offsets.push(params.offset); return params.offset === 0 ? { totalCount: 3, count: 2, tableResponse: rows(0, 2) } : {}; } }) });
+  assert.deepEqual([short.result.outcome, claimsOf(short).length, offsets], ['complete', 2, [0, 15]]);
+  assert.ok(short.logs.includes('plan 1: its claims list ended at offset 15, with 2 of its 3 claims'));
+  const untold = await run({ answer: site({ processed: (params) => (params.offset < 30 ? { tableResponse: rows(params.offset, 1) } : { tableResponse: [] }) }) });
+  assert.deepEqual(claimsOf(untold).map((c) => c.canonical_id), ['P-0|2026-11-03', 'P-15|2026-11-03']);
+  // A first page `{}`: a plan without claims, not a site that changed.
+  const empty = await run({ answer: site({ processed: () => ({}) }) });
+  assert.deepEqual([empty.result.outcome, empty.outputs], ['complete', {}]);
+  // A page whose count isn't the claims its rows hold: said, and its count followed.
+  const odd = await run({ answer: site({ processed: (params) => (params.offset === 0 ? { totalCount: 3, count: 3, tableResponse: rows(0, 2) } : {}) }) });
+  assert.ok(odd.logs.includes('plan 1: the page at offset 0 has 2 claims by payment and day, 3 by its count'));
   let n = 0;
-  const endless = await run({ answer: site({ processed: () => { n += 1; return { totalCount: 1000, tableResponse: [claim({ uniqueIndex: `E-${n}` })] }; } }) });
+  const endless = await run({ answer: site({ processed: () => { n += 1; return { totalCount: 1000, count: 1, tableResponse: [claim({ uniqueIndex: `E-${n}` })] }; } }) });
   assert.deepEqual([endless.result.outcome, endless.result.reason, n], ['site_changed', "Canada Life's claims list went past 50 pages", 50]);
-  // A list without its total: one page.
-  const untold = await run({ answer: site({ processed: () => ({ tableResponse: [claim()] }) }) });
-  assert.equal(claimsOf(untold).length, 1);
 });
 
-test('claims in progress: as a list or a table, by the processed fields only, without a day processed or paid', async () => {
+test('a claim is its payment and its day of service: its rows merged as its lines, one payment shared by several claims', async () => {
+  const line = (date, submitted, paid) => ({ date, submittedAmount: submitted, eligibleAmount: submitted, deductibleAmount: 0, paid });
+  const payment = '12345678-2026-11-08-SYN';
+  const rows = [
+    // Two rows of one claim, carrying their own line's totals.
+    claim({ uniqueIndex: payment, serviceDate: '03 NOV 2026', totalSubmittedAmount: 60, totalPaid: 40, totalPaidToPatient: 40, services: [line('03 NOV 2026', 60, 40)] }),
+    claim({ uniqueIndex: payment, serviceDate: '03 NOV 2026', totalSubmittedAmount: 30, totalPaid: 20, totalPaidToPatient: 20, processeddate: '09 NOV 2026', services: [line('03 NOV 2026', 30, 20)] }),
+    // The same payment, another day: another claim.
+    claim({ uniqueIndex: payment, serviceDate: '04 NOV 2026', totalSubmittedAmount: 50, totalPaid: 50, totalPaidToPatient: 50, services: [line('04 NOV 2026', 50, 50)] }),
+    // Rows whose totals are neither the claim's nor their own line's.
+    claim({ uniqueIndex: 'N-1', serviceDate: '05 NOV 2026', totalSubmittedAmount: 7, services: [line('05 NOV 2026', 10, 8)] }),
+    claim({ uniqueIndex: 'N-1', serviceDate: '05 NOV 2026', totalSubmittedAmount: 7, services: [line('05 NOV 2026', 10, 8)] }),
+  ];
+  const report = await run({ answer: site({ processed: () => ({ totalCount: 3, count: 3, tableResponse: rows }) }) });
+  const [merged, other, neither] = claimsOf(report);
+  assert.deepEqual([merged.canonical_id, merged.submitted, merged.paid, merged.paid_to_member, merged.processed_date, merged.lines.length, merged.payment_number], [`${payment}|2026-11-03`, '90.00', '60.00', '60.00', '2026-11-09', 2, '7001']);
+  assert.deepEqual([other.canonical_id, other.submitted, other.payment_number], [`${payment}|2026-11-04`, '50.00', '7001']);
+  assert.deepEqual([neither.submitted, neither.lines.length], ['20.00', 2]);
+  assert.ok(report.logs.includes("plan 1: claims of several rows whose rows' totals are the claim's 0, their own line's 1, neither 1"));
+  // Without a payment number, the payment's index names it.
+  const unnumbered = await run({ answer: site({ processed: () => [claim({ uniqueIndex: payment, paymentNumber: null })] }) });
+  assert.equal(claimsOf(unnumbered)[0].payment_number, payment);
+});
+
+test("the run's first day: a claim served or decided since it is sent, an older one left out and counted", async () => {
+  const rows = [
+    claim({ uniqueIndex: 'D-1', serviceDate: '2026-08-20', processeddate: '2026-08-25', services: [{ date: '2026-08-20', submittedAmount: 10, paid: 8 }] }),
+    claim({ uniqueIndex: 'D-2', serviceDate: '2026-08-28', processeddate: '2026-09-02', services: [{ date: '2026-08-28', submittedAmount: 10, paid: 8 }] }),
+    claim({ uniqueIndex: 'D-3', serviceDate: '2026-09-01', processeddate: '2026-09-04', services: [{ date: '2026-09-01', submittedAmount: 10, paid: 8 }] }),
+  ];
+  const report = await run({ answer: site({ processed: () => rows, pending: () => [{ uniqueIndex: 'D-0', benefitCode: 'PARAMED', serviceDate: '2026-08-01', totalSubmittedAmount: 5 }] }) });
+  assert.deepEqual(claimsOf(report).map((c) => c.canonical_id), ['D-2|2026-08-28', 'D-3|2026-09-01']);
+  assert.ok(report.logs.includes('plan 1: 4 claims read, 2 from before 2026-09-01 left out, 2 sent (2 processed, 0 refused, 0 in progress)'));
+});
+
+test('claims in progress, best-effort: as a list or a table, by the processed fields only; an error or another shape logged, never failing the run', async () => {
   const table = await run({
     answer: site({
       processed: () => [],
@@ -190,42 +274,80 @@ test('claims in progress: as a list or a table, by the processed fields only, wi
     }),
   });
   assert.deepEqual(claimsOf(table), [{
-    canonical_id: 'IP-1', institution_name: 'Canada Life', account_id: claimsOf(table)[0].account_id, benefit_code: 'DENTAL', relation: 'child',
-    service_date: '2026-11-03', status: 'in_progress', currency: 'CAD', submitted: '1200.50', lines: [], payment_method: 'cheque',
+    canonical_id: 'IP-1|2026-11-03', institution_name: 'Canada Life', account_id: claimsOf(table)[0].account_id, benefit_code: 'DENTAL', relation: 'child',
+    service_date: '2026-11-03', status: 'in_progress', currency: 'CAD', submitted: '1200.50', lines: [], payment_method: 'cheque', payment_number: 'IP-1',
   }]);
   assert.match(claimsOf(table)[0].account_id, /^plan-[0-9a-f]{16}$/);
   assert.ok(table.logs.includes('plan 1: 1 fields of its claims in progress left out: claimRef'));
-  const nothing = await run({ answer: site({ processed: () => [], pending: () => null }) });
-  assert.deepEqual(nothing.outputs, {});
+  // Nothing, `{}`, or no list: none, the shape's field names logged (never their values).
+  for (const [value, line] of [[null, null], [{}, null], [{ items: 'SYNTHETIC', total: 1 }, 'fields items, total'], ['SYNTHETIC', 'string']]) {
+    const report = await run({ answer: site({ processed: () => [], pending: () => value }) });
+    assert.deepEqual([report.result.outcome, report.outputs], ['complete', {}]);
+    const said = report.logs.filter((l) => l.includes('not a list'));
+    assert.deepEqual(said, line === null ? [] : [`plan 1: its claims in progress came as ${line}, not a list, left out`]);
+  }
+  // Its call refused, or answering nothing: logged, the processed claims still sent.
+  for (const [answer, why] of [[failing, 'Canada Life refused its call getInProgressClaimList, which may have changed'], [() => text(JSON.stringify({ actions: [] })), 'getInProgressClaimList answered nothing']]) {
+    const report = await run({ answer: site({ overrides: { getInProgressClaimList: answer } }) });
+    assert.deepEqual([report.result.outcome, claimsOf(report).length], ['complete', 1]);
+    assert.ok(report.logs.includes(`plan 1: its claims in progress didn't read (${why}), left out`));
+  }
+  // One that doesn't hold together: logged, its plan not partial.
+  const bad = await run({ answer: site({ pending: () => [{ benefitCode: 'DENTAL', serviceDate: '2026-11-03', totalSubmittedAmount: 5 }] }) });
+  assert.deepEqual([bad.result.outcome, bad.result.accounts], ['complete', []]);
+  assert.ok(bad.logs.includes("plan 1: 1 of its claims in progress didn't read, left out"));
   // A claim both processed and in progress, or under two plans: the first one read.
   const twice = await run({ answer: site({ policies: [POLICY, { ...POLICY, certificateNumber: 'SYNTH-CERT-10' }], pending: () => [claim({ status: 'In progress' })] }) });
-  assert.deepEqual(claimsOf(twice).map((c) => [c.canonical_id, c.status]), [['SYN-T-1', 'processed']]);
+  assert.deepEqual(claimsOf(twice).map((c) => [c.canonical_id, c.status]), [['SYN-T-1|2026-11-03', 'processed']]);
 });
 
 test("each claim as Il Conto checks it: one that doesn't hold together left out and said, the plan partial", async () => {
+  const lines = (over) => [{ date: '2026-11-03', submittedAmount: 100, eligibleAmount: 100, deductibleAmount: 0, paid: 80, ...over }];
   const bad = [
     claim({ uniqueIndex: '' }),
     claim({ uniqueIndex: 'B-1', benefitCode: null }),
     claim({ uniqueIndex: 'B-2', serviceDate: 'someday', services: [] }),
     claim({ uniqueIndex: 'B-3', processeddate: null }),
     claim({ uniqueIndex: 'B-4', processeddate: '2026-11-01' }),
-    claim({ uniqueIndex: 'B-5', totalSubmittedAmount: 0 }),
-    claim({ uniqueIndex: 'B-6', totalSubmittedAmount: 'n/a' }),
-    claim({ uniqueIndex: 'B-7', totalPaid: null, paid: '' }),
-    claim({ uniqueIndex: 'B-8', totalEligibleAmount: 120 }),
-    claim({ uniqueIndex: 'B-9', totalEligibleAmount: 50, totalDeductibleAmount: 60 }),
-    claim({ uniqueIndex: 'B-10', totalPaid: 101 }),
-    claim({ uniqueIndex: 'B-11', totalDeductibleAmount: -1 }),
+    claim({ uniqueIndex: 'B-5', services: lines({ submittedAmount: 0 }) }),
+    claim({ uniqueIndex: 'B-6', totalSubmittedAmount: 'n/a', services: lines({ submittedAmount: 'n/a' }) }),
+    claim({ uniqueIndex: 'B-7', services: lines({ paid: undefined }) }),
+    claim({ uniqueIndex: 'B-8', services: lines({ eligibleAmount: 120 }) }),
+    claim({ uniqueIndex: 'B-9', services: lines({ eligibleAmount: 50, deductibleAmount: 60 }) }),
+    claim({ uniqueIndex: 'B-10', services: lines({ paid: 101 }) }),
+    claim({ uniqueIndex: 'B-11', totalPaidToPatient: -1 }),
     claim({ uniqueIndex: 'B-12', totalPaidToPatient: 90 }),
-    claim({ uniqueIndex: 'B-13', paidToRelationCode: 'PR', totalPaidToPatient: 10 }),
+    claim({ uniqueIndex: 'B-13', services: [], totalSubmittedAmount: 100, totalEligibleAmount: -1 }),
   ];
   const report = await run({ answer: site({ processed: () => [...bad, claim({ uniqueIndex: 'G-1' })] }) });
   assert.equal(report.result.outcome, 'partial');
-  assert.deepEqual(claimsOf(report).map((c) => c.canonical_id), ['G-1']);
+  assert.deepEqual(claimsOf(report).map((c) => c.canonical_id), ['G-1|2026-11-03']);
   assert.deepEqual(report.result.accounts, [{
     account_id: claimsOf(report)[0].account_id,
     reason: "14 of its claims left out (no id or benefit; no day of service; no day it was processed; no amount claimed; no amount paid; amounts that don't add up)",
   }]);
+});
+
+test("member or provider by what went to the member of what was paid, never by the payee's code; numeric codes, capital months", async () => {
+  const rows = [
+    claim({ uniqueIndex: 'M-1', relationToCustomerCode: '1', paidToRelationCode: '6', paymentMethodCode: '7', serviceDate: '03 NOV 2026', processeddate: '08 NOV 2026' }),
+    claim({ uniqueIndex: 'M-2', paidToRelationCode: '8003', paymentMethodCode: '5', totalPaidToPatient: 0, serviceDate: '03 SEPT 2026', processeddate: '08 SEPT 2026', services: [{ date: '03 SEPT 2026', submittedAmount: 100, paid: 80 }] }),
+    claim({ uniqueIndex: 'M-3', totalPaidToPatient: 40 }),
+    claim({ uniqueIndex: 'M-4', totalPaid: 0, totalPaidToPatient: 0, services: [{ date: '2026-11-03', submittedAmount: 100, paid: 0 }] }),
+    claim({ uniqueIndex: 'M-5', totalPaidToPatient: null }),
+  ];
+  const report = await run({ answer: site({ processed: () => rows }) });
+  const of = (c) => [c.relation, c.paid_to, c.paid_to_member, c.payment_method, c.service_date];
+  assert.deepEqual(claimsOf(report).map(of), [
+    ['self', 'member', '80.00', undefined, '2026-11-03'],
+    ['self', 'provider', undefined, undefined, '2026-09-03'],
+    ['self', 'member', '40.00', 'deposit', '2026-11-03'],
+    ['self', undefined, undefined, 'deposit', '2026-11-03'],
+    ['self', undefined, undefined, 'deposit', '2026-11-03'],
+  ]);
+  // The codes it doesn't know: logged, no claim dropped for one.
+  assert.ok(report.logs.includes("plan 1: codes it doesn't know: paid to 6, paid to 8003, paid to EE, payment 5, payment 7"));
+  assert.equal(report.result.outcome, 'complete');
 });
 
 test('codes, dates, amounts, providers and service lines as the site may give them', async () => {
@@ -233,13 +355,14 @@ test('codes, dates, amounts, providers and service lines as the site may give th
   const rows = [
     claim({ uniqueIndex: 'C-1', relationToCustomerCode: 'sp', paidToRelationCode: 'PATIENT', paymentMethodCode: 'Cheque', serviceDate: Date.parse('2026-11-02T00:00:00Z'), processeddate: '2026/11/09', name: 'SYNTHETIC PATIENT', services: lines }),
     claim({ uniqueIndex: 'C-2', relationToCustomerCode: 'X9', paidToRelationCode: 'Q', paymentMethodCode: 'WIRE', status: 'Declined', totalPaid: null, paid: null, totalPaidToPatient: null, serviceDate: null, services: [null, { date: 'Nov 4, 2026', submittedAmount: 5, drugName: 'Synthetic Clinic' }] }),
-    claim({ uniqueIndex: 'C-3', relationToCustomerCode: null, paidToRelationCode: null, paymentMethodCode: null, serviceDate: 'Foo 3, 2026', services: [{ date: '2026-11-05', submittedAmount: 1 }] }),
+    claim({ uniqueIndex: 'C-3', relationToCustomerCode: null, paidToRelationCode: null, paymentMethodCode: null, serviceDate: 'Foo 3, 2026', services: [{ date: '2026-11-05', submittedAmount: 1, paid: 1 }] }),
   ];
   const report = await run({ answer: site({ processed: () => rows }) });
   const [one, two, three] = claimsOf(report);
   assert.deepEqual([one.relation, one.paid_to, one.payment_method, one.service_date, one.processed_date, one.provider], ['spouse', 'member', 'cheque', '2026-11-02', '2026-11-09', undefined]);
   // At most 100 lines; one without an amount left out, a negative amount left off its line, a line's day the claim's without one.
-  assert.equal(one.lines.length, 99);
+  assert.equal(one.lines.length, 100);
+  assert.deepEqual([one.submitted, one.paid, one.eligible], ['101.00', '50.50', '100.00']);
   assert.deepEqual(one.lines[0], { service_date: '2026-11-02', submitted: '1.00', eligible: '1.00', paid: '0.50' });
   assert.deepEqual(one.lines[1], { service_date: '2026-11-03', submitted: '1.00', paid: '0.50' });
   // Refused, its day of service its first line's, the codes it doesn't know left out and logged, a provider named as a drug isn't one.
@@ -248,14 +371,14 @@ test('codes, dates, amounts, providers and service lines as the site may give th
   assert.equal(three.service_date, '2026-11-05');
   assert.equal(three.relation, 'other');
   assert.deepEqual(report.logs.filter((l) => /codes|service lines/.test(l)), [
-    "plan 1: codes it doesn't know: paid to Q, payment WIRE, relation X9, relation none",
-    'plan 1: 4 service lines left out (no amount, or past 100 a claim)',
+    "plan 1: codes it doesn't know: paid to PATIENT, paid to Q, payment WIRE, relation X9, relation none",
+    'plan 1: 3 service lines left out (no amount, or past 100 a claim)',
   ]);
   assert.equal(report.result.outcome, 'complete');
 });
 
 test("the plan's account id: a checksum of its numbers, the same every run, another for another plan", async () => {
-  const ids = async (policies) => claimsOf(await run({ answer: site({ policies, processed: (p) => [claim({ uniqueIndex: JSON.parse(p.filter).policyId ?? 'none' })] }) })).map((c) => c.account_id);
+  const ids = async (policies) => claimsOf(await run({ answer: site({ policies, processed: (p) => [claim({ uniqueIndex: p.policyId ?? 'none' })] }) })).map((c) => c.account_id);
   const [a, b, c] = await ids([POLICY, { ...POLICY, divisionNumber: 'SYNTH-DIV-10', id: 'a1BSYNTH10' }, {}]);
   assert.equal(new Set([a, b, c]).size, 3);
   assert.deepEqual(await ids([POLICY]), [a]);

@@ -34,7 +34,14 @@ Captured from the user's tab (field names only), all through
 `MclawClaimHistoryController.getPoliciesDetails`, `getProcesseedClaimList` (sic),
 `getInProgressClaimList` (empty today, its shape unknown).
 
-**Kept**, per claim: `uniqueIndex` (the canonical id), `benefitCode` and
+*Seen on the live site (the operator's run of 2026-12-22, 1.0.1):* each row of
+`getProcesseedClaimList` (params `{policyId, offset}`, offsets in steps of 15, the whole
+history, `{}` past its end) is one service line; `uniqueIndex` is the payment, which
+several claims share, so a claim is `uniqueIndex` and its day of service, its rows its
+lines, and the payment goes as `payment_number`. Member or provider is read from
+`totalPaidToPatient` against `totalPaid`; the codes are numeric ("1" the member).
+
+**Kept**, per claim: `uniqueIndex` with the day of service (the canonical id), `benefitCode` and
 `benefitDescription` (drug, dental, paramedical, vision...), `name` when it is the
 provider, `serviceDate`, `processeddate`, `status`, `totalSubmittedAmount`,
 `totalEligibleAmount`, `totalDeductibleAmount`, `totalPaid`, `totalPaidToPatient`,

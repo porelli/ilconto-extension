@@ -4,16 +4,16 @@
     "accounts": [],
     "refusals": [],
     "counts": {
-      "claims": 7
+      "claims": 5
     }
   },
   "outputs": {
     "claims": [
       {
-        "canonical_id": "SYN-CLM-0001",
+        "canonical_id": "7001000101-2026-11-08-SYN|2026-11-03",
         "institution_name": "Canada Life",
         "account_id": "plan-c4e1da0b96f20e05",
-        "benefit_code": "PARAMED",
+        "benefit_code": "4",
         "relation": "self",
         "service_date": "2026-11-03",
         "status": "processed",
@@ -22,10 +22,17 @@
         "lines": [
           {
             "service_date": "2026-11-03",
-            "submitted": "120.00",
-            "eligible": "100.00",
+            "submitted": "60.00",
+            "eligible": "50.00",
             "deductible": "0.00",
-            "paid": "80.00"
+            "paid": "40.00"
+          },
+          {
+            "service_date": "2026-11-03",
+            "submitted": "60.00",
+            "eligible": "50.00",
+            "deductible": "0.00",
+            "paid": "40.00"
           }
         ],
         "benefit": "Massage therapy",
@@ -36,16 +43,15 @@
         "paid": "80.00",
         "paid_to_member": "80.00",
         "paid_to": "member",
-        "payment_method": "deposit",
-        "payment_number": "7001",
+        "payment_number": "7001000101",
         "payment_status": "PAID"
       },
       {
-        "canonical_id": "SYN-CLM-0002",
+        "canonical_id": "7001000101-2026-11-08-SYN|2026-11-05",
         "institution_name": "Canada Life",
         "account_id": "plan-c4e1da0b96f20e05",
-        "benefit_code": "DENTAL",
-        "relation": "spouse",
+        "benefit_code": "4",
+        "relation": "self",
         "service_date": "2026-11-05",
         "status": "processed",
         "currency": "CAD",
@@ -67,116 +73,71 @@
         "paid": "45.00",
         "paid_to_member": "45.00",
         "paid_to": "member",
-        "payment_method": "deposit",
-        "payment_number": "7001",
+        "payment_number": "7001000101",
         "payment_status": "PAID"
       },
       {
-        "canonical_id": "SYN-CLM-0003",
+        "canonical_id": "7001000102-2026-11-12-SYN|2026-11-10",
         "institution_name": "Canada Life",
         "account_id": "plan-c4e1da0b96f20e05",
-        "benefit_code": "DRUG",
-        "relation": "child",
-        "service_date": "2026-10-20",
+        "benefit_code": "1",
+        "relation": "self",
+        "service_date": "2026-11-10",
         "status": "processed",
         "currency": "CAD",
-        "submitted": "30.00",
+        "submitted": "20.00",
         "lines": [
           {
-            "service_date": "2026-10-20",
-            "submitted": "30.00",
-            "eligible": "30.00",
+            "service_date": "2026-11-10",
+            "submitted": "20.00",
+            "eligible": "20.00",
             "deductible": "0.00",
-            "paid": "24.00"
+            "paid": "16.00"
           }
         ],
         "benefit": "Prescription drugs",
         "provider": "Synthetic Pharmacy",
-        "processed_date": "2026-10-20",
-        "eligible": "30.00",
+        "processed_date": "2026-11-12",
+        "eligible": "20.00",
         "deductible": "0.00",
-        "paid": "24.00",
+        "paid": "16.00",
         "paid_to": "provider",
+        "payment_number": "7001000102",
         "payment_status": "PAID"
       },
       {
-        "canonical_id": "SYN-CLM-0004",
+        "canonical_id": "7001000103-2026-11-14-SYN|2026-11-12",
         "institution_name": "Canada Life",
         "account_id": "plan-c4e1da0b96f20e05",
-        "benefit_code": "VISION",
+        "benefit_code": "4",
         "relation": "self",
-        "service_date": "2026-10-01",
+        "service_date": "2026-11-12",
         "status": "refused",
         "currency": "CAD",
-        "submitted": "250.00",
+        "submitted": "90.00",
         "lines": [
           {
-            "service_date": "2026-10-01",
-            "submitted": "180.00",
+            "service_date": "2026-11-12",
+            "submitted": "90.00",
             "eligible": "0.00",
             "deductible": "0.00",
             "paid": "0.00"
-          },
-          {
-            "service_date": "2026-10-01",
-            "submitted": "70.00",
-            "eligible": "0.00",
-            "deductible": "0.00",
-            "paid": "0.00"
-          }
-        ],
-        "benefit": "Eyeglasses",
-        "provider": "Synthetic Optical",
-        "processed_date": "2026-10-15",
-        "eligible": "0.00",
-        "deductible": "0.00",
-        "paid": "0.00",
-        "paid_to_member": "0.00",
-        "paid_to": "member"
-      },
-      {
-        "canonical_id": "SYN-CLM-0005",
-        "institution_name": "Canada Life",
-        "account_id": "plan-c4e1da0b96f20e05",
-        "benefit_code": "PARAMED",
-        "relation": "self",
-        "service_date": "2026-10-10",
-        "status": "processed",
-        "currency": "CAD",
-        "submitted": "180.00",
-        "lines": [
-          {
-            "service_date": "2026-10-10",
-            "submitted": "90.00",
-            "eligible": "80.00",
-            "deductible": "20.00",
-            "paid": "48.00"
-          },
-          {
-            "service_date": "2026-10-12",
-            "submitted": "90.00",
-            "eligible": "80.00",
-            "deductible": "0.00",
-            "paid": "64.00"
           }
         ],
         "benefit": "Physiotherapy",
         "provider": "Synthetic Physio",
-        "processed_date": "2026-10-14",
-        "eligible": "160.00",
-        "deductible": "20.00",
-        "paid": "112.00",
-        "paid_to_member": "112.00",
-        "paid_to": "member",
-        "payment_method": "cheque",
-        "payment_number": "SYNTH-CHQ-7002",
+        "processed_date": "2026-11-14",
+        "eligible": "0.00",
+        "deductible": "0.00",
+        "paid": "0.00",
+        "payment_number": "7001000103",
         "payment_status": "PAID"
       },
       {
-        "canonical_id": "SYN-CLM-0006",
+        "canonical_id": "7001000199-2026-11-18-SYN|2026-11-17",
         "institution_name": "Canada Life",
         "account_id": "plan-c4e1da0b96f20e05",
-        "benefit_code": "PARAMED",
+        "benefit_code": "4",
         "relation": "self",
         "service_date": "2026-11-17",
         "status": "in_progress",
@@ -184,38 +145,8 @@
         "submitted": "75.00",
         "lines": [],
         "benefit": "Chiropractic",
-        "provider": "Synthetic Chiro"
-      },
-      {
-        "canonical_id": "SYN-CLM-0101",
-        "institution_name": "Canada Life",
-        "account_id": "plan-3fae04e4a6d7531a",
-        "benefit_code": "HSA",
-        "relation": "self",
-        "service_date": "2026-11-03",
-        "status": "processed",
-        "currency": "CAD",
-        "submitted": "40.00",
-        "lines": [
-          {
-            "service_date": "2026-11-03",
-            "submitted": "40.00",
-            "eligible": "40.00",
-            "deductible": "0.00",
-            "paid": "40.00"
-          }
-        ],
-        "benefit": "Health spending account",
-        "provider": "Synthetic Clinic",
-        "processed_date": "2026-11-09",
-        "eligible": "40.00",
-        "deductible": "0.00",
-        "paid": "40.00",
-        "paid_to_member": "40.00",
-        "paid_to": "member",
-        "payment_method": "deposit",
-        "payment_number": "7003",
-        "payment_status": "PAID"
+        "provider": "Synthetic Chiro",
+        "payment_number": "7001000199-2026-11-18-SYN"
       }
     ]
   },

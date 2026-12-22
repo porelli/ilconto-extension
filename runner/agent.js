@@ -27,6 +27,7 @@
   'use strict';
 
   const CHUNK = 0x8000;
+  /** How long the page's code (`ctx.page.run`) may take before the bridge gives up on it: an adapter's own waits stay well under it. */
   const PAGE_MS = 60_000;
   /** The most hosts the agent lists for the notice. */
   const HOSTS = 200;
@@ -275,5 +276,5 @@
     return { ops, fileName, storage, cookie };
   }
 
-  return { failed, install, CREDENTIALS };
+  return { failed, install, CREDENTIALS, PAGE_MS };
 });

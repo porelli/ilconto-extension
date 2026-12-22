@@ -24,16 +24,21 @@
     {
       "method": "POST",
       "url": "https://my.canadalife.com/identity/s/sfsites/aura?r=903&aura.ApexAction.execute=1",
-      "file": "in-progress-1.aura"
-    },
-    {
-      "method": "POST",
-      "url": "https://my.canadalife.com/identity/s/sfsites/aura?r=904&aura.ApexAction.execute=1",
       "file": "processed-2.aura"
     },
     {
       "method": "POST",
+      "url": "https://my.canadalife.com/identity/s/sfsites/aura?r=904&aura.ApexAction.execute=1",
+      "file": "in-progress-1.aura"
+    },
+    {
+      "method": "POST",
       "url": "https://my.canadalife.com/identity/s/sfsites/aura?r=905&aura.ApexAction.execute=1",
+      "file": "processed-3.aura"
+    },
+    {
+      "method": "POST",
+      "url": "https://my.canadalife.com/identity/s/sfsites/aura?r=906&aura.ApexAction.execute=1",
       "file": "in-progress-2.aura"
     }
   ]
