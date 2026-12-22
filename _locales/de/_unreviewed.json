@@ -964,6 +964,7 @@
   "run_seconds_left_other",
   "run_sent",
   "run_sent_balances",
+  "run_sent_balances_refused",
   "run_sent_claims",
   "run_sent_claims_invalid",
   "run_sent_duplicates",

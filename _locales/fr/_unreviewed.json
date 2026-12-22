@@ -538,6 +538,7 @@
   "run_open_account_now",
   "run_seconds_left_one",
   "run_seconds_left_other",
+  "run_sent_balances_refused",
   "run_sent_claims",
   "run_sent_claims_invalid",
   "run_sent_unmapped",

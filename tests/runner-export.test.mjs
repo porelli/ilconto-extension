@@ -245,6 +245,11 @@ test('the day a run starts from, the default page, what a report says', () => {
     'Sent to Il Conto: 1 new, 791 already imported, 0 waiting for review, 3 need an account in Il Conto, 1 refused; 2 balances kept; grants: 1 added, 2 updated; receipts: 1 added, 0 updated, 3 unchanged.',
   );
   assert.equal(en(exporter.sentLine({ records: records({}), balances: 0 })), 'Nothing to send.');
+  // Balances Il Conto refused are said with its codes, apart from the records' (the operator's Morgan Stanley run of 2026-12-22).
+  assert.equal(
+    en(exporter.sentLine({ records: records({ duplicates: 9 }), refused: [], balances: 1, balances_refused: 2, balance_codes: ['currency_mismatch', 'forbidden'] })),
+    'Sent to Il Conto: 0 new, 9 already imported, 0 waiting for review; 1 balances kept; 2 balances refused (currency_mismatch, forbidden).',
+  );
   // Rows Il Conto attached to lines already there are matched, not new; the lines they filled in, said.
   assert.equal(
     en(exporter.sentLine({ records: records({ new: 0, matched: 20, duplicates: 4, filled_in: 4 }), balances: 0 })),
@@ -389,7 +394,10 @@ test('Export all to Il Conto and files: every source in turn, its data sent with
   assert.ok([...batches[0].records, ...batches[0].balances].every((r) => r.source === 'plugin_example_example-bank'));
   assert.deepEqual(broker.sent.review_run_ids, []);
   assert.equal(broker.sent.balances, 2, 'one of three balances refused');
-  assert.deepEqual(broker.sent.refused, ['invalid'], 'what Il Conto refused, by its code');
+  assert.deepEqual(broker.sent.refused, [], 'no record refused');
+  assert.equal(broker.sent.balances_refused, 1);
+  assert.deepEqual(broker.sent.balance_codes, ['invalid'], 'what Il Conto refused, by its code');
+  assert.match(en(broker.sent_line), /; 2 balances kept; 1 balances refused \(invalid\);/);
   // Grants, then receipts, each with the adapter's provenance under its run source.
   const grants = w.sent.find((s) => s[0] === 'grants')[1];
   assert.equal(grants.rows.length, 4);

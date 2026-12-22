@@ -660,6 +660,14 @@ designer's calls, but decisions 26, 29 and 31, the user's.
    of yours, loaded again)" or "the run's tab (a new one, opened on its start page)", and
    says the adapter's own requests are among the tab's (its fetches go from the tab, so the
    header names it sent itself are counted too).
+   Since 2026-12-22 (the operator's Morgan Stanley 1.0.2 run: every API answered 200, yet the
+   line warned that a header never came and named all three the manifest declares) the line
+   names each header that never came with the path it was asked under, and warns only of a
+   required one: "a header the adapter needs never came: authorization under /graphql",
+   then the counts. A header the manifest names `optional` (Il Conto's ADR-1411: the site
+   sends it to some of its APIs only) is a note: "Captured headers, a note: the page sent no
+   employeeid under /rest/participant/, which the adapter marks optional: it went on
+   without it.", without the counts. A header asked again and answered isn't missing.
 31. **Third parties the site can't run without are allowed by the adapter** (decisions 3 and
    29, amended; the user's decision of 2026-11-29, through the operator: "about loblaws, why
    don't we simply allow these sites?"). Loblaw's run still ended `signed_out` with 29 in

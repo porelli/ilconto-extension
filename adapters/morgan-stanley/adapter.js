@@ -22,7 +22,13 @@ const ORIGIN = "https://atwork.morganstanley.com";
 const INSTITUTION = "Morgan Stanley at Work";
 const SOURCE = "morganstanley";
 const CURRENCY = "USD";
-/** The headers of each API's requests, as the app sends them (`authorization` first). */
+/**
+ * The headers of each API's requests, as the app sends them (`authorization`
+ * first). Only `authorization` goes to every API: the app sends `employeeid`
+ * and `rsafootprint` to some of them only, so the manifest names those two
+ * `optional` (Il Conto's ADR-1411) and the run's log notes, rather than warns,
+ * when one never came under a path (the operator's run of 2026-12-22, 1.0.2).
+ */
 const HEADERS = ["authorization", "employeeid", "rsafootprint"];
 const APIS = { graphql: "/graphql", sw: "/sw-ptpapi/", rest: "/rest/participant/" };
 const MAX_PAGES = 50;

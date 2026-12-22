@@ -15,11 +15,15 @@
 // the person's own tab counts down in its banner, runner/runs.js).
 //
 // What it saw is counted for the run's log when a header never came
-// (`summary`, ADR-1002 decision 30): the requests to the capture hosts from
-// the run's tab, and those the site's workers sent (no tab, from the run
-// page's origin), each with the declared header names they carried. Names
-// and counts only: a worker's values are never read or kept (a site's
-// service worker serves all its tabs, the person's too).
+// (`summary`, ADR-1002 decision 30): each header that didn't, with the path
+// it was asked under, and, for a required one, the requests to the capture
+// hosts from the run's tab and those the site's workers sent (no tab, from
+// the run page's origin), each with the declared header names they
+// carried. Names and counts only: a worker's values are never read or kept
+// (a site's service worker serves all its tabs, the person's too). A header
+// the manifest names `optional` (Il Conto's ADR-1411: the site sends it to
+// some of its APIs only) is only noted (ADR-1002 decision 30, amended
+// 2026-12-22).
 //
 // With `paths` (ADR-1009), a value is kept apart per host and the longest
 // declared path prefix of the request's path, and a request under no prefix
@@ -97,7 +101,10 @@
     const seen = new Map(); // `${pattern}\n${place}\n${name}` -> value
     // For the run's log (`summary`): requests and the declared header names they carried, never a value.
     const counts = { tab: { requests: 0, headers: new Set() }, workers: { requests: 0, headers: new Set() } };
-    let missed = false;
+    const optional = new Set(capture.optional || []);
+    // `${name}\n${place}` -> {header, path}: each ask the page never answered.
+    const missed = new Map();
+    const miss = (name, place) => missed.set(`${name}\n${place}`, { header: name, path: place === '' ? null : place, optional: optional.has(name) });
     const named = (details) => (details.requestHeaders || []).map((h) => h.name.toLowerCase()).filter((name) => capture.headers.includes(name));
     const waiting = new Set(); // {name, hosts, place, resolve, timer}
     let deadline = null;
@@ -154,16 +161,20 @@
       async captured(name, hosts, path) {
         const place = path === undefined ? '' : path;
         const value = latest(name, hosts, place);
-        if (value !== null) return value;
+        // One asked again and answered this time isn't missing.
+        if (value !== null) {
+          missed.delete(`${name}\n${place}`);
+          return value;
+        }
         if (deadline === null) deadline = env.ms() + wait;
         const left = deadline - env.ms();
         if (left <= 0) {
-          missed = true;
+          miss(name, place);
           return null;
         }
         return new Promise((resolve) => {
           const waiter = { name, hosts, place, resolve: (got) => {
-            if (got === null) missed = true;
+            if (got === null) miss(name, place);
             resolve(got);
           } };
           waiting.add(waiter);
@@ -174,14 +185,16 @@
       deadline: () => deadline,
       /**
        * What the capture saw, once a header asked for never came (else
-       * null): the requests to its hosts from the run's tab and from the
-       * site's workers, each with the declared header names they carried
-       * (sorted). Names and counts only.
+       * null): each such header with the path it was asked under (null
+       * without capture paths) and whether the manifest names it optional,
+       * in the order asked; the requests to its hosts from the run's tab
+       * and from the site's workers, each with the declared header names
+       * they carried (sorted). Names and counts only.
        */
       summary() {
-        if (!missed) return null;
+        if (missed.size === 0) return null;
         const out = (c) => ({ requests: c.requests, headers: [...c.headers].sort() });
-        return { hosts: [...capture.hosts], tab: out(counts.tab), workers: out(counts.workers) };
+        return { hosts: [...capture.hosts], missing: [...missed.values()], tab: out(counts.tab), workers: out(counts.workers) };
       },
       /**
        * Whether `text` (a request's path or one of its segments) holds a
@@ -210,16 +223,28 @@
     new: "the run's tab (a new one, opened on its start page)",
   };
 
+  /** `header under path` (or `header` without capture paths), each once, joined. */
+  const named = (missing) => missing.map((m) => (m.path === null ? m.header : `${m.header} under ${m.path}`)).join(', ');
+
   /**
    * The run's log line of a capture's `summary` (null for none), for a run
-   * in `tab` ('own', 'copy' or 'new', TABS): where the requests to its hosts
-   * came from, and the declared headers they carried, by name. The tab's
-   * count holds the adapter's own requests (its fetches go from the tab).
+   * in `tab` ('own', 'copy' or 'new', TABS). A required header that never
+   * came is a warning, naming each with its path, then where the requests
+   * to the capture hosts came from and the declared headers they carried,
+   * by name (the tab's count holds the adapter's own requests: its fetches
+   * go from the tab); the optional ones that didn't follow as a note. Only
+   * optional ones missing: the note alone.
    */
   function summaryLine(summary, tab = 'copy') {
     if (summary === null) return null;
+    const missing = summary.missing || [];
+    const required = missing.filter((m) => !m.optional);
+    const optional = missing.filter((m) => m.optional);
+    const note = optional.length === 0 ? null : `the page sent no ${named(optional)}, which the adapter marks optional: it went on without ${optional.length === 1 ? 'it' : 'them'}.`;
+    if (required.length === 0) return note === null ? null : `Captured headers, a note: ${note}`;
     const part = (c, where) => `${c.requests} from ${where}${c.requests > 0 ? ` (${c.headers.length === 0 ? 'none of its headers' : c.headers.join(', ')})` : ''}`;
-    return `Captured headers: a header the adapter asked for never came. The page's requests to ${summary.hosts.join(', ')} during the run, the adapter's own among them: ${part(summary.tab, TABS[tab] || TABS.copy)}, ${part(summary.workers, "the site's workers")}.`;
+    const warning = `Captured headers: a header the adapter needs never came: ${named(required)}. The page's requests to ${summary.hosts.join(', ')} during the run, the adapter's own among them: ${part(summary.tab, TABS[tab] || TABS.copy)}, ${part(summary.workers, "the site's workers")}.`;
+    return note === null ? warning : `${warning} Also ${note}`;
   }
 
   return { WAIT_MS, OWN_TAB_WAIT_MS, MIN_SECRET, patterns, matches, placeOf, secretForms, initiatorOrigin, start, summaryLine };

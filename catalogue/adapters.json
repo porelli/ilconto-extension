@@ -2132,6 +2132,17 @@
       },
       "changes": [
         {
+          "version": "1.0.3",
+          "summary": {
+            "en": "The run’s log no longer warns of the two headers Morgan Stanley at Work sends to some of its services only: it notes them, and names any missing header with the service it was missing for.",
+            "fr": "Le journal de l’exécution n’avertit plus pour les deux en-têtes que Morgan Stanley at Work n’envoie qu’à certains de ses services : il les signale, et nomme chaque en-tête manquant avec le service pour lequel il manquait.",
+            "it": "Il registro dell’esecuzione non avverte più per le due intestazioni che Morgan Stanley at Work invia solo ad alcuni dei suoi servizi: le annota, e nomina ogni intestazione mancante con il servizio per cui mancava.",
+            "de": "Das Protokoll des Laufs warnt nicht mehr vor den zwei Headern, die Morgan Stanley at Work nur an einige seiner Dienste sendet: Es vermerkt sie und nennt jeden fehlenden Header mit dem Dienst, für den er fehlte.",
+            "es": "El registro de la ejecución ya no avisa de las dos cabeceras que Morgan Stanley at Work envía solo a algunos de sus servicios: las anota, y nombra cada cabecera que falta con el servicio para el que faltaba.",
+            "pt": "O registro da execução não avisa mais sobre os dois cabeçalhos que o Morgan Stanley at Work envia só para alguns dos seus serviços: ele os anota, e nomeia cada cabeçalho ausente com o serviço para o qual faltou."
+          }
+        },
+        {
           "version": "1.0.2",
           "summary": {
             "en": "Lets through the request Morgan Stanley at Work’s own page sends as it loads to get its session’s tokens (a POST to atwork.morganstanley.com that only reads them and changes nothing). The guard blocked it, so the page never loaded your plan and the run ended signed out.",

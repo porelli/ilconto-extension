@@ -702,6 +702,8 @@
       }
     }
     if (sent.balances) parts.push(I18n.coded('run_sent_balances', { n: sent.balances }));
+    // A balance Il Conto refused (a holdings snapshot in another currency than its account's, ...), with its codes.
+    if (sent.balances_refused) parts.push(I18n.coded('run_sent_balances_refused', { n: sent.balances_refused, which: (sent.balance_codes || []).join(', ') }));
     if (sent.grants) {
       parts.push(sent.grants.unmapped_accounts
         ? I18n.coded('run_sent_grants_unmapped', { added: sent.grants.grants_added, updated: sent.grants.grants_updated, unmapped: sent.grants.unmapped_accounts })
@@ -1388,10 +1390,10 @@
           return post(body);
         }
       }
-      /** Il Conto's codes for what it refused (`bad_date`, `currency_mismatch`, ...), each once. */
-      const refused = (results) => {
+      /** Il Conto's codes for what it refused (`bad_date`, `currency_mismatch`, ...), each once in `codes`. */
+      const refused = (results, codes) => {
         for (const r of results) {
-          if ((r.status === 'invalid' || r.status === 'forbidden') && !sent.refused.includes(r.code || r.status)) sent.refused.push(r.code || r.status);
+          if ((r.status === 'invalid' || r.status === 'forbidden') && !codes.includes(r.code || r.status)) codes.push(r.code || r.status);
         }
       };
       // One export of the run: its batches are one source run (ADR-0996),
@@ -1421,10 +1423,15 @@
           for (const code of counts.waiting_because || []) {
             if (!sent.records.waiting_because.includes(code)) sent.records.waiting_because.push(code);
           }
-          // Balances of mapped accounts ride the run; the others are kept at once.
-          sent.balances += batch.balances.length - answer.balances.results.filter((b) => b.status !== 'kept').length;
-          refused(answer.results);
-          refused(answer.balances.results);
+          // Balances of mapped accounts ride the run; the others are kept at once,
+          // or refused (said with Il Conto's codes, apart from the records').
+          const unkept = answer.balances.results.filter((b) => b.status !== 'kept');
+          sent.balances += batch.balances.length - unkept.length;
+          refused(answer.results, sent.refused);
+          if (unkept.length > 0) {
+            sent.balances_refused = (sent.balances_refused || 0) + unkept.length;
+            refused(unkept, (sent.balance_codes ||= []));
+          }
           if (answer.review_run_id) sent.review_run_ids.push(answer.review_run_id);
           if (answer.run_id) sent.run_ids.push(answer.run_id);
         }

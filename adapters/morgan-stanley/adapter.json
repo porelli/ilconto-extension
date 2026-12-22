@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "id": "ilconto.morgan-stanley",
   "name": "Morgan Stanley at Work",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [{ "name": "Morgan Stanley at Work", "domain": "morganstanley.com" }],
@@ -14,7 +14,8 @@
     "capture_header": {
       "headers": ["authorization", "employeeid", "rsafootprint"],
       "hosts": ["atwork.morganstanley.com"],
-      "paths": ["/graphql", "/sw-ptpapi/", "/rest/participant/"]
+      "paths": ["/graphql", "/sw-ptpapi/", "/rest/participant/"],
+      "optional": ["employeeid", "rsafootprint"]
     }
   },
   "writes": [

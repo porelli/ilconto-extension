@@ -858,13 +858,14 @@ test("when a header never came, capture says where the page's requests to its ho
   assert.equal(await bearer, null);
   assert.equal(await c.captured('x-apikey', ['api.store.example']), 'SYNTHETIC-key');
   const summary = c.summary();
-  assert.deepEqual(summary, { hosts: ['api.store.example'], tab: { requests: 2, headers: ['x-apikey'] }, workers: { requests: 2, headers: ['authorization'] } });
+  assert.deepEqual(summary, { hosts: ['api.store.example'], missing: [{ header: 'authorization', path: null, optional: false }], tab: { requests: 2, headers: ['x-apikey'] }, workers: { requests: 2, headers: ['authorization'] } });
   assert.doesNotMatch(JSON.stringify(summary), /SYNTHETIC/);
-  assert.equal(capture.summaryLine(summary), "Captured headers: a header the adapter asked for never came. The page's requests to api.store.example during the run, the adapter's own among them: 2 from the run's tab (a copy of yours, loaded again) (x-apikey), 2 from the site's workers (authorization).");
-  assert.equal(capture.summaryLine({ hosts: ['a.example', 'b.example'], tab: { requests: 0, headers: [] }, workers: { requests: 1, headers: [] } }), "Captured headers: a header the adapter asked for never came. The page's requests to a.example, b.example during the run, the adapter's own among them: 0 from the run's tab (a copy of yours, loaded again), 1 from the site's workers (none of its headers).");
-  assert.equal(capture.summaryLine({ hosts: ['a.example'], tab: { requests: 3, headers: ['authorization'] }, workers: { requests: 0, headers: [] } }, 'own'), "Captured headers: a header the adapter asked for never came. The page's requests to a.example during the run, the adapter's own among them: 3 from your own tab, which the run read in without loading it again (authorization), 0 from the site's workers.");
-  assert.equal(capture.summaryLine({ hosts: ['a.example'], tab: { requests: 0, headers: [] }, workers: { requests: 0, headers: [] } }, 'elsewhere'), "Captured headers: a header the adapter asked for never came. The page's requests to a.example during the run, the adapter's own among them: 0 from the run's tab (a copy of yours, loaded again), 0 from the site's workers.");
+  assert.equal(capture.summaryLine(summary), "Captured headers: a header the adapter needs never came: authorization. The page's requests to api.store.example during the run, the adapter's own among them: 2 from the run's tab (a copy of yours, loaded again) (x-apikey), 2 from the site's workers (authorization).");
+  assert.equal(capture.summaryLine({ hosts: ['a.example', 'b.example'], missing: [{ header: 'authorization', path: null, optional: false }], tab: { requests: 0, headers: [] }, workers: { requests: 1, headers: [] } }), "Captured headers: a header the adapter needs never came: authorization. The page's requests to a.example, b.example during the run, the adapter's own among them: 0 from the run's tab (a copy of yours, loaded again), 1 from the site's workers (none of its headers).");
+  assert.equal(capture.summaryLine({ hosts: ['a.example'], missing: [{ header: 'authorization', path: null, optional: false }], tab: { requests: 3, headers: ['authorization'] }, workers: { requests: 0, headers: [] } }, 'own'), "Captured headers: a header the adapter needs never came: authorization. The page's requests to a.example during the run, the adapter's own among them: 3 from your own tab, which the run read in without loading it again (authorization), 0 from the site's workers.");
+  assert.equal(capture.summaryLine({ hosts: ['a.example'], missing: [{ header: 'authorization', path: null, optional: false }], tab: { requests: 0, headers: [] }, workers: { requests: 0, headers: [] } }, 'elsewhere'), "Captured headers: a header the adapter needs never came: authorization. The page's requests to a.example during the run, the adapter's own among them: 0 from the run's tab (a copy of yours, loaded again), 0 from the site's workers.");
   assert.equal(capture.summaryLine(null), null);
+  assert.equal(capture.summaryLine({ hosts: ['a.example'], missing: [], tab: { requests: 0, headers: [] }, workers: { requests: 0, headers: [] } }), null);
   c.stop();
   assert.equal(api.webRequest.onSendHeaders.listeners.length, 0, 'both listeners go');
   // Past the deadline an ask is missed at once; without the page's origin, no worker is counted.
@@ -881,6 +882,51 @@ test("when a header never came, capture says where the page's requests to its ho
   late.stop();
   assert.equal(capture.initiatorOrigin({ documentUrl: 'https://a.example/p' }), 'https://a.example');
   assert.equal(capture.initiatorOrigin({}), null);
+});
+
+test("a header never came: the log names each with its path, warns only of a required one, and notes the optional ones (Il Conto's ADR-1411, the operator's Morgan Stanley run of 2026-12-22)", async () => {
+  const api = { webRequest: { onSendHeaders: event() } };
+  api.webRequest.onSendHeaders.addListener = (fn) => api.webRequest.onSendHeaders.listeners.push(fn);
+  const timers = [];
+  const env = { api, mv3: false, ms: () => 0, setTimeout: (fn) => timers.push(fn), clearTimeout: () => {} };
+  const declared = { headers: ['authorization', 'employeeid', 'rsafootprint'], hosts: ['app.example'], paths: ['/graphql', '/sw/', '/rest/'], optional: ['employeeid', 'rsafootprint'] };
+  const c = capture.start(env, declared, 4, 'https://app.example');
+  const send = (path, headers) => api.webRequest.onSendHeaders.fire({ tabId: 4, url: `https://app.example${path}`, requestHeaders: headers });
+  const bearer = { name: 'Authorization', value: 'Bearer SYNTHETIC-token' };
+  // The app sends its token to every API, its ids to some.
+  send('/graphql', [bearer, { name: 'EmployeeId', value: 'SYNTHETIC-1' }, { name: 'RsaFootprint', value: 'SYNTHETIC-2' }]);
+  send('/sw/x', [bearer, { name: 'EmployeeId', value: 'SYNTHETIC-1' }]);
+  send('/rest/x', [bearer]);
+  const asked = [];
+  for (const path of declared.paths) {
+    for (const name of declared.headers) asked.push(c.captured(name, ['app.example'], path));
+  }
+  while (timers.length > 0) timers.shift()();
+  assert.equal((await Promise.all(asked)).filter((v) => v === null).length, 3);
+  const summary = c.summary();
+  assert.deepEqual(summary.missing, [
+    { header: 'rsafootprint', path: '/sw/', optional: true },
+    { header: 'employeeid', path: '/rest/', optional: true },
+    { header: 'rsafootprint', path: '/rest/', optional: true },
+  ]);
+  assert.doesNotMatch(JSON.stringify(summary), /SYNTHETIC/);
+  // Only optional ones: a note, no warning and no counts.
+  assert.equal(capture.summaryLine(summary), 'Captured headers, a note: the page sent no rsafootprint under /sw/, employeeid under /rest/, rsafootprint under /rest/, which the adapter marks optional: it went on without them.');
+  assert.equal(capture.summaryLine({ ...summary, missing: summary.missing.slice(0, 1) }), 'Captured headers, a note: the page sent no rsafootprint under /sw/, which the adapter marks optional: it went on without it.');
+  // A required one too: the warning names it, and the note follows.
+  const both = { ...summary, missing: [{ header: 'authorization', path: '/rest/', optional: false }, ...summary.missing.slice(0, 1)] };
+  assert.equal(capture.summaryLine(both), "Captured headers: a header the adapter needs never came: authorization under /rest/. The page's requests to app.example during the run, the adapter's own among them: 3 from the run's tab (a copy of yours, loaded again) (authorization, employeeid, rsafootprint), 0 from the site's workers. Also the page sent no rsafootprint under /sw/, which the adapter marks optional: it went on without it.");
+  c.stop();
+  // Asked again and answered, a header isn't missing any more.
+  const again = capture.start(env, { headers: ['authorization'], hosts: ['app.example'] }, 4);
+  const first = again.captured('authorization', ['app.example']);
+  timers.shift()();
+  assert.equal(await first, null);
+  assert.deepEqual(again.summary().missing, [{ header: 'authorization', path: null, optional: false }]);
+  send('/x', [bearer]);
+  assert.equal(await again.captured('authorization', ['app.example']), 'Bearer SYNTHETIC-token');
+  assert.equal(again.summary(), null);
+  again.stop();
 });
 
 /** One of the browser's privacy settings, faked: its value and who holds it. */

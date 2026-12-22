@@ -155,7 +155,7 @@ for (const name of BROWSERS) {
         assert.equal(before.result.outcome, 'signed_out', JSON.stringify(before.result));
         assert.match(before.result.reason, /open the Morgan Stanley at Work dashboard/);
         assert.ok(before.notice.page_writes.includes('POST atwork.morganstanley.com/rest/participant/v2/auth/tokens'), JSON.stringify(before.notice.page_writes));
-        assert.match(before.logs.join('\n'), /a header the adapter asked for never came/);
+        assert.match(before.logs.join('\n'), /a header the adapter needs never came: authorization under \/graphql\./);
       } finally {
         world.sites.state.inject = null;
       }

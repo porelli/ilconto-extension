@@ -5149,6 +5149,17 @@
       }
     }
   },
+  "run_sent_balances_refused": {
+    "message": "$n$ balances refused ($which$)",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "which": {
+        "content": "$2"
+      }
+    }
+  },
   "run_sent_claims": {
     "message": "claims: $added$ added, $updated$ updated, $unchanged$ unchanged",
     "placeholders": {

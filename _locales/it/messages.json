@@ -5149,6 +5149,17 @@
       }
     }
   },
+  "run_sent_balances_refused": {
+    "message": "$n$ saldi rifiutati ($which$)",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "which": {
+        "content": "$2"
+      }
+    }
+  },
   "run_sent_claims": {
     "message": "richieste di rimborso: $added$ aggiunte, $updated$ aggiornate, $unchanged$ invariate",
     "placeholders": {
