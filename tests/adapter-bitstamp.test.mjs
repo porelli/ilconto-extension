@@ -253,6 +253,31 @@ test('card purchases: with a fee in another currency or none, and a zero balance
   assert.equal(none.result.outcome, 'complete');
 });
 
+test("today's positions are their units only: no price or value from Bitstamp's value over its balance, and the run says so once", async () => {
+  // Synthetic: `value` that is no position's worth in EUR (the same figure for every asset).
+  const stated = { data: { total: [
+    { code: 'BTC', balance: '0.50000000', isCrypto: true, value: '900.00' },
+    { code: 'XRP', balance: '3.00000000', isCrypto: true, value: '900.00' },
+    { code: 'EUR', balance: '12.34', isCrypto: false, value: '900.00' },
+  ] } };
+  const report = await runAdapter(DIR, { answer: (m, url) => (url.pathname === BALANCES ? json(stated) : url.pathname === EXPORT ? csv() : url.pathname === HISTORY ? json({ data: [] }) : undefined) });
+  assert.equal(report.result.outcome, 'complete');
+  const [snapshot, ...cash] = report.outputs.balances;
+  assert.deepEqual(snapshot.positions, [
+    { security: { symbol: 'BTC', name: 'BTC', asset_kind: 'crypto' }, quantity: '0.50000000' },
+    { security: { symbol: 'XRP', name: 'XRP', asset_kind: 'crypto' }, quantity: '3.00000000' },
+  ]);
+  assert.ok(snapshot.positions.every((p) => !('price' in p) && !('value' in p)));
+  // The cash is Bitstamp's balance of the currency, never its value.
+  assert.equal(snapshot.amount, '12.34');
+  assert.deepEqual(cash.map((b) => [b.currency, b.amount]), [['EUR', '12.34']]);
+  const said = report.logs.map((l) => (typeof l === 'string' ? l : l.message)).filter((l) => /positions sent with quantity only \(no reliable price\)/.test(l));
+  assert.deepEqual(said, ['positions sent with quantity only (no reliable price): BTC, XRP']);
+  // Without positions it says nothing of them.
+  const none = await runAdapter(DIR, { answer: (m, url) => (url.pathname === BALANCES ? json({ data: { total: [] } }) : url.pathname === EXPORT ? csv() : url.pathname === HISTORY ? json({ data: [] }) : undefined) });
+  assert.ok(!none.logs.some((l) => /positions sent/.test(typeof l === 'string' ? l : l.message)));
+});
+
 test('a full run sends where the account starts, at 0 the day before its first row; a later, cut or empty one, none', async () => {
   const rows = () => csv('3001,Main Account,Deposit,,2017-03-02T08:00:00Z,100.00,EUR,,,,,,,', '3002,Main Account,Market,Buy,2017-03-01T09:00:00Z,0.01,BTC,10.00,EUR,1000.00,EUR,,,1');
   const answer = (cards) => (m, url) => (url.pathname === EXPORT ? rows() : url.pathname === HISTORY ? cards(url) : undefined);

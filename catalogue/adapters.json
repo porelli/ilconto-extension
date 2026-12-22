@@ -1362,6 +1362,17 @@
       },
       "changes": [
         {
+          "version": "1.2.1",
+          "summary": {
+            "en": "Your crypto holdings are sent with their units only, no longer with a price per unit: the price read from Bitstamp's balances was wrong, far from the market's, and made your net worth look much higher than it is. Il Conto values the units at its own prices.",
+            "fr": "Vos avoirs en crypto sont envoyés avec leurs unités seulement, et plus avec un prix unitaire : le prix lu dans les soldes de Bitstamp était faux, très loin de celui du marché, et gonflait fortement votre patrimoine net. Il Conto valorise les unités à ses propres cours.",
+            "it": "Le tue posizioni in cripto sono inviate solo con le loro unità, non più con un prezzo unitario: il prezzo letto dai saldi di Bitstamp era sbagliato, molto lontano da quello di mercato, e faceva sembrare il tuo patrimonio netto molto più alto di quanto sia. Il Conto valuta le unità ai propri prezzi.",
+            "de": "Deine Krypto-Positionen werden nur mit ihren Einheiten gesendet, nicht mehr mit einem Preis je Einheit: Der aus Bitstamps Kontoständen gelesene Preis war falsch, weit weg vom Marktpreis, und ließ dein Nettovermögen viel höher erscheinen, als es ist. Il Conto bewertet die Einheiten zu seinen eigenen Preisen.",
+            "es": "Tus posiciones en cripto se envían solo con sus unidades, ya no con un precio por unidad: el precio leído de los saldos de Bitstamp era erróneo, muy lejos del de mercado, y hacía que tu patrimonio neto pareciera mucho mayor de lo que es. Il Conto valora las unidades a sus propios precios.",
+            "pt": "Suas posições em cripto são enviadas só com as suas unidades, não mais com um preço por unidade: o preço lido dos saldos da Bitstamp estava errado, muito longe do de mercado, e fazia o seu patrimônio líquido parecer bem maior do que é. O Il Conto avalia as unidades aos seus próprios preços."
+          }
+        },
+        {
           "version": "1.2.0",
           "summary": {
             "en": "The card purchases are read as Bitstamp's own Transaction History page reads them: the run opens that page first and sends its calls with the page's own security header, so Bitstamp no longer asks for a code it doesn't ask you for. A card purchase the export already has as a deposit is no longer counted twice. When Bitstamp stops the card purchases, the message says which were read. Needs two new permissions: opening Bitstamp's pages in the run's tab, and reading its csrftoken cookie.",

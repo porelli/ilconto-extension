@@ -45,9 +45,10 @@
 // without one, Bitstamp didn't let the run read the history this time.
 // The windows ask for 1000 rows: the page asks for 25, but its paging
 // isn't known, and 25 a window could leave card purchases out.
-// Today's balances: the crypto positions, and the cash in each fiat
-// currency apart, as Il Conto keeps cash in other currencies in accounts
-// of their own.
+// Today's balances: the crypto positions, their units only (no price:
+// Bitstamp's balances answer has none the run can trust), and the cash in
+// each fiat currency apart, as Il Conto keeps cash in other currencies in
+// accounts of their own.
 //
 // A full run (no `since`) reads the export from Bitstamp's start, so the
 // account held nothing before its first row: when it read everything, it
@@ -463,8 +464,17 @@ defineAdapter(async (ctx) => {
     // Today's holdings: every crypto asset of every sub-account, with the
     // account currency's cash; then the cash of each fiat currency on its
     // own, which Il Conto checks against that currency's cash.
+    // Each position is its units only: Bitstamp's `balance`, which matched
+    // the units the history adds up to on the user's account (2026-11-28).
+    // Its `value` is no price: value / balance gave prices hundreds or
+    // thousands of times off the market's, for each asset by a different
+    // factor, on the user's account (2026-12-22), so it isn't the
+    // position's worth in EUR, and Il Conto took those as market prices.
+    // No price or value is sent until a captured answer shows which field
+    // is (Il Conto values the units at its own prices meanwhile).
     const total = (balances.total ?? []).filter((b) => Number(b.balance) !== 0);
-    const positions = total.filter((b) => b.isCrypto).map((b) => ({ security: { symbol: b.code, name: b.code, asset_kind: "crypto" }, quantity: String(b.balance), price: Number(b.balance) ? String(Number(b.value) / Number(b.balance)) : null, value: money(cents(b.value)) }));
+    const positions = total.filter((b) => b.isCrypto).map((b) => ({ security: crypto(b.code), quantity: String(b.balance) }));
+    if (positions.length > 0) ctx.log(`positions sent with quantity only (no reliable price): ${positions.map((p) => p.security.symbol).join(", ")}`);
     const cashIn = (code) => total.find((b) => b.code === code);
     const balance = (code, extra = {}) => ({ institution_name: INSTITUTION, account_id: ACCOUNT, source: SOURCE, date: today, amount: money(cashIn(code) ? cents(cashIn(code).balance) : 0), currency: code, ...extra });
     // Each other fiat currency it holds, or that the run's cash moved (its balance may be 0).
