@@ -675,6 +675,8 @@
       }
     }
     if (sent.balances) parts.push(I18n.coded('run_sent_balances', { n: sent.balances }));
+    // A balance Il Conto refused (a holdings snapshot in another currency than its account's, ...), with its codes.
+    if (sent.balances_refused) parts.push(I18n.coded('run_sent_balances_refused', { n: sent.balances_refused, which: (sent.balance_codes || []).join(', ') }));
     if (sent.grants) {
       parts.push(sent.grants.unmapped_accounts
         ? I18n.coded('run_sent_grants_unmapped', { added: sent.grants.grants_added, updated: sent.grants.grants_updated, unmapped: sent.grants.unmapped_accounts })
@@ -1385,10 +1387,17 @@
           for (const code of counts.waiting_because || []) {
             if (!sent.records.waiting_because.includes(code)) sent.records.waiting_because.push(code);
           }
-          // Balances of mapped accounts ride the run; the others are kept at once.
-          sent.balances += batch.balances.length - answer.balances.results.filter((b) => b.status !== 'kept').length;
+          // Balances of mapped accounts ride the run; the others are kept at once,
+          // or refused (said with Il Conto's codes, apart from the records').
+          const unkept = answer.balances.results.filter((b) => b.status !== 'kept');
+          sent.balances += batch.balances.length - unkept.length;
           refused(answer.results);
-          refused(answer.balances.results);
+          for (const b of unkept) {
+            const code = b.code || b.status;
+            sent.balances_refused = (sent.balances_refused || 0) + 1;
+            sent.balance_codes ||= [];
+            if (!sent.balance_codes.includes(code)) sent.balance_codes.push(code);
+          }
           if (answer.review_run_id) sent.review_run_ids.push(answer.review_run_id);
           if (answer.run_id) sent.run_ids.push(answer.run_id);
         }
