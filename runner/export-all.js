@@ -49,7 +49,11 @@
 //   /api/v1/import/known`: its newest purchase day, from an Il Conto listing
 //   `import.known.dates`, else when it last got the store's receipts), as a
 //   bank's starts after its accounts' last day; everything only when Il
-//   Conto has none, or after "Export everything again";
+//   Conto has none, or after "Export everything again". An adapter reading
+//   only claims has no accounts: each of its runs reads from the person's
+//   first day, else everything (Il Conto keeps each claim once, updating
+//   one that changed), whatever accounts its institution's domain has
+//   there (another adapter's, 2026-12-22);
 // - each source's last run (when, how it ended, why), for its row;
 // - while a source runs, what it does now (its adapter's progress: its
 //   message, or steps done of how many, and what it waits for the person
@@ -137,9 +141,11 @@
    * Where a new source of `manifest`'s first export starts, by what Il
    * Conto has (`at`, accountsAt's): the day after the earliest last day of
    * its institutions found there; null (everything) when none is, or one
-   * has no day.
+   * has no day, or the adapter reads no accounts (a store's, a benefits
+   * plan's: its institution's accounts there are another adapter's).
    */
   function firstDay(manifest, at) {
+    if (!readsAccounts(manifest)) return null;
     const last = lastDayOf(manifest, at);
     return last === null ? null : dayAfter(last);
   }
@@ -200,6 +206,27 @@
 
   /** Whether `manifest`'s adapter is a store's: it reads receipts only (no accounts, whose last days say where a first export starts). */
   const isStore = (manifest) => Array.isArray(manifest.outputs) && manifest.outputs.length > 0 && manifest.outputs.every((o) => o === 'receipts');
+
+  /**
+   * The outputs that are no account's rows: an adapter whose outputs are
+   * only these reads no accounts (a store's receipts, a benefits plan's
+   * claims), so the last day Il Conto has of its institution's accounts
+   * says nothing of it. A claims adapter on a bank's domain (Canada Life
+   * benefits beside Canada Life's retirement accounts, 2026-12-22) would
+   * otherwise start after those accounts' last day and send nothing.
+   */
+  const NOT_ACCOUNTS = new Set(['receipts', 'claims']);
+  /**
+   * Whether `manifest`'s adapter reads benefit claims only (Il Conto's
+   * ADR-1393): every run of it reads from the person's first day, else its
+   * whole history. Il Conto keeps each claim once (by its id) and updates
+   * one that changed, while the import API lists none it has: a claim
+   * decided, or read better by a new version of its adapter, long after it
+   * was first sent still reaches it.
+   */
+  const isClaims = (manifest) => Array.isArray(manifest.outputs) && manifest.outputs.length > 0 && manifest.outputs.every((o) => o === 'claims');
+  /** Whether `manifest`'s adapter reads accounts (a bank's, a broker's), not only receipts or claims. */
+  const readsAccounts = (manifest) => Array.isArray(manifest.outputs) && manifest.outputs.some((o) => !NOT_ACCOUNTS.has(o));
 
   /** The manifest's host patterns, without their purposes (a host may be `{host, purpose}`, ADR-1009). */
   const hostNames = (manifest) => manifest.hosts.map((h) => (typeof h === 'string' ? h : h.host));
@@ -821,18 +848,20 @@
      * A week before the newest day Il Conto has of `manifest`'s data, asked
      * now (before the run's guard goes on), for a run that isn't its first
      * to Il Conto (startFor's `back`): a bank's (any adapter reading
-     * accounts, every one but a store's) the last day of its accounts there (lastDayOf, `GET
+     * accounts) the last day of its accounts there (lastDayOf, `GET
      * /api/v1/import/institutions`), a store's its newest purchase
      * (storeStartOf, `GET /api/v1/import/known`); null when Il Conto has
      * nothing of it; undefined when it didn't answer (an older Il Conto
-     * without the route, or a question that failed): the run then starts as
-     * before.
+     * without the route, or a question that failed), or can't say (a
+     * claims adapter's: the import API lists no claims it has): the run
+     * then starts as before.
      */
     async function ilContoBack(manifest) {
       if (isStore(manifest)) {
         const start = await storeStart(manifest);
         return start === null ? undefined : start.day;
       }
+      if (!readsAccounts(manifest)) return undefined;
       const last = await accountsLastDay(manifest);
       return last === null || last === undefined ? last : sinceOf(last);
     }
@@ -1028,9 +1057,16 @@
         Object.assign(result, { status: 'failed', reason: 'gone', detail: I18n.coded('run_adapter_gone'), ended_at: new Date(env.now()).toISOString() });
         return;
       }
+      // A claims adapter's run reads from the person's first day, else everything (isClaims): never from its
+      // last export, nor from its institution's accounts in Il Conto (a bank's on the same domain, whose last
+      // day says nothing of its claims: Canada Life benefits beside Canada Life's retirement accounts read 74
+      // claims and sent none, 2026-12-22).
+      if (isClaims(manifest)) {
+        since = source.everything === true ? undefined : source.from || undefined;
+        result.reading.since = since || null;
       // A store's first export to Il Conto in this browser: from a week before the newest Il Conto has of it
       // (asked now, before the run's guard goes on), as a bank's starts after its accounts' last day.
-      if (since === undefined && destinations.ilconto && !destinations.files && firstToIlConto(source) && !isStore(manifest)) {
+      } else if (since === undefined && destinations.ilconto && !destinations.files && firstToIlConto(source) && readsAccounts(manifest)) {
         // A bank's first export to Il Conto with no first day the person chose: the day after the last Il
         // Conto has of its accounts, asked now (not a day kept from when it was added, which goes stale);
         // from the start when it has none, or doesn't answer.
@@ -1613,9 +1649,6 @@
     }
     const ranHere = (runs, id) => Boolean(runs[id] && runs[id].ended);
 
-    /** Whether `manifest`'s adapter reads accounts (a bank's, a broker's), not only receipts. */
-    const readsAccounts = (manifest) => manifest.outputs.some((o) => o !== 'receipts');
-
     /** The countries `manifest` names, as Il Conto is asked about them: sorted, each once. */
     const countriesOf = (manifest) => [...new Set(manifest.countries || [])].sort();
 
@@ -2195,5 +2228,5 @@
     };
   }
 
-  return { SOURCES, UNSENT, CHANGED, UNSENT_CHARS, CAPABILITIES, MAX_ACCOUNTS, siteAccounts, failedAccounts, ranAs, runReport, reviewUrl, storeStartOf, isStore, ROWS, problemsOf, receiptsFor, stepOf, OVERLAP_DAYS, startFor, lastDayOf, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, STOPPED, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
+  return { SOURCES, UNSENT, CHANGED, UNSENT_CHARS, CAPABILITIES, MAX_ACCOUNTS, siteAccounts, failedAccounts, ranAs, runReport, reviewUrl, storeStartOf, isStore, isClaims, readsAccounts, ROWS, problemsOf, receiptsFor, stepOf, OVERLAP_DAYS, startFor, lastDayOf, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, STOPPED, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
 });

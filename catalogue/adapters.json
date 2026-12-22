@@ -1500,6 +1500,17 @@
       },
       "changes": [
         {
+          "version": "1.0.2",
+          "summary": {
+            "en": "Whose claim it is now reads right: the plan member's claims as yours, and relation code 1 as your spouse's (1.0.1 had them the wrong way round); Il Conto corrects the claims it already has on the next run. A claim's amounts are its totals, read once. The log sums up the codes it read once a run.",
+            "fr": "Le titulaire de chaque demande est maintenant le bon : les demandes du participant comme les vôtres, et le code de lien 1 comme celles de votre conjoint (la 1.0.1 les inversait) ; Il Conto corrige au prochain passage les demandes qu’il a déjà. Les montants d’une demande sont ses totaux, lus une seule fois. Le journal résume une fois par passage les codes lus.",
+            "it": "Di chi è ogni richiesta ora risulta giusto: le richieste dell’aderente come tue, e il codice di parentela 1 come quelle del coniuge (la 1.0.1 li scambiava); Il Conto corregge al prossimo avvio le richieste che ha già. Gli importi di una richiesta sono i suoi totali, letti una volta sola. Il registro riassume una volta per avvio i codici letti.",
+            "de": "Wessen Antrag es ist, stimmt jetzt: die Anträge des Planmitglieds als deine und Beziehungscode 1 als die deines Ehepartners (1.0.1 hatte sie vertauscht); Il Conto korrigiert die Anträge, die es schon hat, beim nächsten Lauf. Die Beträge eines Antrags sind seine Summen, einmal gelesen. Das Protokoll fasst die gelesenen Codes einmal pro Lauf zusammen.",
+            "es": "De quién es cada solicitud ahora se lee bien: las del titular del plan como tuyas, y el código de relación 1 como las de tu cónyuge (la 1.0.1 los invertía); Il Conto corrige en la próxima ejecución las solicitudes que ya tiene. Los importes de una solicitud son sus totales, leídos una sola vez. El registro resume una vez por ejecución los códigos leídos.",
+            "pt": "De quem é cada pedido agora sai certo: os do titular do plano como seus, e o código de parentesco 1 como os do seu cônjuge (a 1.0.1 os invertia); o Il Conto corrige na próxima execução os pedidos que já tem. Os valores de um pedido são os seus totais, lidos uma só vez. O registro resume uma vez por execução os códigos lidos."
+          }
+        },
+        {
           "version": "1.0.1",
           "summary": {
             "en": "The first run waited past the extension’s own limit and ended with “the page’s code didn’t answer”. While it waits, the run now asks you to press Next page, or open your claim history again, in your Canada Life tab, and says so itself if nothing came. It reads your whole claims history page by page and keeps what was served or decided since the run’s first day. Claims that one payment paid are no longer lost: each is its own claim, with that payment’s number so Il Conto can match one deposit with all of them. Claims in progress are read when they can be, and never fail the run.",
