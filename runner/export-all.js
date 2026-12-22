@@ -1354,10 +1354,10 @@
           return post(body);
         }
       }
-      /** Il Conto's codes for what it refused (`bad_date`, `currency_mismatch`, ...), each once. */
-      const refused = (results) => {
+      /** Il Conto's codes for what it refused (`bad_date`, `currency_mismatch`, ...), each once in `codes`. */
+      const refused = (results, codes) => {
         for (const r of results) {
-          if ((r.status === 'invalid' || r.status === 'forbidden') && !sent.refused.includes(r.code || r.status)) sent.refused.push(r.code || r.status);
+          if ((r.status === 'invalid' || r.status === 'forbidden') && !codes.includes(r.code || r.status)) codes.push(r.code || r.status);
         }
       };
       // One export of the run: its batches are one source run (ADR-0996),
@@ -1391,12 +1391,10 @@
           // or refused (said with Il Conto's codes, apart from the records').
           const unkept = answer.balances.results.filter((b) => b.status !== 'kept');
           sent.balances += batch.balances.length - unkept.length;
-          refused(answer.results);
-          for (const b of unkept) {
-            const code = b.code || b.status;
-            sent.balances_refused = (sent.balances_refused || 0) + 1;
-            sent.balance_codes ||= [];
-            if (!sent.balance_codes.includes(code)) sent.balance_codes.push(code);
+          refused(answer.results, sent.refused);
+          if (unkept.length > 0) {
+            sent.balances_refused = (sent.balances_refused || 0) + unkept.length;
+            refused(unkept, (sent.balance_codes ||= []));
           }
           if (answer.review_run_id) sent.review_run_ids.push(answer.review_run_id);
           if (answer.run_id) sent.run_ids.push(answer.run_id);
