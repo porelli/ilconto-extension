@@ -125,7 +125,7 @@ export function storeSuite(a, want) {
     assert.deepEqual(a.manifest.hosts, [{ host: `www.${domain}`, purpose: "Your orders: the list of each year, opened in the run's tab, and each order's details; Your Payments: each order's charges" }]);
     // Your Payments' next page is the page's own form, a POST that only reads.
     assert.deepEqual([a.manifest.capabilities, a.raw.writes, a.manifest.outputs], [{ navigate: true }, [{ method: 'POST', url: `${origin}/cpe/yourpayments/transactions` }], ['receipts']]);
-    assert.equal(a.manifest.version, '1.6.1');
+    assert.equal(a.manifest.version, '1.6.2');
     // Amazon's own file hosts, off the store's domain, which its pages (the sign-in
     // page's among them) draw with, and the sign-in page's encryption script.
     const files = ['scripts', 'styles', 'fonts'];
@@ -433,8 +433,11 @@ export function pathsSuite(copy, ca) {
       ? html(first.replace('-$9.99', '').replace('Refund: Order #111-0000003-0000003', 'Refund').replace('href="https://www.amazon.ca/gp/css/summary/edit.html?orderID=111-0000003-0000003"', 'href="#"')
         .replace('Mastercard ****5555', 'Example Wallet ****5555')) : undefined) });
     assert.ok(odd.logs.includes("Amazon.ca: 2 charges in Your Payments couldn't be read: left out"), odd.logs.join('\n'));
-    // A wallet's charge has its day, as a card's.
-    assert.deepEqual(two(odd).tenders[1], { method: 'other', card_brand: 'EXAMPLE WALLET', card_last4: '5555', amount: '8.43', paid_on: '2026-09-04' });
+    // A method that names no card brand is another method, by its last four digits only, never by its words; its charge has its day, as a card's.
+    assert.deepEqual(two(odd).tenders[1], { method: 'other', card_brand: null, card_last4: '5555', amount: '8.43', paid_on: '2026-09-04' });
+    // A brand is a whole word: a name holding one is none.
+    const named = await go({ answer: (request) => (request.url === PAY && request.method === 'GET' ? html(first.replace('Mastercard ****5555', 'Visakh Example ****5555')) : undefined) });
+    assert.deepEqual(two(named).tenders[1], { method: 'other', card_brand: null, card_last4: '5555', amount: '8.43', paid_on: '2026-09-04' });
     // A charge more than a year from its order's day has none (the format's: within 366 days).
     const late = await go({ answer: (request) => (request.url === PAY && request.method === 'POST' ? html(page('payments-2.html').replace('July 5, 2025', 'July 6, 2026')) : undefined) });
     const lateFive = late.outputs.receipts.find((r) => r.id === 'amazon_111_0000005_0000005').tenders;
@@ -448,6 +451,65 @@ export function pathsSuite(copy, ca) {
     assert.ok(endless.logs.includes('Amazon.ca: 2 orders had more charges than a receipt holds: each card\'s charges are summed into one tender'));
     assert.ok(endless.logs.includes("Amazon.ca: 2 orders' charges in Your Payments don't make what their summary says was charged: both kept, for Il Conto to flag"));
     runtime.receiptsFile('amazon.ca', endless.outputs.receipts, '2026-11-20T12:00:00Z');
+  });
+
+  test(`${name}'s code: digital or subscription orders (D01-…, Amazon.com.au's Prime membership, 2026-12-22): each a receipt of what Your Payments shows, its refund one of its own, a card named by its holder sent by its last four digits only`, async () => {
+    const PAY = 'https://www.amazon.ca/cpe/yourpayments/transactions';
+    const digitalPage = page('changed/payments-1.digital.html');
+    const report = await go({ site: ca.site.withChange('payments-1.digital.html') });
+    assert.equal(report.result.outcome, 'complete');
+    const D = report.outputs.receipts.filter((r) => r.id.startsWith('amazon_D'));
+    assert.deepEqual(D.map((r) => [r.id, r.date, r.lines.map((l) => [l.kind, l.description, l.amount, l.item_code]), r.subtotal, r.taxes, r.total, r.amount_charged, r.tenders, r.return_of, r.url]), [
+      ['amazon_D01_0000001_0000001', '2026-10-20', [['item', 'Example Prime Membership', '7.49', null]], '7.49', [], '7.49', '7.49',
+        [{ method: 'other', card_brand: null, card_last4: '4444', amount: '7.49', paid_on: '2026-10-20' }], null, 'https://www.amazon.ca/gp/css/order-details?orderID=D01%2D0000001%2D0000001'],
+      ['amazon_D01_0000002_0000002', '2026-10-20', [['item', 'Digital or subscription order', '3.29', null]], '3.29', [], '3.29', '3.29',
+        [{ method: 'card', card_brand: 'MASTERCARD', card_last4: '5555', amount: '3.29', paid_on: '2026-10-20' }], null, 'https://www.amazon.ca/gp/css/order-details?orderID=D01%2D0000002%2D0000002'],
+      ['amazon_D01_0000001_0000001_refund_20261102', '2026-11-02', [['return', 'Example Prime Membership', '-7.49', null]], '-7.49', [], '-7.49', '-7.49',
+        [{ method: 'other', card_brand: null, card_last4: '4444', amount: '-7.49', paid_on: '2026-11-02' }], 'amazon_D01_0000001_0000001', 'https://www.amazon.ca/gp/css/order-details?orderID=D01%2D0000001%2D0000001'],
+    ]);
+    // The other orders as before; no details page of a digital order asked for; the receipts pass Il Conto's schema.
+    const before = await go();
+    assert.deepEqual(report.outputs.receipts.filter((r) => !r.id.startsWith('amazon_D')), before.outputs.receipts);
+    assert.equal(report.requests.some((r) => /orderID=D/.test(r.url)), false);
+    runtime.receiptsFile('amazon.ca', report.outputs.receipts, '2026-11-20T12:00:00Z');
+    assert.deepEqual(report.logs.filter((l) => !before.logs.includes(l)), [
+      'Amazon.ca: 3 digital/subscription charges sent from Your Payments (1 of them refunds, each a refund receipt of its order): their order\'s details page isn\'t read, so each receipt is Amazon\'s label for it as its one line, without its items or taxes',
+      'Amazon.ca: 1 digital/subscription orders had no label in Your Payments: their line says "Digital or subscription order"',
+    ]);
+    // The holder's name is on the page, never in an output, a log or the progress.
+    assert.match(digitalPage, /Juniper Oakhart \*\*\*\*4444/);
+    assert.deepEqual(canariesIn(ca.canaries, JSON.stringify(report.outputs), ['holder', 'addresses', 'account_numbers']), []);
+    assert.deepEqual(canariesIn(ca.canaries, JSON.stringify([report.logs, report.progress, report.result]), ['holder', 'addresses', 'account_numbers', 'payees']), []);
+    assert.equal(scanned(report.outputs).some(hasCardNumber), false);
+    // Two refunds on one day: the later one (above on the page, newest first) ends _2.
+    const refund = /<div class="a-section a-spacing-base apx-transactions-line-item-component-container">\s*<div class="a-row pmts-portal-component pmts-portal-components-pp-SYNTH-D3[\s\S]*?Example Prime Membership<\/span>\s*<\/div><\/div><\/div>\s*<\/div>\n/.exec(digitalPage)[0];
+    const twice = await go({ answer: (request) => (request.url === PAY && request.method === 'GET' ? html(digitalPage.replace(refund, refund + refund.replace('+$7.49', '+$1.00'))) : undefined) });
+    assert.deepEqual(twice.outputs.receipts.filter((r) => r.return_of).map((r) => [r.id, r.total]), [['amazon_D01_0000001_0000001_refund_20261102', '-1.00'], ['amazon_D01_0000001_0000001_refund_20261102_2', '-7.49']]);
+    // A digital order its list links to: never its details page; one Your Payments doesn't charge, said.
+    const NEXT = 'https://www.amazon.ca/your-orders/orders?timeFilter=year-2026&startIndex=10&ref_=ppx_yo2ov_dt_b_pagination_1_2';
+    const links = '<a href="/gp/css/order-details?orderID=D01-0000001-0000001">Synthetic</a><a href="/gp/css/order-details?orderID=D01-0000003-0000003">Synthetic</a>';
+    const listed = await go({ site: ca.site.withChange('payments-1.digital.html'), answer: (request) => (request.url === NEXT ? html(page('list-2026-2.html').replace('</body>', `${links}</body>`)) : undefined) });
+    assert.deepEqual([listed.result.outcome, listed.outputs.receipts.map((r) => r.id)], ['complete', report.outputs.receipts.map((r) => r.id)]);
+    assert.equal(listed.requests.some((r) => /orderID=D/.test(r.url)), false);
+    assert.ok(listed.logs.includes("Amazon.ca: 1 digital/subscription orders in the order lists had no charge in Your Payments: left out (their details page isn't read)"), listed.logs.join('\n'));
+    // Lists without an order and a Your Payments of digital orders only: no sign of a changed list, its receipts sent.
+    const retailless = digitalPage.replace(/href="https:\/\/www\.amazon\.ca\/gp\/css\/summary\/edit\.html\?orderID=111-\d{7}-\d{7}">(Refund: )?Order #111-\d{7}-\d{7}/g, 'href="#">Synthetic');
+    const ordersless = await go({ answer: (request) => {
+      if (request.url.startsWith('https://www.amazon.ca/your-orders/orders?')) return html(page('changed/list-2026.ordersless.html'));
+      if (request.url === PAY) return html(request.method === 'GET' ? retailless : page('payments-3.html'));
+      return undefined;
+    } });
+    assert.deepEqual([ordersless.result.outcome, ordersless.outputs.receipts.map((r) => r.id)], ['complete', D.map((r) => r.id)]);
+    runtime.receiptsFile('amazon.ca', ordersless.outputs.receipts, '2026-11-20T12:00:00Z');
+  });
+
+  test(`${name}'s code: an alert box Amazon nests in another (Amazon.com.au, 2026-12-22: each counted 4, 8 and 4 times over) is counted once, the outermost`, async () => {
+    const nested = (kind, depth) => `<div class="a-box a-alert a-alert-${kind}">${'<div class="a-alert-container a-alert-' + kind + '">'.repeat(depth)}<h4 class="a-alert-heading">Synthetic ${kind}</h4>${'</div>'.repeat(depth)}</div>`;
+    const LIST = 'https://www.amazon.ca/your-orders/orders?timeFilter=year-2026';
+    const boxes = `${nested('error', 3)}${nested('warning', 7)}<div class="a-box a-alert a-alert-info"><div class="a-alert-warning">${nested('info', 2)}</div></div>`;
+    const report = await go({ answer: (request) => (request.url === LIST ? html(page('changed/list-2026.changed.html').replace('</body>', `${boxes}</body>`)) : undefined) });
+    assert.equal(report.result.outcome, 'site_changed');
+    assert.match(report.logs[0], /alert boxes: 1 error, 1 warning, 1 info; shown: 1 error, 1 warning, 1 info, error headings: "Synthetic error";/);
   });
 
   test(`${name}'s code: the summary is the truth: a subtotal the items don't make, VAT only in the total, a promotion after it`, async () => {

@@ -103,6 +103,17 @@
       },
       "changes": [
         {
+          "version": "1.6.2",
+          "summary": {
+            "en": "Digital and subscription orders (their number starts with a letter, such as Prime membership) come in from Your Payments: each charge a receipt with Amazon’s label for it, and each refund a refund receipt, where before they were left out. A card Amazon names by its holder rather than its brand is sent by its last four digits only, never the name. Alert boxes are counted once each in the log.",
+            "fr": "Les commandes numériques et les abonnements (leur numéro commence par une lettre, comme l’abonnement Prime) viennent de Vos paiements : chaque débit est un reçu avec le libellé d’Amazon, chaque remboursement un reçu de remboursement, alors qu’ils étaient laissés de côté. Une carte qu’Amazon nomme par son titulaire plutôt que par sa marque n’est envoyée que par ses quatre derniers chiffres, jamais le nom. Le journal compte chaque encadré d’alerte une seule fois.",
+            "it": "Gli ordini digitali e gli abbonamenti (il loro numero inizia con una lettera, come l’abbonamento Prime) arrivano da I miei pagamenti: ogni addebito è una ricevuta con la descrizione di Amazon, ogni rimborso una ricevuta di rimborso, mentre prima venivano tralasciati. Una carta che Amazon indica con il nome del titolare anziché con il circuito viene inviata solo con le ultime quattro cifre, mai il nome. Il registro conta ogni riquadro di avviso una sola volta.",
+            "de": "Digitale Bestellungen und Abos (ihre Nummer beginnt mit einem Buchstaben, etwa die Prime-Mitgliedschaft) kommen aus „Meine Zahlungen“: jede Belastung ein Beleg mit Amazons Bezeichnung, jede Erstattung ein Erstattungsbeleg, wo sie bisher fehlten. Eine Karte, die Amazon mit dem Namen des Inhabers statt der Marke zeigt, wird nur mit ihren letzten vier Ziffern gesendet, nie mit dem Namen. Das Protokoll zählt jeden Hinweiskasten nur einmal.",
+            "es": "Los pedidos digitales y las suscripciones (su número empieza por una letra, como la suscripción Prime) llegan desde Tus pagos: cada cargo es un recibo con la descripción de Amazon y cada reembolso un recibo de reembolso, cuando antes se omitían. Una tarjeta que Amazon nombra por su titular en lugar de por su marca se envía solo con sus cuatro últimos dígitos, nunca con el nombre. El registro cuenta cada cuadro de aviso una sola vez.",
+            "pt": "Os pedidos digitais e as assinaturas (o número começa com uma letra, como a assinatura Prime) chegam de Seus pagamentos: cada cobrança é um recibo com a descrição da Amazon e cada reembolso um recibo de reembolso, onde antes ficavam de fora. Um cartão que a Amazon nomeia pelo titular em vez da bandeira é enviado só com os quatro últimos dígitos, nunca com o nome. O registro conta cada caixa de aviso uma única vez."
+          }
+        },
+        {
           "version": "1.6.1",
           "summary": {
             "en": "Amazon’s sign-in page draws and signs you in within Il Conto’s own browser: the adapter names Amazon’s own file hosts (media-amazon.com and ssl-images-amazon.com, for its pages’ scripts, style sheets and pictures) and the sign-in page’s script that encrypts what you type (static.siege-amazon.com). They are Amazon’s own, never its ads or trackers; you approve them as you approve a domain.",
@@ -280,6 +291,17 @@
         "pt": "Os pedidos da Amazon.com como recibos, item por item, com cada produto."
       },
       "changes": [
+        {
+          "version": "1.6.2",
+          "summary": {
+            "en": "Digital and subscription orders (their number starts with a letter, such as Prime membership) come in from Your Payments: each charge a receipt with Amazon’s label for it, and each refund a refund receipt, where before they were left out. A card Amazon names by its holder rather than its brand is sent by its last four digits only, never the name. Alert boxes are counted once each in the log.",
+            "fr": "Les commandes numériques et les abonnements (leur numéro commence par une lettre, comme l’abonnement Prime) viennent de Vos paiements : chaque débit est un reçu avec le libellé d’Amazon, chaque remboursement un reçu de remboursement, alors qu’ils étaient laissés de côté. Une carte qu’Amazon nomme par son titulaire plutôt que par sa marque n’est envoyée que par ses quatre derniers chiffres, jamais le nom. Le journal compte chaque encadré d’alerte une seule fois.",
+            "it": "Gli ordini digitali e gli abbonamenti (il loro numero inizia con una lettera, come l’abbonamento Prime) arrivano da I miei pagamenti: ogni addebito è una ricevuta con la descrizione di Amazon, ogni rimborso una ricevuta di rimborso, mentre prima venivano tralasciati. Una carta che Amazon indica con il nome del titolare anziché con il circuito viene inviata solo con le ultime quattro cifre, mai il nome. Il registro conta ogni riquadro di avviso una sola volta.",
+            "de": "Digitale Bestellungen und Abos (ihre Nummer beginnt mit einem Buchstaben, etwa die Prime-Mitgliedschaft) kommen aus „Meine Zahlungen“: jede Belastung ein Beleg mit Amazons Bezeichnung, jede Erstattung ein Erstattungsbeleg, wo sie bisher fehlten. Eine Karte, die Amazon mit dem Namen des Inhabers statt der Marke zeigt, wird nur mit ihren letzten vier Ziffern gesendet, nie mit dem Namen. Das Protokoll zählt jeden Hinweiskasten nur einmal.",
+            "es": "Los pedidos digitales y las suscripciones (su número empieza por una letra, como la suscripción Prime) llegan desde Tus pagos: cada cargo es un recibo con la descripción de Amazon y cada reembolso un recibo de reembolso, cuando antes se omitían. Una tarjeta que Amazon nombra por su titular en lugar de por su marca se envía solo con sus cuatro últimos dígitos, nunca con el nombre. El registro cuenta cada cuadro de aviso una sola vez.",
+            "pt": "Os pedidos digitais e as assinaturas (o número começa com uma letra, como a assinatura Prime) chegam de Seus pagamentos: cada cobrança é um recibo com a descrição da Amazon e cada reembolso um recibo de reembolso, onde antes ficavam de fora. Um cartão que a Amazon nomeia pelo titular em vez da bandeira é enviado só com os quatro últimos dígitos, nunca com o nome. O registro conta cada caixa de aviso uma única vez."
+          }
+        },
         {
           "version": "1.6.1",
           "summary": {
@@ -459,6 +481,17 @@
       },
       "changes": [
         {
+          "version": "1.6.2",
+          "summary": {
+            "en": "Digital and subscription orders (their number starts with a letter, such as Prime membership) come in from Your Payments: each charge a receipt with Amazon’s label for it, and each refund a refund receipt, where before they were left out. A card Amazon names by its holder rather than its brand is sent by its last four digits only, never the name. Alert boxes are counted once each in the log.",
+            "fr": "Les commandes numériques et les abonnements (leur numéro commence par une lettre, comme l’abonnement Prime) viennent de Vos paiements : chaque débit est un reçu avec le libellé d’Amazon, chaque remboursement un reçu de remboursement, alors qu’ils étaient laissés de côté. Une carte qu’Amazon nomme par son titulaire plutôt que par sa marque n’est envoyée que par ses quatre derniers chiffres, jamais le nom. Le journal compte chaque encadré d’alerte une seule fois.",
+            "it": "Gli ordini digitali e gli abbonamenti (il loro numero inizia con una lettera, come l’abbonamento Prime) arrivano da I miei pagamenti: ogni addebito è una ricevuta con la descrizione di Amazon, ogni rimborso una ricevuta di rimborso, mentre prima venivano tralasciati. Una carta che Amazon indica con il nome del titolare anziché con il circuito viene inviata solo con le ultime quattro cifre, mai il nome. Il registro conta ogni riquadro di avviso una sola volta.",
+            "de": "Digitale Bestellungen und Abos (ihre Nummer beginnt mit einem Buchstaben, etwa die Prime-Mitgliedschaft) kommen aus „Meine Zahlungen“: jede Belastung ein Beleg mit Amazons Bezeichnung, jede Erstattung ein Erstattungsbeleg, wo sie bisher fehlten. Eine Karte, die Amazon mit dem Namen des Inhabers statt der Marke zeigt, wird nur mit ihren letzten vier Ziffern gesendet, nie mit dem Namen. Das Protokoll zählt jeden Hinweiskasten nur einmal.",
+            "es": "Los pedidos digitales y las suscripciones (su número empieza por una letra, como la suscripción Prime) llegan desde Tus pagos: cada cargo es un recibo con la descripción de Amazon y cada reembolso un recibo de reembolso, cuando antes se omitían. Una tarjeta que Amazon nombra por su titular en lugar de por su marca se envía solo con sus cuatro últimos dígitos, nunca con el nombre. El registro cuenta cada cuadro de aviso una sola vez.",
+            "pt": "Os pedidos digitais e as assinaturas (o número começa com uma letra, como a assinatura Prime) chegam de Seus pagamentos: cada cobrança é um recibo com a descrição da Amazon e cada reembolso um recibo de reembolso, onde antes ficavam de fora. Um cartão que a Amazon nomeia pelo titular em vez da bandeira é enviado só com os quatro últimos dígitos, nunca com o nome. O registro conta cada caixa de aviso uma única vez."
+          }
+        },
+        {
           "version": "1.6.1",
           "summary": {
             "en": "Amazon’s sign-in page draws and signs you in within Il Conto’s own browser: the adapter names Amazon’s own file hosts (media-amazon.com and ssl-images-amazon.com, for its pages’ scripts, style sheets and pictures) and the sign-in page’s script that encrypts what you type (static.siege-amazon.com). They are Amazon’s own, never its ads or trackers; you approve them as you approve a domain.",
@@ -636,6 +669,17 @@
         "pt": "Os pedidos da Amazon.de como recibos, item por item, com cada produto."
       },
       "changes": [
+        {
+          "version": "1.6.2",
+          "summary": {
+            "en": "Digital and subscription orders (their number starts with a letter, such as Prime membership) come in from Your Payments: each charge a receipt with Amazon’s label for it, and each refund a refund receipt, where before they were left out. A card Amazon names by its holder rather than its brand is sent by its last four digits only, never the name. Alert boxes are counted once each in the log.",
+            "fr": "Les commandes numériques et les abonnements (leur numéro commence par une lettre, comme l’abonnement Prime) viennent de Vos paiements : chaque débit est un reçu avec le libellé d’Amazon, chaque remboursement un reçu de remboursement, alors qu’ils étaient laissés de côté. Une carte qu’Amazon nomme par son titulaire plutôt que par sa marque n’est envoyée que par ses quatre derniers chiffres, jamais le nom. Le journal compte chaque encadré d’alerte une seule fois.",
+            "it": "Gli ordini digitali e gli abbonamenti (il loro numero inizia con una lettera, come l’abbonamento Prime) arrivano da I miei pagamenti: ogni addebito è una ricevuta con la descrizione di Amazon, ogni rimborso una ricevuta di rimborso, mentre prima venivano tralasciati. Una carta che Amazon indica con il nome del titolare anziché con il circuito viene inviata solo con le ultime quattro cifre, mai il nome. Il registro conta ogni riquadro di avviso una sola volta.",
+            "de": "Digitale Bestellungen und Abos (ihre Nummer beginnt mit einem Buchstaben, etwa die Prime-Mitgliedschaft) kommen aus „Meine Zahlungen“: jede Belastung ein Beleg mit Amazons Bezeichnung, jede Erstattung ein Erstattungsbeleg, wo sie bisher fehlten. Eine Karte, die Amazon mit dem Namen des Inhabers statt der Marke zeigt, wird nur mit ihren letzten vier Ziffern gesendet, nie mit dem Namen. Das Protokoll zählt jeden Hinweiskasten nur einmal.",
+            "es": "Los pedidos digitales y las suscripciones (su número empieza por una letra, como la suscripción Prime) llegan desde Tus pagos: cada cargo es un recibo con la descripción de Amazon y cada reembolso un recibo de reembolso, cuando antes se omitían. Una tarjeta que Amazon nombra por su titular en lugar de por su marca se envía solo con sus cuatro últimos dígitos, nunca con el nombre. El registro cuenta cada cuadro de aviso una sola vez.",
+            "pt": "Os pedidos digitais e as assinaturas (o número começa com uma letra, como a assinatura Prime) chegam de Seus pagamentos: cada cobrança é um recibo com a descrição da Amazon e cada reembolso um recibo de reembolso, onde antes ficavam de fora. Um cartão que a Amazon nomeia pelo titular em vez da bandeira é enviado só com os quatro últimos dígitos, nunca com o nome. O registro conta cada caixa de aviso uma única vez."
+          }
+        },
         {
           "version": "1.6.1",
           "summary": {
@@ -815,6 +859,17 @@
       },
       "changes": [
         {
+          "version": "1.6.2",
+          "summary": {
+            "en": "Digital and subscription orders (their number starts with a letter, such as Prime membership) come in from Your Payments: each charge a receipt with Amazon’s label for it, and each refund a refund receipt, where before they were left out. A card Amazon names by its holder rather than its brand is sent by its last four digits only, never the name. Alert boxes are counted once each in the log.",
+            "fr": "Les commandes numériques et les abonnements (leur numéro commence par une lettre, comme l’abonnement Prime) viennent de Vos paiements : chaque débit est un reçu avec le libellé d’Amazon, chaque remboursement un reçu de remboursement, alors qu’ils étaient laissés de côté. Une carte qu’Amazon nomme par son titulaire plutôt que par sa marque n’est envoyée que par ses quatre derniers chiffres, jamais le nom. Le journal compte chaque encadré d’alerte une seule fois.",
+            "it": "Gli ordini digitali e gli abbonamenti (il loro numero inizia con una lettera, come l’abbonamento Prime) arrivano da I miei pagamenti: ogni addebito è una ricevuta con la descrizione di Amazon, ogni rimborso una ricevuta di rimborso, mentre prima venivano tralasciati. Una carta che Amazon indica con il nome del titolare anziché con il circuito viene inviata solo con le ultime quattro cifre, mai il nome. Il registro conta ogni riquadro di avviso una sola volta.",
+            "de": "Digitale Bestellungen und Abos (ihre Nummer beginnt mit einem Buchstaben, etwa die Prime-Mitgliedschaft) kommen aus „Meine Zahlungen“: jede Belastung ein Beleg mit Amazons Bezeichnung, jede Erstattung ein Erstattungsbeleg, wo sie bisher fehlten. Eine Karte, die Amazon mit dem Namen des Inhabers statt der Marke zeigt, wird nur mit ihren letzten vier Ziffern gesendet, nie mit dem Namen. Das Protokoll zählt jeden Hinweiskasten nur einmal.",
+            "es": "Los pedidos digitales y las suscripciones (su número empieza por una letra, como la suscripción Prime) llegan desde Tus pagos: cada cargo es un recibo con la descripción de Amazon y cada reembolso un recibo de reembolso, cuando antes se omitían. Una tarjeta que Amazon nombra por su titular en lugar de por su marca se envía solo con sus cuatro últimos dígitos, nunca con el nombre. El registro cuenta cada cuadro de aviso una sola vez.",
+            "pt": "Os pedidos digitais e as assinaturas (o número começa com uma letra, como a assinatura Prime) chegam de Seus pagamentos: cada cobrança é um recibo com a descrição da Amazon e cada reembolso um recibo de reembolso, onde antes ficavam de fora. Um cartão que a Amazon nomeia pelo titular em vez da bandeira é enviado só com os quatro últimos dígitos, nunca com o nome. O registro conta cada caixa de aviso uma única vez."
+          }
+        },
+        {
           "version": "1.6.1",
           "summary": {
             "en": "Amazon’s sign-in page draws and signs you in within Il Conto’s own browser: the adapter names Amazon’s own file hosts (media-amazon.com and ssl-images-amazon.com, for its pages’ scripts, style sheets and pictures) and the sign-in page’s script that encrypts what you type (static.siege-amazon.com). They are Amazon’s own, never its ads or trackers; you approve them as you approve a domain.",
@@ -992,6 +1047,17 @@
         "pt": "Os pedidos da Amazon.it como recibos, item por item, com cada produto."
       },
       "changes": [
+        {
+          "version": "1.6.2",
+          "summary": {
+            "en": "Digital and subscription orders (their number starts with a letter, such as Prime membership) come in from Your Payments: each charge a receipt with Amazon’s label for it, and each refund a refund receipt, where before they were left out. A card Amazon names by its holder rather than its brand is sent by its last four digits only, never the name. Alert boxes are counted once each in the log.",
+            "fr": "Les commandes numériques et les abonnements (leur numéro commence par une lettre, comme l’abonnement Prime) viennent de Vos paiements : chaque débit est un reçu avec le libellé d’Amazon, chaque remboursement un reçu de remboursement, alors qu’ils étaient laissés de côté. Une carte qu’Amazon nomme par son titulaire plutôt que par sa marque n’est envoyée que par ses quatre derniers chiffres, jamais le nom. Le journal compte chaque encadré d’alerte une seule fois.",
+            "it": "Gli ordini digitali e gli abbonamenti (il loro numero inizia con una lettera, come l’abbonamento Prime) arrivano da I miei pagamenti: ogni addebito è una ricevuta con la descrizione di Amazon, ogni rimborso una ricevuta di rimborso, mentre prima venivano tralasciati. Una carta che Amazon indica con il nome del titolare anziché con il circuito viene inviata solo con le ultime quattro cifre, mai il nome. Il registro conta ogni riquadro di avviso una sola volta.",
+            "de": "Digitale Bestellungen und Abos (ihre Nummer beginnt mit einem Buchstaben, etwa die Prime-Mitgliedschaft) kommen aus „Meine Zahlungen“: jede Belastung ein Beleg mit Amazons Bezeichnung, jede Erstattung ein Erstattungsbeleg, wo sie bisher fehlten. Eine Karte, die Amazon mit dem Namen des Inhabers statt der Marke zeigt, wird nur mit ihren letzten vier Ziffern gesendet, nie mit dem Namen. Das Protokoll zählt jeden Hinweiskasten nur einmal.",
+            "es": "Los pedidos digitales y las suscripciones (su número empieza por una letra, como la suscripción Prime) llegan desde Tus pagos: cada cargo es un recibo con la descripción de Amazon y cada reembolso un recibo de reembolso, cuando antes se omitían. Una tarjeta que Amazon nombra por su titular en lugar de por su marca se envía solo con sus cuatro últimos dígitos, nunca con el nombre. El registro cuenta cada cuadro de aviso una sola vez.",
+            "pt": "Os pedidos digitais e as assinaturas (o número começa com uma letra, como a assinatura Prime) chegam de Seus pagamentos: cada cobrança é um recibo com a descrição da Amazon e cada reembolso um recibo de reembolso, onde antes ficavam de fora. Um cartão que a Amazon nomeia pelo titular em vez da bandeira é enviado só com os quatro últimos dígitos, nunca com o nome. O registro conta cada caixa de aviso uma única vez."
+          }
+        },
         {
           "version": "1.6.1",
           "summary": {

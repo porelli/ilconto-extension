@@ -61,7 +61,17 @@
 // digits only, each with the day it was charged (`paid_on`), and, for an
 // order charged in another currency (Amazon.com to a card in AUD), with what
 // the card was charged in it (`charged`); a refund there is no tender of the order as paid, and a
-// pending charge waits until it completes. Without that page (signed out
+// pending charge waits until it completes. A digital or subscription order
+// (its number a letter and two digits first, `D01-…`: Amazon.com.au's Prime
+// membership, live 2026-12-22) has its details on another page
+// (`/gp/css/order-details`), whose shape isn't known, so it isn't fetched:
+// its receipt is what Your Payments shows of it, its charges as an order's
+// tenders, dated the first one's day, its one line Amazon's label for it
+// ("AmznPrimeAU Membership", the line's block after its order's link), and
+// each of its refunds a refund receipt of its own (`return_of` the order's),
+// without items or taxes, which that page doesn't show. A payment method
+// Amazon names by its card holder ("<name> ****4444") rather than a brand is
+// "other", by its last four digits only: no name is ever sent. Without that page (signed out
 // there, or an answer that isn't a rate limit's) the receipts still come,
 // without their cards. Your Payments shows recent activity only: a page that
 // is Your Payments (its title or heading in the store's words, or its form)
@@ -92,7 +102,13 @@ const SITES = {
 const ID_PREFIX = "amazon_";
 /** An order's receipt id: its number with underscores (a dashed one would read as a card number). */
 const receiptId = (order) => `${ID_PREFIX}${order.replaceAll("-", "_")}`;
-const ORDER_LINK = /orderI[Dd]=(\d{3}-\d{7}-\d{7})/g;
+// An order number: three digits, or a letter and two digits for a digital or subscription order
+// (`D01-…`, Amazon.com.au's Prime membership on Your Payments, live 2026-12-22), then 7 and 7.
+const ORDER = "[A-Z0-9]\\d{2}-\\d{7}-\\d{7}";
+const ORDER_LINK = new RegExp(`orderI[Dd]=(${ORDER})`, "g");
+const ORDER_ID = new RegExp(`(?<![A-Za-z0-9])(${ORDER})`);
+/** Whether order `id` is a digital or subscription order (its number starts with a letter). */
+const digital = (id) => /^[A-Z]/.test(id);
 const PAGES = 50;
 // Your Payments, 20 charges a page: at most this many pages a run.
 const PAYMENTS = "/cpe/yourpayments/transactions";
@@ -414,28 +430,34 @@ function isPayments(doc, site) {
 
 const PENDING = /^(pending|en attente|en cours|in sospeso|in attesa|in elaborazione|ausstehend|in bearbeitung)/i;
 const NEXT_PAGE = "input[name^='ppw-widgetEvent:DefaultNextPageNavigationEvent']";
+// Each a whole word: a name that holds one ("Visakh") is no brand.
 const BRANDS = [
-  [/visa/i, "VISA"], [/master\s*card/i, "MASTERCARD"], [/american express|amex/i, "AMEX"], [/discover/i, "DISCOVER"],
-  [/jcb/i, "JCB"], [/diners/i, "DINERS"], [/interac/i, "INTERAC"], [/union\s*pay/i, "UNIONPAY"],
+  [/\bvisa\b/i, "VISA"], [/\bmaster\s*card\b/i, "MASTERCARD"], [/\bamerican express\b|\bamex\b/i, "AMEX"], [/\bdiscover\b/i, "DISCOVER"],
+  [/\bjcb\b/i, "JCB"], [/\bdiners\b/i, "DINERS"], [/\binterac\b/i, "INTERAC"], [/\bunion\s*pay\b/i, "UNIONPAY"],
 ];
 
 /**
  * How a charge of Your Payments paid, from its method ("Visa ****4444",
  * "Amazon.ca Gift Card"): a card by its brand and last four digits; a gift
- * card or points; else another method, by its name.
+ * card or points; else another method, by its last four digits only. The
+ * label of a card Amazon names by its holder ("<name> ****4444", live on
+ * Amazon.com.au, 2026-12-22) is no brand: no word of it is ever sent.
  */
 function methodOf(text) {
   if (TENDER.test(text)) return { method: "gift_card", card_brand: null, card_last4: null };
   const last4 = /\*+\s*(\d{4})(?!\d)/.exec(text)?.[1] ?? null;
   const brand = BRANDS.find(([re]) => re.test(text))?.[1];
   if (brand) return { method: "card", card_brand: brand, card_last4: last4 };
-  return { method: "other", card_brand: clip(words(text.replace(/\*+\s*\d{4}(?!\d)/, ""))?.toUpperCase() ?? null, 50), card_last4: last4 };
+  return { method: "other", card_brand: null, card_last4: last4 };
 }
 
 /**
  * The completed charges of one Your Payments page `doc`, newest first, added
- * to `charges` (by order number: `{ date, how, cents, refund }`). Answers
- * whether the page reached a day before `since`, where the reading stops.
+ * to `charges` (by order number: `{ date, how, cents, refund, label }`).
+ * A digital or subscription order's charge has a block of its own after its
+ * order's link, Amazon's label for what it is ("AmznPrimeAU Membership"):
+ * its `label` (null for any other order). Answers whether the page reached a
+ * day before `since`, where the reading stops.
  */
 function readCharges(doc, since, charges, tally) {
   let pending = false;
@@ -453,13 +475,15 @@ function readCharges(doc, since, charges, tally) {
       const how = textOf(cols[0]);
       const amount = cols.length > 1 ? amountOf(textOf(cols[cols.length - 1])) : null;
       const link = el.querySelector("a[href]");
-      const id = /(\d{3}-\d{7}-\d{7})/.exec(`${link?.getAttribute("href") ?? ""} ${textOf(link) ?? ""}`)?.[1];
+      const id = ORDER_ID.exec(`${link?.getAttribute("href") ?? ""} ${textOf(link) ?? ""}`)?.[1];
       if (date === null || how === null || amount === null || !id) {
         tally.unread++;
         continue;
       }
+      // The label's block: the line's first block after its method and amount without a link.
+      const label = digital(id) ? textOf([...el.children].find((block) => block.matches(".a-section") && !block.querySelector("a[href]"))) : null;
       if (!charges.has(id)) charges.set(id, []);
-      charges.get(id).push({ date, how: methodOf(how), cents: Math.abs(amount), refund: amount > 0 || /^\W*(refund|rembours|rimborso|erstattung)/i.test(textOf(link)) });
+      charges.get(id).push({ date, how: methodOf(how), cents: Math.abs(amount), refund: amount > 0 || /^\W*(refund|rembours|rimborso|erstattung)/i.test(textOf(link)), label });
     }
   }
   return false;
@@ -513,6 +537,65 @@ function withCharges(receipt, charges, odd, converted) {
   } else if (onCards.reduce((s, c) => s + c.cents, 0) !== cents(receipt.amount_charged)) {
     odd.offCharged++;
   }
+}
+
+// A digital or subscription order's line when Your Payments shows no label for it.
+const UNLABELLED = "Digital or subscription order";
+
+/**
+ * The receipts of digital or subscription order `id` from its `charges` in
+ * Your Payments (newest first), as that page shows them: its details page
+ * (`/gp/css/order-details`, whose shape isn't known) isn't read. Its charges
+ * are one receipt, dated the oldest one's day, its one line Amazon's label
+ * for it, each charge a tender as an order's (`withCharges`); each refund a
+ * receipt of its own on its day, `return_of` the order's, its one line a
+ * return. No item code, tax or detail: Your Payments shows none. Counted in
+ * `odd`: `digital` (charges and refunds), `digitalRefunds`, `unlabelled`.
+ */
+function digitalReceipts(id, charges, site, odd) {
+  const label = charges.find((c) => c.label !== null)?.label ?? null;
+  if (label === null) odd.unlabelled++;
+  const description = clip(label ?? UNLABELLED, 500);
+  const url = `${site.origin}/gp/css/order-details?orderID=${id.replaceAll("-", "%2D")}`;
+  const of = (rid, date, sign, total, charged, returnOf) => ({
+    id: rid,
+    kind: "online",
+    date,
+    time: null,
+    merchant: site.merchant,
+    store_id: null,
+    store_name: null,
+    store_address: null,
+    currency: site.currency,
+    lines: [{ line_no: 1, kind: sign > 0 ? "item" : "return", item_code: null, description, quantity: null, unit_price: null, amount: money(sign * total), tax_codes: [] }],
+    subtotal: money(sign * total),
+    taxes: [],
+    total: money(sign * total),
+    amount_charged: money(sign * charged),
+    tenders: [],
+    return_of: returnOf,
+    url,
+  });
+  const onCard = (list) => list.filter((c) => c.how.method !== "gift_card").reduce((s, c) => s + c.cents, 0);
+  const out = [];
+  const paid = charges.filter((c) => !c.refund);
+  if (paid.length > 0) {
+    const receipt = of(receiptId(id), paid[paid.length - 1].date, 1, paid.reduce((s, c) => s + c.cents, 0), onCard(paid), null);
+    withCharges(receipt, paid, odd, undefined);
+    out.push(receipt);
+  }
+  // Each refund on its day, oldest first: a second one that day is `_2`, and so on.
+  const days = new Map();
+  for (const c of charges.filter((x) => x.refund).reverse()) {
+    const n = (days.get(c.date) ?? 0) + 1;
+    days.set(c.date, n);
+    const refund = of(`${receiptId(id)}_refund_${c.date.replaceAll("-", "")}${n > 1 ? `_${n}` : ""}`, c.date, -1, c.cents, onCard([c]), receiptId(id));
+    refund.tenders.push({ ...c.how, amount: money(-c.cents), ...(CHARGED_ON.has(c.how.method) ? { paid_on: c.date } : {}) });
+    out.push(refund);
+    odd.digitalRefunds++;
+  }
+  odd.digital += charges.length;
+  return out;
 }
 
 /**
@@ -680,15 +763,25 @@ const HIDDEN = ".aok-hidden, .a-hidden, [hidden], [style*='display:none'], [styl
 const HEADING = 60;
 const HEADINGS = 3;
 
+const ALERT_BOXES = ALERTS.map((k) => `.a-alert-${k}`).join(", ");
+
 /**
- * The alert boxes `doc` shows (not hidden), by kind, and the headings of
- * its error boxes in Amazon's own words, each once, digits dropped and cut
- * short (they say what went wrong, never whose), added to `headings`.
+ * The alert boxes of `kind` in `doc`, each once: an element of that kind
+ * inside another alert box is part of it, not a box of its own (Amazon.com.au
+ * nests them: a page's boxes counted 4, 8 and 4 times over, live 2026-12-22).
+ */
+const boxesOf = (doc, kind) => [...doc.querySelectorAll(`.a-alert-${kind}`)].filter((box) => !box.parentElement?.closest(ALERT_BOXES));
+
+/**
+ * The alert boxes `doc` shows (not hidden), by kind, each once (`boxesOf`),
+ * and the headings of its error boxes in Amazon's own words, each once,
+ * digits dropped and cut short (they say what went wrong, never whose),
+ * added to `headings`.
  */
 function alertsOf(doc, headings = []) {
   const shown = { error: 0, warning: 0, info: 0 };
   for (const kind of ALERTS) {
-    for (const box of doc.querySelectorAll(`.a-alert-${kind}`)) {
+    for (const box of boxesOf(doc, kind)) {
       if (box.closest(HIDDEN)) continue;
       shown[kind]++;
       const heading = kind === "error" ? clip(words(textOf(box.querySelector(".a-alert-heading"))?.replace(/\d/g, "")), HEADING) : null;
@@ -718,7 +811,7 @@ function tallyList(shape, answer) {
   shape.orderLinks += [...html.matchAll(ORDER_LINK)].length;
   shape.links += doc.querySelectorAll("a[href]").length;
   if (doc.querySelector("select[name='timeFilter'], #time-filter")) shape.filter++;
-  for (const kind of ALERTS) shape.alerts[kind] += doc.querySelectorAll(`.a-alert-${kind}`).length;
+  for (const kind of ALERTS) shape.alerts[kind] += boxesOf(doc, kind).length;
   const { shown } = alertsOf(doc, shape.headings);
   for (const kind of ALERTS) shape.shown[kind] += shown[kind];
   shape.slots += cards.filter((card) => card.hasAttribute("data-csa-c-slot-id")).length;
@@ -842,7 +935,7 @@ defineAdapter(async (ctx) => {
   let early = 0;
   // The details pages that showed an error box, and its headings.
   const noticed = { pages: 0, headings: [] };
-  const odd = { unread: 0, cancelled: 0, refunded: 0, converted: 0, unconverted: 0, shared: 0, uneven: 0, unplaced: 0, refunds: 0, offCharged: 0, chargeless: 0, summed: 0, returnable: 0, returnOff: 0, departments: 0, departmentless: 0, departmentsLeft: 0, departmentsStopped: null, departmentsKnown: 0 };
+  const odd = { digital: 0, digitalRefunds: 0, unlabelled: 0, unread: 0, cancelled: 0, refunded: 0, converted: 0, unconverted: 0, shared: 0, uneven: 0, unplaced: 0, refunds: 0, offCharged: 0, chargeless: 0, summed: 0, returnable: 0, returnOff: 0, departments: 0, departmentless: 0, departmentsLeft: 0, departmentsStopped: null, departmentsKnown: 0 };
   // What Il Conto already has of this store (the manifest's `known`, Il Conto's ADR-1283): an order whose
   // receipt it has complete isn't read again, nor the product page of an item whose department it has.
   // A run for files, or without an Il Conto, knows nothing: every page is read.
@@ -856,8 +949,12 @@ defineAdapter(async (ctx) => {
   // A fetched details page that came without its date, items or summary: it, and every one after it, opened in the tab.
   let opening = false;
   let opened = 0;
-  for (const [i, id] of ids.entries()) {
-    ctx.progress({ message: `${site.merchant}: orders`, done: i, total: ids.length });
+  // A digital or subscription order's details are another page (`/gp/css/order-details`, whose shape
+  // isn't known): never fetched, its receipt is what Your Payments shows of it.
+  const listedDigital = ids.filter(digital);
+  const retail = ids.filter((id) => !digital(id));
+  for (const [i, id] of retail.entries()) {
+    ctx.progress({ message: `${site.merchant}: orders`, done: i, total: retail.length });
     if (cutoff && listed.has(id) && listed.get(id) < cutoff) {
       early++;
       continue;
@@ -883,7 +980,7 @@ defineAdapter(async (ctx) => {
       return;
     }
     if (answer.busy) {
-      ctx.log(`${site.merchant}: order ${i + 1} of ${ids.length}'s details answered ${answer.busy}: the ${orders.length} orders read before it are left out`);
+      ctx.log(`${site.merchant}: order ${i + 1} of ${retail.length}'s details answered ${answer.busy}: the ${orders.length} orders read before it are left out`);
       ctx.status("failed", { reason: busy(site) });
       return;
     }
@@ -892,7 +989,7 @@ defineAdapter(async (ctx) => {
     const order = answer.doc ? receiptOf(id, answer.doc, odd, site) : null;
     if (order === null) {
       missed++;
-      ctx.log(`${site.merchant}: order ${i + 1} of ${ids.length} couldn't be read (HTTP ${answer.status}): left out`);
+      ctx.log(`${site.merchant}: order ${i + 1} of ${retail.length} couldn't be read (HTTP ${answer.status}): left out`);
       continue;
     }
     if (since && order.receipt.date < since) {
@@ -901,7 +998,7 @@ defineAdapter(async (ctx) => {
     }
     orders.push({ id, receipt: order.receipt, converted: order.converted });
   }
-  ctx.progress({ message: `${site.merchant}: orders`, done: ids.length, total: ids.length });
+  ctx.progress({ message: `${site.merchant}: orders`, done: retail.length, total: retail.length });
 
   // Your Payments, newest first, until a day before `since`: each order's charges.
   const charges = new Map();
@@ -948,9 +1045,11 @@ defineAdapter(async (ctx) => {
 
   // Lists with no order while Your Payments charged some since the day asked: the lists aren't
   // what they were (another page, an error box), never an empty run.
-  if (ids.length === 0 && charges.size > 0) {
+  // A digital or subscription order's charges are no sign of either: such orders may not be on the lists.
+  const charged = [...charges].filter(([id]) => !digital(id));
+  if (retail.length === 0 && charged.length > 0) {
     ctx.log(`${site.merchant}: the order lists answered ${describeList(shape)}`);
-    ctx.status("site_changed", { reason: `${site.merchant}'s order list showed no order, while Your Payments has ${[...charges.values()].reduce((s, l) => s + l.length, 0)} charges of ${charges.size} orders since the day asked: the list changed, or Amazon answered it without its orders` });
+    ctx.status("site_changed", { reason: `${site.merchant}'s order list showed no order, while Your Payments has ${charged.reduce((s, [, l]) => s + l.length, 0)} charges of ${charged.length} orders since the day asked: the list changed, or Amazon answered it without its orders` });
     return;
   }
 
@@ -962,6 +1061,9 @@ defineAdapter(async (ctx) => {
     withReturns(receipt, returnable.get(id), odd);
     receipts.push(receipt);
   }
+  // The digital or subscription orders' charges, as Your Payments shows them.
+  for (const [id, list] of charges) if (digital(id)) receipts.push(...digitalReceipts(id, list, site, odd));
+  const unpaid = listedDigital.filter((id) => !charges.has(id)).length;
   // Last, each item's department from its product page: a limit here costs only departments.
   if (receipts.length) {
     ctx.progress({ message: `${site.merchant}: product pages` });
@@ -991,13 +1093,16 @@ defineAdapter(async (ctx) => {
   if (odd.returnOff) ctx.log(`${site.merchant}: ${odd.returnOff} items' return day, as their order list says it, is before their order or years after it: left out`);
   if (odd.summed) ctx.log(`${site.merchant}: ${odd.summed} orders had more charges than a receipt holds: each card's charges are summed into one tender`);
   const read = new Set(receipts.map((r) => r.id));
-  const others = [...charges].filter(([id]) => !read.has(receiptId(id)) && !had.has(id)).reduce((s, [, list]) => s + list.length, 0);
+  const others = charged.filter(([id]) => !read.has(receiptId(id)) && !had.has(id)).reduce((s, [, list]) => s + list.length, 0);
   if (others) ctx.log(`${site.merchant}: ${others} charges in Your Payments are of orders not read here: left out`);
   if (tally.pending) ctx.log(`${site.merchant}: ${tally.pending} charges in Your Payments are pending: left out until they complete`);
   if (tally.unread) ctx.log(`${site.merchant}: ${tally.unread} charges in Your Payments couldn't be read: left out`);
+  if (odd.digital) ctx.log(`${site.merchant}: ${odd.digital} digital/subscription charges sent from Your Payments (${odd.digitalRefunds} of them refunds, each a refund receipt of its order): their order's details page isn't read, so each receipt is Amazon's label for it as its one line, without its items or taxes`);
+  if (odd.unlabelled) ctx.log(`${site.merchant}: ${odd.unlabelled} digital/subscription orders had no label in Your Payments: their line says "${UNLABELLED}"`);
+  if (unpaid) ctx.log(`${site.merchant}: ${unpaid} digital/subscription orders in the order lists had no charge in Your Payments: left out (their details page isn't read)`);
   if (early) ctx.log(`${site.merchant}: ${early} orders were placed before the day asked: left out`);
   receipts.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
   if (receipts.length) await ctx.output.receipts(receipts);
   if (unlinked) ctx.log(`${site.merchant}: ${unlinked} order cards had no order link: their orders are left out`);
-  if (missed || unlinked) ctx.status("partial", { reason: `${missed + unlinked} of ${ids.length + unlinked} ${site.merchant} orders couldn't be read` });
+  if (missed || unlinked) ctx.status("partial", { reason: `${missed + unlinked} of ${retail.length + unlinked} ${site.merchant} orders couldn't be read` });
 });
