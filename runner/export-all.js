@@ -701,9 +701,14 @@
         parts.push(I18n.list(rows, 'run_list_comma'));
       }
     }
-    if (sent.balances) parts.push(I18n.coded('run_sent_balances', { n: sent.balances }));
-    // A balance Il Conto refused (a holdings snapshot in another currency than its account's, ...), with its codes.
-    if (sent.balances_refused) parts.push(I18n.coded('run_sent_balances_refused', { n: sent.balances_refused, which: (sent.balance_codes || []).join(', ') }));
+    // The balances sent, and what Il Conto did with them: kept, riding the review, refused (a holdings snapshot
+    // in another currency than its account's, ...) with its codes.
+    if (sent.balances_sent) {
+      const of = [I18n.coded('run_sent_balances_kept', { n: sent.balances })];
+      if (sent.balances_review) of.push(I18n.coded('run_sent_balances_review', { n: sent.balances_review }));
+      if (sent.balances_refused) of.push(I18n.coded('run_sent_balances_refused', { n: sent.balances_refused, which: sent.balance_codes.join(', ') }));
+      parts.push(I18n.coded('run_sent_balances', { n: sent.balances_sent, parts: I18n.list(of, 'run_list_comma') }));
+    }
     if (sent.grants) {
       parts.push(sent.grants.unmapped_accounts
         ? I18n.coded('run_sent_grants_unmapped', { added: sent.grants.grants_added, updated: sent.grants.grants_updated, unmapped: sent.grants.unmapped_accounts })
@@ -1367,7 +1372,7 @@
       // Claims only to a server that takes them (ADR-1393): else nothing goes, and the run waits to be sent again.
       const { claims = [] } = report.outputs;
       if (claims.length > 0 && !takes.includes(CAPABILITIES.claims)) throw new ExportError('claims_not_taken', I18n.coded('error_claims_not_taken', { n: claims.length }));
-      const sent = { records: null, balances: 0, refused: [], review_run_ids: [], run_ids: [], source_run_ids: [], grants: null, receipts: null, network: network === null ? 'none' : null, review_path: null };
+      const sent = { records: null, balances_sent: 0, balances: 0, balances_review: 0, balances_refused: 0, balance_codes: [], refused: [], review_run_ids: [], run_ids: [], source_run_ids: [], grants: null, receipts: null, network: network === null ? 'none' : null, review_path: null };
       /** A review path Il Conto answered: kept when it says more than the one kept (pathRank). */
       const at = (p) => {
         if (typeof p === 'string' && (sent.review_path === null || pathRank(p) < pathRank(sent.review_path))) sent.review_path = p;
@@ -1423,15 +1428,20 @@
           for (const code of counts.waiting_because || []) {
             if (!sent.records.waiting_because.includes(code)) sent.records.waiting_because.push(code);
           }
-          // Balances of mapped accounts ride the run; the others are kept at once,
-          // or refused (said with Il Conto's codes, apart from the records').
-          const unkept = answer.balances.results.filter((b) => b.status !== 'kept');
+          // What became of each balance (Il Conto's ADR-1051 as built 2026-12-22, one result each): kept now,
+          // riding the run that waits for review, or refused (said with Il Conto's codes, apart from the
+          // records'). An older Il Conto answers only those of accounts nobody mapped and those it refused:
+          // the others rode the run, counted kept.
+          const { results } = answer.balances;
+          const unkept = results.filter((b) => b.status !== 'kept');
+          const review = unkept.filter((b) => b.status === 'review');
+          const refusals = unkept.filter((b) => b.status === 'invalid' || b.status === 'forbidden');
+          sent.balances_sent += batch.balances.length;
           sent.balances += batch.balances.length - unkept.length;
+          sent.balances_review += review.length;
+          sent.balances_refused += refusals.length;
           refused(answer.results, sent.refused);
-          if (unkept.length > 0) {
-            sent.balances_refused = (sent.balances_refused || 0) + unkept.length;
-            refused(unkept, (sent.balance_codes ||= []));
-          }
+          refused(refusals, sent.balance_codes);
           if (answer.review_run_id) sent.review_run_ids.push(answer.review_run_id);
           if (answer.run_id) sent.run_ids.push(answer.run_id);
         }

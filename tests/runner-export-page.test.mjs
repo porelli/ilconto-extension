@@ -1298,7 +1298,7 @@ test("the background's coded lines (a run's detail, what Il Conto did, why it wa
   const coded = {
     key: 'bundled:example.example-store', name: 'Example Store', status: 'failed', reason: 'import_failed', read: true, files: 0, send_code: 'signed_out',
     detail: [I18n.coded('run_needs_update'), I18n.coded('run_adapter_said', { text: 'odd' })],
-    sent_line: I18n.coded('run_sent', { parts: I18n.list([I18n.coded('run_sent_balances', { n: 2 })], 'run_list_semicolon') }),
+    sent_line: I18n.coded('run_sent', { parts: I18n.list([I18n.coded('run_sent_balances', { n: 2, parts: I18n.list([I18n.coded('run_sent_balances_kept', { n: 2 })], 'run_list_comma') })], 'run_list_semicolon') }),
     send_error: I18n.coded('error_server_signed_out'),
     notice: I18n.list([I18n.coded('run_notice_tried', { hosts: 'evil.example' })]),
   };

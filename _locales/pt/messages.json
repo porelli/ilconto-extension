@@ -5142,7 +5142,18 @@
     }
   },
   "run_sent_balances": {
-    "message": "$n$ saldos guardados",
+    "message": "$n$ saldos enviados: $parts$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "parts": {
+        "content": "$2"
+      }
+    }
+  },
+  "run_sent_balances_kept": {
+    "message": "$n$ guardados",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -5150,13 +5161,21 @@
     }
   },
   "run_sent_balances_refused": {
-    "message": "$n$ saldos recusados ($which$)",
+    "message": "$n$ recusados ($which$)",
     "placeholders": {
       "n": {
         "content": "$1"
       },
       "which": {
         "content": "$2"
+      }
+    }
+  },
+  "run_sent_balances_review": {
+    "message": "$n$ aguardando revisão",
+    "placeholders": {
+      "n": {
+        "content": "$1"
       }
     }
   },

@@ -5142,7 +5142,18 @@
     }
   },
   "run_sent_balances": {
-    "message": "$n$ soldes gardés",
+    "message": "$n$ soldes envoyés : $parts$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "parts": {
+        "content": "$2"
+      }
+    }
+  },
+  "run_sent_balances_kept": {
+    "message": "$n$ gardés",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -5150,13 +5161,21 @@
     }
   },
   "run_sent_balances_refused": {
-    "message": "$n$ soldes refusés ($which$)",
+    "message": "$n$ refusés ($which$)",
     "placeholders": {
       "n": {
         "content": "$1"
       },
       "which": {
         "content": "$2"
+      }
+    }
+  },
+  "run_sent_balances_review": {
+    "message": "$n$ en attente d’examen",
+    "placeholders": {
+      "n": {
+        "content": "$1"
       }
     }
   },

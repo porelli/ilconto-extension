@@ -96,7 +96,10 @@ adapter's kind, id and version) that is the extension's to send or save.
    Statements and other downloaded files aren't sent (no import route takes an adapter's
    files yet); they are saved. What Il Conto did is said per source: rows to review, waiting
    for their account to be mapped, added, already there, refused (with Il Conto's codes),
-   balances kept, grants and receipts added or updated. A connection that stopped (signed out,
+   the balances sent and what became of each (kept, waiting with the run for review, or
+   refused with Il Conto's codes, from the one result per balance Il Conto answers since
+   its 8a0526e1a; an older Il Conto's balances that rode the run count as kept), grants and
+   receipts added or updated. A connection that stopped (signed out,
    not connected, no permission) stops sending for the sources after it, whose files stay.
 6. **Save files** (`runner/formats.js`, saved from the export page, which has the downloads):
    the bank CSV (Il Conto's extension CSV) for transactions, the investment CSV (ADR-0857,

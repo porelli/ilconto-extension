@@ -5142,7 +5142,18 @@
     }
   },
   "run_sent_balances": {
-    "message": "$n$ saldi conservati",
+    "message": "$n$ saldi inviati: $parts$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "parts": {
+        "content": "$2"
+      }
+    }
+  },
+  "run_sent_balances_kept": {
+    "message": "$n$ conservati",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -5150,13 +5161,21 @@
     }
   },
   "run_sent_balances_refused": {
-    "message": "$n$ saldi rifiutati ($which$)",
+    "message": "$n$ rifiutati ($which$)",
     "placeholders": {
       "n": {
         "content": "$1"
       },
       "which": {
         "content": "$2"
+      }
+    }
+  },
+  "run_sent_balances_review": {
+    "message": "$n$ in attesa di revisione",
+    "placeholders": {
+      "n": {
+        "content": "$1"
       }
     }
   },

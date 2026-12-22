@@ -241,15 +241,17 @@ test('the day a run starts from, the default page, what a report says', () => {
   assert.equal(en(exporter.sentLine({ records: null, balances: 0, grants: null, receipts: null })), 'Nothing to send.');
   const records = (r) => ({ new: 0, duplicates: 0, refused: 0, unmapped: 0, waiting: 0, waiting_because: [], ...r });
   assert.equal(
-    en(exporter.sentLine({ records: records({ new: 1, duplicates: 791, unmapped: 3, refused: 1 }), balances: 2, grants: { grants_added: 1, grants_updated: 2, unmapped_accounts: 0 }, receipts: { added: 1, updated: 0, unchanged: 3 } })),
-    'Sent to Il Conto: 1 new, 791 already imported, 0 waiting for review, 3 need an account in Il Conto, 1 refused; 2 balances kept; grants: 1 added, 2 updated; receipts: 1 added, 0 updated, 3 unchanged.',
+    en(exporter.sentLine({ records: records({ new: 1, duplicates: 791, unmapped: 3, refused: 1 }), balances_sent: 2, balances: 2, grants: { grants_added: 1, grants_updated: 2, unmapped_accounts: 0 }, receipts: { added: 1, updated: 0, unchanged: 3 } })),
+    'Sent to Il Conto: 1 new, 791 already imported, 0 waiting for review, 3 need an account in Il Conto, 1 refused; 2 balances sent: 2 kept; grants: 1 added, 2 updated; receipts: 1 added, 0 updated, 3 unchanged.',
   );
   assert.equal(en(exporter.sentLine({ records: records({}), balances: 0 })), 'Nothing to send.');
-  // Balances Il Conto refused are said with its codes, apart from the records' (the operator's Morgan Stanley run of 2026-12-22).
+  // The balances sent, and what became of them: kept, riding the review, refused with Il Conto's codes, apart from
+  // the records' (the operator's Morgan Stanley run of 2026-12-22).
   assert.equal(
-    en(exporter.sentLine({ records: records({ duplicates: 9 }), refused: [], balances: 1, balances_refused: 2, balance_codes: ['currency_mismatch', 'forbidden'] })),
-    'Sent to Il Conto: 0 new, 9 already imported, 0 waiting for review; 1 balances kept; 2 balances refused (currency_mismatch, forbidden).',
+    en(exporter.sentLine({ records: records({ duplicates: 9 }), refused: [], balances_sent: 6, balances: 1, balances_review: 3, balances_refused: 2, balance_codes: ['currency_mismatch', 'forbidden'] })),
+    'Sent to Il Conto: 0 new, 9 already imported, 0 waiting for review; 6 balances sent: 1 kept, 3 waiting for review, 2 refused (currency_mismatch, forbidden).',
   );
+  assert.equal(en(exporter.sentLine({ records: null, balances_sent: 1, balances: 0, balances_review: 0, balances_refused: 0 })), 'Sent to Il Conto: 1 balances sent: 0 kept.');
   // Rows Il Conto attached to lines already there are matched, not new; the lines they filled in, said.
   assert.equal(
     en(exporter.sentLine({ records: records({ new: 0, matched: 20, duplicates: 4, filled_in: 4 }), balances: 0 })),
@@ -393,11 +395,11 @@ test('Export all to Il Conto and files: every source in turn, its data sent with
   // Under the source Il Conto's own runners give the adapter's rows.
   assert.ok([...batches[0].records, ...batches[0].balances].every((r) => r.source === 'plugin_example_example-bank'));
   assert.deepEqual(broker.sent.review_run_ids, []);
-  assert.equal(broker.sent.balances, 2, 'one of three balances refused');
+  assert.deepEqual([broker.sent.balances_sent, broker.sent.balances, broker.sent.balances_review], [3, 2, 0], 'one of three balances refused');
   assert.deepEqual(broker.sent.refused, [], 'no record refused');
   assert.equal(broker.sent.balances_refused, 1);
   assert.deepEqual(broker.sent.balance_codes, ['invalid'], 'what Il Conto refused, by its code');
-  assert.match(en(broker.sent_line), /; 2 balances kept; 1 balances refused \(invalid\);/);
+  assert.match(en(broker.sent_line), /; 3 balances sent: 2 kept, 1 refused \(invalid\);/);
   // Grants, then receipts, each with the adapter's provenance under its run source.
   const grants = w.sent.find((s) => s[0] === 'grants')[1];
   assert.equal(grants.rows.length, 4);
@@ -999,6 +1001,27 @@ test("a recipe's rows go as unreviewed, whatever its entry says of itself", asyn
     const [[, batch]] = w.sent;
     assert.deepEqual(batch.provenance, { adapter_id: 'recipe.bank.example', adapter_name: 'Recipe Bank', adapter_version: '2.0.0', review: 'unreviewed' });
   }
+});
+
+test("each balance's outcome as Il Conto answers it (kept, riding the review, refused with its code); an older Il Conto's answer counted as before", async () => {
+  const bank = async (answer) => {
+    const w = world({ server: { reviewBatch: async (batch) => ({ accepted: false, summary: { held: batch.records.length }, results: [], balances: answer(batch), review_run_id: 'run-r', run_id: null }) } });
+    await withSources(w, ['example.example-bank']);
+    await w.exporter.start({ keys: ['bundled:example.example-bank'], ilconto: true });
+    await w.exporter.settled();
+    const [result] = w.exporter.state().results;
+    const { balances_sent: sent, balances: kept, balances_review: review, balances_refused: refused, balance_codes: codes } = result.sent;
+    return [{ sent, kept, review, refused, codes }, en(result.sent_line)];
+  };
+  // Today's Il Conto: one result per balance (its 8a0526e1a).
+  const statuses = [['kept'], ['review'], ['review'], ['invalid', 'bad_position'], ['forbidden']];
+  const [today, line] = await bank((batch) => ({ kept: 1, results: batch.balances.map((_, index) => ({ index, status: statuses[index][0], ...(statuses[index][1] ? { code: statuses[index][1] } : {}) })) }));
+  assert.deepEqual(today, { sent: 5, kept: 1, review: 2, refused: 2, codes: ['bad_position', 'forbidden'] });
+  assert.match(line, /; 5 balances sent: 1 kept, 2 waiting for review, 2 refused \(bad_position, forbidden\)\.$/);
+  // An older one answered only the balances it kept at once or refused: the rest rode the run, counted kept.
+  const [older, was] = await bank(() => ({ kept: 0, results: [{ index: 3, status: 'invalid', code: 'currency_mismatch' }] }));
+  assert.deepEqual(older, { sent: 5, kept: 4, review: 0, refused: 1, codes: ['currency_mismatch'] });
+  assert.match(was, /; 5 balances sent: 4 kept, 1 refused \(currency_mismatch\)\.$/);
 });
 
 test("the page's saved files and the background's run end, at once, never drop each other's change to the sources list", async () => {
