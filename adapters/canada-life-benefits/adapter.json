@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "id": "ilconto.canada-life-benefits",
   "name": "Canada Life benefits",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [{ "name": "Canada Life", "domain": "canadalife.com" }],

@@ -37,12 +37,18 @@
 // of 15, and answers the whole history (the run's first day is applied
 // here); past its end, `{}`. Each of its rows is one service line, `count`
 // the claims on the page; a claim is its payment (`uniqueIndex`, one
-// payment covers several claims) and its day of service. Codes are numeric
-// strings ("1" the member). Still unknown: getInProgressClaimList's params
-// and items (read best-effort, by the processed list's field names only),
-// and whether a row's totals are its claim's or its own line's (a claim's
-// amounts are its lines', and the run logs which the totals matched). Each
-// run logs the field names of what the page's own calls send, never values.
+// payment covers several claims) and its day of service. Every row of a
+// claim repeats the claim's totals (all 9 claims of several rows): its
+// totalPaid is the sum of its services' paid, while a row's own `paid` is its
+// line's only sometimes, so a claim's totals are read once, of the claim,
+// never summed over its rows nor taken of a row's own amounts. Codes are
+// numeric strings: relationToCustomerCode "6" (its text "Member") is the plan
+// member and "1" the spouse (confirmed with the user, 2026-12-22; 1.0.1 had
+// "1" as the member); paymentMethodCode "5" and "7" name no method Il Conto
+// has (sent without one). Still unknown: getInProgressClaimList's params and
+// items (read best-effort, by the processed list's field names only). Each
+// run logs the field names of what the page's own calls send, never values,
+// and once the codes it read, by how many claims.
 
 /* global window, location, XMLHttpRequest, setTimeout -- page code only: claimsSession runs in the page (ctx.page.run) */
 
@@ -79,13 +85,13 @@ const CLAIM_FIELDS = new Set([
   "paymentStatusCode", "services", "totalOtherPaidAmount",
 ]);
 
-/** Whose claim, by Canada Life's relation code (a code only, never a name): "1" is the member, seen live. */
-const RELATIONS = new Map([
-  ["1", "self"],
-  ...["E", "EE", "EMP", "EMPLOYEE", "M", "MBR", "MEM", "MEMBER", "PM", "PLANMEMBER", "SELF", "SUB", "SUBSCRIBER"].map((c) => [c, "self"]),
-  ...["S", "SP", "SPS", "SPOUSE"].map((c) => [c, "spouse"]),
-  ...["C", "CH", "CHILD", "D", "DEP", "DEPENDANT", "DEPENDENT"].map((c) => [c, "child"]),
-]);
+/**
+ * Whose claim, by Canada Life's relation code (the user, 2026-12-22): "6",
+ * whose text is "Member", the plan member; "1" the spouse. Any other code is
+ * "other". The text is read only to tell "Member", never sent.
+ */
+const RELATIONS = new Map([["6", "self"], ["1", "spouse"]]);
+const MEMBER = /^member$/i;
 const METHODS = new Map([
   ...["D", "DD", "DEP", "DEPOSIT", "DIRECTDEPOSIT", "EFT"].map((c) => [c, "deposit"]),
   ...["C", "CHQ", "CHEQUE", "CHECK", "CK"].map((c) => [c, "cheque"]),
@@ -298,16 +304,22 @@ function claimsOf(rows) {
   return claims;
 }
 
-/**
- * The share of a row's payment that went to the member: its
- * totalPaidToPatient against its totalPaid (the same share whether they are
- * its claim's totals or its own line's), never by the payee's code; null
- * when they don't say.
- */
-function shareOf(row) {
-  const paid = cents(row.totalPaid ?? row.paid);
-  const toMember = cents(row.totalPaidToPatient);
-  return paid === null || toMember === null || paid <= 0 ? null : toMember / paid;
+/** Whose claim a row is (RELATIONS), and its relation code as read ("none" without one). */
+function relationOf(row) {
+  const relationCode = code(row.relationToCustomerCode) || "none";
+  const relation = MEMBER.test(text(row.relationToCustomer, 100) ?? "") ? "self" : RELATIONS.get(relationCode) ?? "other";
+  return { relation, relationCode };
+}
+
+/** The claim's totals each of its rows carries, the fields read of its first row. */
+const TOTALS = ["totalSubmittedAmount", "totalEligibleAmount", "totalDeductibleAmount", "totalPaid", "totalPaidToPatient"];
+/** Whether a claim's rows all repeat its first row's totals (each row of one carries its claim's, seen live). */
+const repeated = (rows) => rows.every((r) => TOTALS.every((f) => cents(r[f]) === cents(rows[0][f])));
+
+/** Counts `code` read as `as` in `codes` (a map of "code as" to claims). */
+function noted(codes, kind, value, as) {
+  const key = `${kind}\u0000${value}\u0000${as}`;
+  codes.set(key, (codes.get(key) ?? 0) + 1);
 }
 
 /** The provider's name: the claim's `name` when it names neither the patient nor a drug or service. */
@@ -323,26 +335,14 @@ function providerOf(rows) {
 const sumOf = (values) => (values.some((c) => c !== null) ? values.reduce((a, c) => a + (c ?? 0), 0) : null);
 
 /**
- * Whether a claim's rows carry their claim's totals or their own line's:
- * `claim`, `line` or `neither`, by what they say was submitted; null for a
- * claim of one row, where both are the same.
- */
-function totalsOf(rows, lines) {
-  if (rows.length < 2) return null;
-  const totals = rows.map((r) => cents(r.totalSubmittedAmount));
-  const whole = lines.reduce((a, l) => a + l.submitted, 0);
-  if (totals.every((t) => t === whole)) return "claim";
-  return rows.every((r, i) => totals[i] === lines.filter((l) => l.row === r).reduce((a, l) => a + l.submitted, 0)) ? "line" : "neither";
-}
-
-/**
  * A claim (its rows, of `list`: `processed`, or `in_progress`) as a
- * ClaimRecord of plan `account`, with `unknown` codes noted; `{left}` with
- * why when it doesn't hold together (Il Conto would refuse it). Its amounts
- * are its service lines', each row's (one, seen live) merged; a claim
- * without a line that reads takes its first row's totals.
+ * ClaimRecord of plan `account`, its codes counted in `codes` (noted's);
+ * `{left}` with why when it doesn't hold together (Il Conto would refuse
+ * it). Its lines are its rows' service lines (one a row, seen live) merged;
+ * its amounts the claim's totals, read once of its first row (each row
+ * repeats them), a total that doesn't read its lines' sum.
  */
-function claimOf(rows, account, list, unknown) {
+function claimOf(rows, account, list, codes) {
   const left = (why) => ({ left: why });
   const [first] = rows;
   const payment = text(first.uniqueIndex, 150);
@@ -353,49 +353,41 @@ function claimOf(rows, account, list, unknown) {
   const status = list === "in_progress" ? "in_progress" : rows.every((r) => REFUSED.test(String(r.status ?? ""))) ? "refused" : "processed";
   const processed = rows.map((r) => dayOf(r.processeddate)).filter(Boolean).sort().pop() ?? null;
   if (status !== "in_progress" && (processed === null || processed < served)) return left("no day it was processed");
-  const shares = rows.map(shareOf);
-  if (shares.some((x) => x !== null && (x < 0 || x > 1))) return left("amounts that don't add up");
   const read = [];
   let dropped = 0;
-  for (const [i, row] of rows.entries()) {
+  for (const row of rows) {
     for (const s of servicesOf(row)) {
       const submitted = cents(s?.submittedAmount);
       if (submitted === null || submitted < 0) dropped += 1;
-      else read.push({ s, row, submitted, share: shares[i] });
+      else read.push({ s, submitted });
     }
   }
   const amount = (l, from) => {
     const c = cents(l.s[from]);
     return c !== null && c >= 0 ? c : null;
   };
-  let [submitted, eligible, deductible, paid, toMember] = [null, null, null, null, null];
-  if (read.length > 0) {
-    submitted = read.reduce((a, l) => a + l.submitted, 0);
-    eligible = sumOf(read.map((l) => amount(l, "eligibleAmount")));
-    deductible = sumOf(read.map((l) => amount(l, "deductibleAmount")));
-    paid = sumOf(read.map((l) => amount(l, "paid")));
-    toMember = sumOf(read.map((l) => (amount(l, "paid") === null || l.share === null ? null : Math.round(amount(l, "paid") * l.share))));
-  } else {
-    submitted = cents(first.totalSubmittedAmount ?? first.submitted);
-    eligible = cents(first.totalEligibleAmount);
-    deductible = cents(first.totalDeductibleAmount);
-    paid = cents(first.totalPaid ?? first.paid);
-    toMember = paid === null || shares[0] === null ? null : Math.round(paid * shares[0]);
-  }
+  // The claim's total, else (none that reads) the sum of its lines'; never a row's own amount.
+  const total = (field, lineAmount) => cents(first[field]) ?? (read.length > 0 ? sumOf(read.map(lineAmount)) : null);
+  const submitted = total("totalSubmittedAmount", (l) => l.submitted);
+  const eligible = total("totalEligibleAmount", (l) => amount(l, "eligibleAmount"));
+  const deductible = total("totalDeductibleAmount", (l) => amount(l, "deductibleAmount"));
+  const paid = total("totalPaid", (l) => amount(l, "paid"));
+  const toMember = cents(first.totalPaidToPatient);
   if (submitted === null || submitted <= 0) return left("no amount claimed");
   if (status === "processed" && paid === null) return left("no amount paid");
-  if ([eligible, deductible, paid].some((c) => c !== null && c < 0)
-    || (eligible !== null && eligible > submitted) || (deductible !== null && deductible > (eligible ?? submitted)) || (paid !== null && paid > submitted)) {
+  if ([eligible, deductible, paid, toMember].some((c) => c !== null && c < 0)
+    || (eligible !== null && eligible > submitted) || (deductible !== null && deductible > (eligible ?? submitted)) || (paid !== null && paid > submitted)
+    || (paid !== null && toMember !== null && toMember > paid)) {
     return left("amounts that don't add up");
   }
-  // Member or provider by what went to the member of what was paid; nothing paid says neither.
+  // Member or provider by what went to the member of what was paid, never by the payee's code; nothing paid says neither.
   const paidTo = paid === null || paid <= 0 || toMember === null ? null : toMember === 0 ? "provider" : "member";
   const paidToCode = text(first.paidToRelationCode, 20);
-  if (paidToCode !== null) unknown.add(`paid to ${code(paidToCode)}`);
-  const relationCode = code(first.relationToCustomerCode);
-  if (!RELATIONS.has(relationCode)) unknown.add(`relation ${relationCode || "none"}`);
+  if (paidToCode !== null) noted(codes, "paid to", code(paidToCode), "");
+  const { relation, relationCode } = relationOf(first);
+  noted(codes, "relation", relationCode, relation);
   const method = METHODS.get(code(first.paymentMethodCode)) ?? null;
-  if (method === null && text(first.paymentMethodCode, 20) !== null) unknown.add(`payment ${code(first.paymentMethodCode)}`);
+  if (text(first.paymentMethodCode, 20) !== null) noted(codes, "payment", code(first.paymentMethodCode), method ?? "none");
   const lines = read.slice(0, MAX_LINES).map((l) => {
     const line = { service_date: dayOf(l.s.date) ?? served, submitted: decimal(l.submitted) };
     for (const [field, from] of [["eligible", "eligibleAmount"], ["deductible", "deductibleAmount"], ["paid", "paid"]]) {
@@ -424,7 +416,7 @@ function claimOf(rows, account, list, unknown) {
     institution_name: INSTITUTION,
     account_id: account,
     benefit_code: benefitCode,
-    relation: RELATIONS.get(relationCode) ?? "other",
+    relation,
     service_date: served,
     status,
     currency: CURRENCY,
@@ -432,7 +424,7 @@ function claimOf(rows, account, list, unknown) {
     lines,
   };
   for (const [k, v] of Object.entries(optional)) if (v !== null) record[k] = v;
-  return { record, dropped, totals: totalsOf(rows, read) };
+  return { record, dropped, rows: rows.length, repeated: repeated(rows) };
 }
 
 /**
@@ -490,6 +482,24 @@ async function inProgressOf(ctx, aura, policy, n, strange) {
   });
 }
 
+/**
+ * Logs the run's codes once (`codes`, noted's), as a summary: each kind's
+ * codes with what they were sent as and how many claims had them; then the
+ * relation codes it doesn't know, sent as "other".
+ */
+function logCodes(ctx, codes) {
+  if (codes.size === 0) return;
+  const kinds = new Map();
+  for (const [key, count] of [...codes.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    const [kind, value, as] = key.split("\u0000");
+    if (!kinds.has(kind)) kinds.set(kind, []);
+    kinds.get(kind).push(`${value}${as === "" ? "" : ` as ${as}`} x${count}`);
+  }
+  ctx.log(`codes read: ${[...kinds].map(([kind, said]) => `${kind} ${said.join(", ")}`).join("; ")}`);
+  const others = [...codes.entries()].filter(([key]) => key.startsWith("relation\u0000") && key.endsWith("\u0000other")).map(([key, count]) => `${key.split("\u0000")[1]} x${count}`);
+  if (others.length > 0) ctx.log(`relation codes it doesn't know, sent as other: ${others.join(", ")}`);
+}
+
 defineAdapter(async (ctx) => {
   // The page sends nothing until the person acts on it: asked in the run's line while it waits.
   ctx.progress({ message: WAIT_HINT, needs_you: "you" });
@@ -517,27 +527,31 @@ defineAdapter(async (ctx) => {
     const policies = Array.isArray(details?.policies) ? details.policies : null;
     if (policies === null) throw new SignedOut("Canada Life answered without the member's plans");
     const seen = new Set();
+    // The codes the run read, by kind, code and what it sent them as: logged once, as a summary.
+    const codes = new Map();
     for (const [done, policy] of policies.entries()) {
       const n = done + 1;
       ctx.progress({ message: `Plan ${n} of ${policies.length}: its claims`, done, total: policies.length });
       const account = planId(policy);
       const strange = new Set();
-      const unknown = new Set();
       const processed = claimsOf(await processedOf(ctx, aura, policy, n));
       const pending = claimsOf(await inProgressOf(ctx, aura, policy, n, strange));
       const records = [];
       const left = new Map();
-      const totals = { claim: 0, line: 0, neither: 0 };
+      const several = { claims: 0, differing: 0 };
       let [dropped, earlier, pendingLeft] = [0, 0, 0];
       for (const [list, rows] of [...processed.map((c) => ["processed", c]), ...pending.map((c) => ["in_progress", c])]) {
-        const out = claimOf(rows, account, list, unknown);
+        const out = claimOf(rows, account, list, codes);
         if (out.left !== undefined) {
           // A claim in progress that doesn't read is logged only: that list is best-effort.
           if (list === "in_progress") pendingLeft += 1;
           else left.set(out.left, (left.get(out.left) ?? 0) + 1);
           continue;
         }
-        if (out.totals !== null) totals[out.totals] += 1;
+        if (out.rows > 1) {
+          several.claims += 1;
+          if (!out.repeated) several.differing += 1;
+        }
         const r = out.record;
         if (from !== null && r.service_date < from && (r.processed_date ?? "") < from) {
           earlier += 1;
@@ -553,16 +567,19 @@ defineAdapter(async (ctx) => {
       const count = (s) => records.filter((r) => r.status === s).length;
       const since = from === null ? "" : `, ${earlier} from before ${from} left out`;
       ctx.log(`plan ${n}: ${processed.length + pending.length} claims read${since}, ${records.length} sent (${count("processed")} processed, ${count("refused")} refused, ${count("in_progress")} in progress)`);
-      if (totals.claim + totals.line + totals.neither > 0) ctx.log(`plan ${n}: claims of several rows whose rows' totals are the claim's ${totals.claim}, their own line's ${totals.line}, neither ${totals.neither}`);
+      if (several.claims > 0) {
+        const differing = several.differing > 0 ? `; ${several.differing} whose rows' totals differ, the first row's taken` : "";
+        ctx.log(`plan ${n}: ${several.claims} claims of several rows, the claim's totals read once of each${differing}`);
+      }
       if (strange.size > 0) ctx.log(`plan ${n}: ${strange.size} fields of its claims in progress left out: ${[...strange].sort().join(", ")}`);
       if (pendingLeft > 0) ctx.log(`plan ${n}: ${pendingLeft} of its claims in progress didn't read, left out`);
-      if (unknown.size > 0) ctx.log(`plan ${n}: codes it doesn't know: ${[...unknown].sort().join(", ")}`);
       if (dropped > 0) ctx.log(`plan ${n}: ${dropped} service lines left out (no amount, or past ${MAX_LINES} a claim)`);
       if (left.size > 0) {
         const total = [...left.values()].reduce((a, b) => a + b, 0);
         ctx.accountFailed(account, `${total} of its claims left out (${[...left.keys()].join("; ")})`);
       }
     }
+    logCodes(ctx, codes);
     ctx.progress({ done: policies.length, total: policies.length });
   } catch (error) {
     if (error instanceof SignedOut) ctx.status("signed_out", { reason: error.message });

@@ -23,9 +23,9 @@ const failing = () => text(JSON.stringify({ actions: [{ state: 'ERROR', error: [
 const POLICY = { certificateNumber: 'SYNTH-CERT-9', policyNumber: 'SYNTH-POL-9', divisionNumber: 'SYNTH-DIV-9', id: 'a1BSYNTH9' };
 const claim = (over = {}) => ({
   uniqueIndex: 'SYN-T-1', benefitCode: 'PARAMED', benefitDescription: 'Massage therapy', name: 'Synthetic Clinic', status: 'Processed',
-  patientsName: 'SYNTHETIC PATIENT', relationToCustomerCode: 'EE', serviceDate: '2026-11-03', processeddate: '2026-11-08',
+  patientsName: 'SYNTHETIC PATIENT', relationToCustomer: 'Member', relationToCustomerCode: '6', serviceDate: '2026-11-03', processeddate: '2026-11-08',
   totalSubmittedAmount: 100, totalEligibleAmount: 100, totalDeductibleAmount: 0, totalPaid: 80, totalPaidToPatient: 80,
-  paidToRelationCode: 'EE', paymentMethodCode: 'DD', paymentNumber: '7001', paymentStatusCode: 'PAID',
+  paidToRelationCode: '6', paymentMethodCode: 'DD', paymentNumber: '7001', paymentStatusCode: 'PAID',
   services: [{ date: '2026-11-03', submittedAmount: 100, eligibleAmount: 100, deductibleAmount: 0, paid: 80 }],
   ...over,
 });
@@ -99,7 +99,7 @@ test("the Apex calls carry the claims site's context, page and token, read from 
   ]);
   assert.deepEqual(report.logs.filter((l) => /claims read|in progress didn't|several rows/.test(l)), [
     'plan 1: 6 claims read, 1 from before 2026-09-01 left out, 5 sent (3 processed, 1 refused, 1 in progress)',
-    "plan 1: claims of several rows whose rows' totals are the claim's 1, their own line's 0, neither 0",
+    "plan 1: 1 claims of several rows, the claim's totals read once of each",
     "plan 2: its claims in progress didn't read (Canada Life refused its call getInProgressClaimList, which may have changed), left out",
     'plan 2: 0 claims read, 0 from before 2026-09-01 left out, 0 sent (0 processed, 0 refused, 0 in progress)',
   ]);
@@ -235,21 +235,31 @@ test('a claim is its payment and its day of service: its rows merged as its line
   const line = (date, submitted, paid) => ({ date, submittedAmount: submitted, eligibleAmount: submitted, deductibleAmount: 0, paid });
   const payment = '12345678-2026-11-08-SYN';
   const rows = [
-    // Two rows of one claim, carrying their own line's totals.
-    claim({ uniqueIndex: payment, serviceDate: '03 NOV 2026', totalSubmittedAmount: 60, totalPaid: 40, totalPaidToPatient: 40, services: [line('03 NOV 2026', 60, 40)] }),
-    claim({ uniqueIndex: payment, serviceDate: '03 NOV 2026', totalSubmittedAmount: 30, totalPaid: 20, totalPaidToPatient: 20, processeddate: '09 NOV 2026', services: [line('03 NOV 2026', 30, 20)] }),
+    // Two rows of one claim, each repeating the claim's totals (as every claim of several rows does on the live
+    // site); a row's own `paid` its line's only sometimes, never read.
+    claim({ uniqueIndex: payment, serviceDate: '03 NOV 2026', totalSubmittedAmount: 90, totalEligibleAmount: 90, totalPaid: 60, totalPaidToPatient: 60, paid: 60, services: [line('03 NOV 2026', 60, 40)] }),
+    claim({ uniqueIndex: payment, serviceDate: '03 NOV 2026', totalSubmittedAmount: 90, totalEligibleAmount: 90, totalPaid: 60, totalPaidToPatient: 60, paid: 20, processeddate: '09 NOV 2026', services: [line('03 NOV 2026', 30, 20)] }),
     // The same payment, another day: another claim.
-    claim({ uniqueIndex: payment, serviceDate: '04 NOV 2026', totalSubmittedAmount: 50, totalPaid: 50, totalPaidToPatient: 50, services: [line('04 NOV 2026', 50, 50)] }),
-    // Rows whose totals are neither the claim's nor their own line's.
-    claim({ uniqueIndex: 'N-1', serviceDate: '05 NOV 2026', totalSubmittedAmount: 7, services: [line('05 NOV 2026', 10, 8)] }),
-    claim({ uniqueIndex: 'N-1', serviceDate: '05 NOV 2026', totalSubmittedAmount: 7, services: [line('05 NOV 2026', 10, 8)] }),
+    claim({ uniqueIndex: payment, serviceDate: '04 NOV 2026', totalSubmittedAmount: 50, totalEligibleAmount: 50, totalPaid: 50, totalPaidToPatient: 50, services: [line('04 NOV 2026', 50, 50)] }),
+    // Rows whose claim's submitted total isn't its lines' sum (6 of the 9 live): the claim's, as it says, never summed over rows.
+    claim({ uniqueIndex: 'N-1', serviceDate: '05 NOV 2026', totalSubmittedAmount: 25, totalEligibleAmount: 16, totalPaid: 16, totalPaidToPatient: 16, services: [line('05 NOV 2026', 10, 8)] }),
+    claim({ uniqueIndex: 'N-1', serviceDate: '05 NOV 2026', totalSubmittedAmount: 25, totalEligibleAmount: 16, totalPaid: 16, totalPaidToPatient: 16, services: [line('05 NOV 2026', 10, 8)] }),
   ];
   const report = await run({ answer: site({ processed: () => ({ totalCount: 3, count: 3, tableResponse: rows }) }) });
-  const [merged, other, neither] = claimsOf(report);
+  const [merged, other, unsummed] = claimsOf(report);
   assert.deepEqual([merged.canonical_id, merged.submitted, merged.paid, merged.paid_to_member, merged.processed_date, merged.lines.length, merged.payment_number], [`${payment}|2026-11-03`, '90.00', '60.00', '60.00', '2026-11-09', 2, '7001']);
+  assert.deepEqual(merged.lines.map((l) => [l.submitted, l.paid]), [['60.00', '40.00'], ['30.00', '20.00']]);
   assert.deepEqual([other.canonical_id, other.submitted, other.payment_number], [`${payment}|2026-11-04`, '50.00', '7001']);
-  assert.deepEqual([neither.submitted, neither.lines.length], ['20.00', 2]);
-  assert.ok(report.logs.includes("plan 1: claims of several rows whose rows' totals are the claim's 0, their own line's 1, neither 1"));
+  assert.deepEqual([unsummed.submitted, unsummed.paid, unsummed.lines.length], ['25.00', '16.00', 2]);
+  // Logged as what it is, nothing to warn of.
+  assert.deepEqual(report.logs.filter((l) => l.includes('several rows')), ["plan 1: 2 claims of several rows, the claim's totals read once of each"]);
+  // Rows of one claim whose totals differ (never seen live): the first row's, and said.
+  const differ = await run({ answer: site({ processed: () => [claim({ uniqueIndex: 'X-1' }), claim({ uniqueIndex: 'X-1', totalPaid: 70, totalPaidToPatient: 70 })] }) });
+  assert.deepEqual([claimsOf(differ)[0].paid, claimsOf(differ)[0].lines.length], ['80.00', 2]);
+  assert.ok(differ.logs.includes("plan 1: 1 claims of several rows, the claim's totals read once of each; 1 whose rows' totals differ, the first row's taken"));
+  // A claim without its totals: its lines' sums.
+  const bare = await run({ answer: site({ processed: () => [claim({ uniqueIndex: 'L-1', totalSubmittedAmount: null, totalEligibleAmount: undefined, totalDeductibleAmount: undefined, totalPaid: null, totalPaidToPatient: null, services: [line('2026-11-03', 30, 20), line('2026-11-03', 10, 5)] })] }) });
+  assert.deepEqual(['submitted', 'eligible', 'deductible', 'paid', 'paid_to'].map((k) => claimsOf(bare)[0][k]), ['40.00', '40.00', '0.00', '25.00', undefined]);
   // Without a payment number, the payment's index names it.
   const unnumbered = await run({ answer: site({ processed: () => [claim({ uniqueIndex: payment, paymentNumber: null })] }) });
   assert.equal(claimsOf(unnumbered)[0].payment_number, payment);
@@ -270,11 +280,11 @@ test('claims in progress, best-effort: as a list or a table, by the processed fi
   const table = await run({
     answer: site({
       processed: () => [],
-      pending: () => ({ tableResponse: [null, 'x', { uniqueIndex: 'IP-1', benefitCode: 'DENTAL', serviceDate: '3 Nov 2026', totalSubmittedAmount: '$1,200.50', relationToCustomerCode: 'C', paymentMethodCode: 'C', claimRef: 'SYNTHETIC' }] }),
+      pending: () => ({ tableResponse: [null, 'x', { uniqueIndex: 'IP-1', benefitCode: 'DENTAL', serviceDate: '3 Nov 2026', totalSubmittedAmount: '$1,200.50', relationToCustomerCode: '1', paymentMethodCode: 'C', claimRef: 'SYNTHETIC' }] }),
     }),
   });
   assert.deepEqual(claimsOf(table), [{
-    canonical_id: 'IP-1|2026-11-03', institution_name: 'Canada Life', account_id: claimsOf(table)[0].account_id, benefit_code: 'DENTAL', relation: 'child',
+    canonical_id: 'IP-1|2026-11-03', institution_name: 'Canada Life', account_id: claimsOf(table)[0].account_id, benefit_code: 'DENTAL', relation: 'spouse',
     service_date: '2026-11-03', status: 'in_progress', currency: 'CAD', submitted: '1200.50', lines: [], payment_method: 'cheque', payment_number: 'IP-1',
   }]);
   assert.match(claimsOf(table)[0].account_id, /^plan-[0-9a-f]{16}$/);
@@ -309,12 +319,12 @@ test("each claim as Il Conto checks it: one that doesn't hold together left out 
     claim({ uniqueIndex: 'B-2', serviceDate: 'someday', services: [] }),
     claim({ uniqueIndex: 'B-3', processeddate: null }),
     claim({ uniqueIndex: 'B-4', processeddate: '2026-11-01' }),
-    claim({ uniqueIndex: 'B-5', services: lines({ submittedAmount: 0 }) }),
+    claim({ uniqueIndex: 'B-5', totalSubmittedAmount: 0, services: lines({ submittedAmount: 0 }) }),
     claim({ uniqueIndex: 'B-6', totalSubmittedAmount: 'n/a', services: lines({ submittedAmount: 'n/a' }) }),
-    claim({ uniqueIndex: 'B-7', services: lines({ paid: undefined }) }),
-    claim({ uniqueIndex: 'B-8', services: lines({ eligibleAmount: 120 }) }),
-    claim({ uniqueIndex: 'B-9', services: lines({ eligibleAmount: 50, deductibleAmount: 60 }) }),
-    claim({ uniqueIndex: 'B-10', services: lines({ paid: 101 }) }),
+    claim({ uniqueIndex: 'B-7', totalPaid: null, services: lines({ paid: undefined }) }),
+    claim({ uniqueIndex: 'B-8', totalEligibleAmount: 120 }),
+    claim({ uniqueIndex: 'B-9', totalEligibleAmount: 50, totalDeductibleAmount: 60 }),
+    claim({ uniqueIndex: 'B-10', totalPaid: 101 }),
     claim({ uniqueIndex: 'B-11', totalPaidToPatient: -1 }),
     claim({ uniqueIndex: 'B-12', totalPaidToPatient: 90 }),
     claim({ uniqueIndex: 'B-13', services: [], totalSubmittedAmount: 100, totalEligibleAmount: -1 }),
@@ -330,7 +340,7 @@ test("each claim as Il Conto checks it: one that doesn't hold together left out 
 
 test("member or provider by what went to the member of what was paid, never by the payee's code; numeric codes, capital months", async () => {
   const rows = [
-    claim({ uniqueIndex: 'M-1', relationToCustomerCode: '1', paidToRelationCode: '6', paymentMethodCode: '7', serviceDate: '03 NOV 2026', processeddate: '08 NOV 2026' }),
+    claim({ uniqueIndex: 'M-1', relationToCustomer: 'SYNTHETIC RELATION', relationToCustomerCode: '1', paidToRelationCode: '6', paymentMethodCode: '7', serviceDate: '03 NOV 2026', processeddate: '08 NOV 2026' }),
     claim({ uniqueIndex: 'M-2', paidToRelationCode: '8003', paymentMethodCode: '5', totalPaidToPatient: 0, serviceDate: '03 SEPT 2026', processeddate: '08 SEPT 2026', services: [{ date: '03 SEPT 2026', submittedAmount: 100, paid: 80 }] }),
     claim({ uniqueIndex: 'M-3', totalPaidToPatient: 40 }),
     claim({ uniqueIndex: 'M-4', totalPaid: 0, totalPaidToPatient: 0, services: [{ date: '2026-11-03', submittedAmount: 100, paid: 0 }] }),
@@ -339,27 +349,28 @@ test("member or provider by what went to the member of what was paid, never by t
   const report = await run({ answer: site({ processed: () => rows }) });
   const of = (c) => [c.relation, c.paid_to, c.paid_to_member, c.payment_method, c.service_date];
   assert.deepEqual(claimsOf(report).map(of), [
-    ['self', 'member', '80.00', undefined, '2026-11-03'],
+    ['spouse', 'member', '80.00', undefined, '2026-11-03'],
     ['self', 'provider', undefined, undefined, '2026-09-03'],
     ['self', 'member', '40.00', 'deposit', '2026-11-03'],
     ['self', undefined, undefined, 'deposit', '2026-11-03'],
     ['self', undefined, undefined, 'deposit', '2026-11-03'],
   ]);
-  // The codes it doesn't know: logged, no claim dropped for one.
-  assert.ok(report.logs.includes("plan 1: codes it doesn't know: paid to 6, paid to 8003, paid to EE, payment 5, payment 7"));
+  // The run's codes: logged once, a summary (payment 5 and 7 name no method Il Conto has: none sent, as expected), no claim dropped for one.
+  assert.deepEqual(report.logs.filter((l) => /codes/.test(l)), ['codes read: paid to 6 x4, 8003 x1; payment 5 as none x1, 7 as none x1, DD as deposit x3; relation 1 as spouse x1, 6 as self x4']);
   assert.equal(report.result.outcome, 'complete');
 });
 
 test('codes, dates, amounts, providers and service lines as the site may give them', async () => {
   const lines = Array.from({ length: 102 }, (_, i) => ({ date: i === 0 ? null : '2026-11-03', submittedAmount: i === 1 ? null : '1', eligibleAmount: i === 2 ? -1 : 1, paid: '0.50' }));
   const rows = [
-    claim({ uniqueIndex: 'C-1', relationToCustomerCode: 'sp', paidToRelationCode: 'PATIENT', paymentMethodCode: 'Cheque', serviceDate: Date.parse('2026-11-02T00:00:00Z'), processeddate: '2026/11/09', name: 'SYNTHETIC PATIENT', services: lines }),
-    claim({ uniqueIndex: 'C-2', relationToCustomerCode: 'X9', paidToRelationCode: 'Q', paymentMethodCode: 'WIRE', status: 'Declined', totalPaid: null, paid: null, totalPaidToPatient: null, serviceDate: null, services: [null, { date: 'Nov 4, 2026', submittedAmount: 5, drugName: 'Synthetic Clinic' }] }),
-    claim({ uniqueIndex: 'C-3', relationToCustomerCode: null, paidToRelationCode: null, paymentMethodCode: null, serviceDate: 'Foo 3, 2026', services: [{ date: '2026-11-05', submittedAmount: 1, paid: 1 }] }),
+    // Its totals missing: its lines' sums.
+    claim({ uniqueIndex: 'C-1', totalSubmittedAmount: null, totalEligibleAmount: null, totalPaid: null, totalPaidToPatient: 50.5, relationToCustomer: 'SYNTHETIC RELATION', relationToCustomerCode: 'sp', paidToRelationCode: 'PATIENT', paymentMethodCode: 'Cheque', serviceDate: Date.parse('2026-11-02T00:00:00Z'), processeddate: '2026/11/09', name: 'SYNTHETIC PATIENT', services: lines }),
+    claim({ uniqueIndex: 'C-2', relationToCustomer: 'SYNTHETIC RELATION', relationToCustomerCode: 'X9', paidToRelationCode: 'Q', paymentMethodCode: 'WIRE', status: 'Declined', totalPaid: null, paid: null, totalPaidToPatient: null, serviceDate: null, services: [null, { date: 'Nov 4, 2026', submittedAmount: 5, drugName: 'Synthetic Clinic' }] }),
+    claim({ uniqueIndex: 'C-3', relationToCustomer: 'SYNTHETIC RELATION', relationToCustomerCode: null, paidToRelationCode: null, paymentMethodCode: null, serviceDate: 'Foo 3, 2026', services: [{ date: '2026-11-05', submittedAmount: 1, paid: 1 }] }),
   ];
   const report = await run({ answer: site({ processed: () => rows }) });
   const [one, two, three] = claimsOf(report);
-  assert.deepEqual([one.relation, one.paid_to, one.payment_method, one.service_date, one.processed_date, one.provider], ['spouse', 'member', 'cheque', '2026-11-02', '2026-11-09', undefined]);
+  assert.deepEqual([one.relation, one.paid_to, one.payment_method, one.service_date, one.processed_date, one.provider], ['other', 'member', 'cheque', '2026-11-02', '2026-11-09', undefined]);
   // At most 100 lines; one without an amount left out, a negative amount left off its line, a line's day the claim's without one.
   assert.equal(one.lines.length, 100);
   assert.deepEqual([one.submitted, one.paid, one.eligible], ['101.00', '50.50', '100.00']);
@@ -371,10 +382,31 @@ test('codes, dates, amounts, providers and service lines as the site may give th
   assert.equal(three.service_date, '2026-11-05');
   assert.equal(three.relation, 'other');
   assert.deepEqual(report.logs.filter((l) => /codes|service lines/.test(l)), [
-    "plan 1: codes it doesn't know: paid to PATIENT, paid to Q, payment WIRE, relation X9, relation none",
     'plan 1: 3 service lines left out (no amount, or past 100 a claim)',
+    'codes read: paid to PATIENT x1, Q x1; payment CHEQUE as cheque x1, WIRE as none x1; relation SP as other x1, X9 as other x1, none as other x1',
+    "relation codes it doesn't know, sent as other: SP x1, X9 x1, none x1",
   ]);
   assert.equal(report.result.outcome, 'complete');
+});
+
+test('whose claim (confirmed with the user, 2026-12-22): code 6 or the text "Member" the member, code 1 the spouse, any other "other", logged once a run', async () => {
+  const rows = [
+    claim({ uniqueIndex: 'R-1', relationToCustomer: 'SYNTHETIC RELATION', relationToCustomerCode: '6' }),
+    claim({ uniqueIndex: 'R-2', relationToCustomer: ' member ', relationToCustomerCode: '9' }),
+    claim({ uniqueIndex: 'R-3', relationToCustomer: 'SYNTHETIC RELATION', relationToCustomerCode: '1' }),
+    claim({ uniqueIndex: 'R-4', relationToCustomer: 'SYNTHETIC RELATION', relationToCustomerCode: '3' }),
+    claim({ uniqueIndex: 'R-5', relationToCustomer: null, relationToCustomerCode: 3 }),
+  ];
+  const policies = [POLICY, { ...POLICY, certificateNumber: 'SYNTH-CERT-10', id: 'a1BSYNTH10' }];
+  const report = await run({ answer: site({ policies, processed: (p) => rows.map((r) => ({ ...r, uniqueIndex: `${r.uniqueIndex}-${p.policyId}` })) }) });
+  assert.deepEqual(claimsOf(report).map((c) => c.relation), ['self', 'self', 'spouse', 'other', 'other', 'self', 'self', 'spouse', 'other', 'other']);
+  // Once for the run (both plans), never the relation's text.
+  const said = report.logs.filter((l) => /relation/.test(l));
+  assert.deepEqual(said, [
+    'codes read: paid to 6 x10; payment DD as deposit x10; relation 1 as spouse x2, 3 as other x4, 6 as self x2, 9 as self x2',
+    "relation codes it doesn't know, sent as other: 3 x4",
+  ]);
+  assert.ok(!JSON.stringify(report).includes('SYNTHETIC RELATION'));
 });
 
 test("the plan's account id: a checksum of its numbers, the same every run, another for another plan", async () => {
