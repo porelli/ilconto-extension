@@ -1326,8 +1326,8 @@ test("the adapter's own requests go into the run's domains as the background bro
   assert.deepEqual((await plain.report).network.requests.map((r) => r.path), ['/a/SYNTHETIC-CAPTURED'], 'nothing captured in that run');
 });
 
-test("a header the adapter asked for never came: the run's log says where the page's requests to the capture hosts came from, by count and header name (ADR-1002 decision 30)", async () => {
-  const summary = { hosts: ['bank.example'], tab: { requests: 0, headers: [] }, workers: { requests: 12, headers: ['authorization'] } };
+test("a header the adapter needs never came: the run's log names it and says where the page's requests to the capture hosts came from, by count and header name (ADR-1002 decision 30)", async () => {
+  const summary = { hosts: ['bank.example'], missing: [{ header: 'authorization', path: null, optional: false }], tab: { requests: 0, headers: [] }, workers: { requests: 12, headers: ['authorization'] } };
   const world = fakes({ capture: { summaryLine: captureModule.summaryLine, start: () => ({ captured: async () => null, holds: () => false, summary: () => summary, stop: () => {} }) } });
   const { say, report } = await started(world, { adapter: { kind: 'bundled', id: 'test.bank' } });
   await say({ id: 0, op: 'log', line: 'adapter: signed out' });
@@ -1335,19 +1335,19 @@ test("a header the adapter asked for never came: the run's log says where the pa
   const got = await report;
   assert.deepEqual(got.logs, [
     'adapter: signed out',
-    "Captured headers: a header the adapter asked for never came. The page's requests to bank.example during the run, the adapter's own among them: 0 from the run's tab (a copy of yours, loaded again), 12 from the site's workers (authorization).",
+    "Captured headers: a header the adapter needs never came: authorization. The page's requests to bank.example during the run, the adapter's own among them: 0 from the run's tab (a copy of yours, loaded again), 12 from the site's workers (authorization).",
   ]);
 });
 
 test("a header that never came: the log says the tab the run was in, as it was (the operator's Vanguard run of 2026-12-21 read in the person's own tab)", async () => {
-  const summary = { hosts: ['bank.example'], tab: { requests: 110, headers: ['authorization', 'x-xsrf-token'] }, workers: { requests: 0, headers: [] } };
+  const summary = { hosts: ['bank.example'], missing: [{ header: 'x-xsrf-token', path: '/api/', optional: false }], tab: { requests: 110, headers: ['authorization', 'x-xsrf-token'] }, workers: { requests: 0, headers: [] } };
   const lineOf = async (request) => {
     const world = fakes({ capture: { summaryLine: captureModule.summaryLine, start: () => ({ captured: async () => null, holds: () => false, summary: () => summary, stop: () => {} }) } });
     const { say, report } = await started(world, request);
     await say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
     return (await report).logs.at(-1);
   };
-  const head = "Captured headers: a header the adapter asked for never came. The page's requests to bank.example during the run, the adapter's own among them:";
+  const head = "Captured headers: a header the adapter needs never came: x-xsrf-token under /api/. The page's requests to bank.example during the run, the adapter's own among them:";
   assert.equal(await lineOf({ adapter: { kind: 'bundled', id: 'test.own' } }), `${head} 110 from your own tab, which the run read in without loading it again (authorization, x-xsrf-token), 0 from the site's workers.`);
   assert.equal(await lineOf({ adapter: { kind: 'bundled', id: 'test.bank' } }), `${head} 110 from the run's tab (a copy of yours, loaded again) (authorization, x-xsrf-token), 0 from the site's workers.`);
   assert.equal(await lineOf({ tabId: undefined, url: 'https://bank.example/', adapter: { kind: 'bundled', id: 'test.bank' } }), `${head} 110 from the run's tab (a new one, opened on its start page) (authorization, x-xsrf-token), 0 from the site's workers.`);
