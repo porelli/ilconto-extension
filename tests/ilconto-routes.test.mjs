@@ -217,3 +217,77 @@ describe('adapter builds at Il Conto\'s release binary', { skip: SKIP, concurren
     assert.equal(await outcome(client.buildStep(build.id, STEP)), 'no_build');
   });
 });
+
+// What Il Conto does with each balance a review batch sends (its ADR-1051 as built 2026-12-22, one
+// result per balance), for Morgan Stanley at Work's holdings snapshot: the operator's report of
+// 2026-12-22, where 1.0.2 sent the holdings priced at 0 and worth 0.00 (their "999.99 USD" read as 0)
+// and the committed run's summary had no balance. Il Conto keeps a 0-priced snapshot (its positions
+// parse: no `bad_position`) when the account is mapped to a USD one; mapped to an account in another
+// currency, it refuses it `currency_mismatch`, which a committed run counted nowhere before Il Conto's
+// `balances_refused` (its migration 1414). Synthetic data only: the adapter's own pages' outputs.
+describe('a holdings snapshot\'s outcome at Il Conto\'s release binary', { skip: SKIP, concurrency: false }, () => {
+  const MS = path.join(ROOT, 'adapters/morgan-stanley');
+  const msJson = (file) => JSON.parse(fs.readFileSync(path.join(MS, file), 'utf8'));
+  const ms = msJson('expected.json').outputs;
+  const manifest = msJson('adapter.json');
+  const provenance = (version, review = 'reviewed') => ({ adapter_id: manifest.id, adapter_name: manifest.name, adapter_version: version, review, countries: manifest.countries });
+  const SOURCE = 'plugin_ilconto_morgan-stanley';
+  let ilconto;
+  let client;
+  before(async () => {
+    ilconto = await realIlConto(BIN);
+    client = await linked(ilconto);
+  });
+  after(async () => {
+    if (ilconto) await ilconto.close();
+  });
+
+  /** The run's outputs as account `id`'s, its snapshot dated `date` with its position's `price` and `value`. */
+  const outputs = (id, date, price, value) => {
+    const of = (r) => ({ ...r, account_id: id, ...(r.canonical_id ? { canonical_id: `${r.canonical_id}_${id}` } : {}) });
+    return {
+      investments: ms.investments.map(of),
+      transactions: ms.transactions.map(of),
+      balances: ms.balances.map((b) => ({ ...of(b), date, positions: b.positions.map((p) => ({ ...p, price, value })) })),
+    };
+  };
+  /** A run's batches as the extension sends them: each balance's outcome ("status code"), and the run. */
+  const send = async (version, out, review) => {
+    const [batch, ...more] = formats.reviewBatches({ outputs: out }, provenance(version, review), SOURCE);
+    assert.deepEqual(more, []);
+    const answer = await client.reviewBatch(batch);
+    return { outcomes: answer.balances.results.map(({ status, code }) => (code ? `${status} ${code}` : status)), kept: answer.balances.kept, run: answer.run_id || answer.review_run_id };
+  };
+  /** Account `id` mapped to a new investment account in `currency`. */
+  const map = async (id, currency) => {
+    const inbox = await ilconto.api('GET', '/api/v1/import/external-accounts');
+    const account = inbox.body.find((a) => a.external_account_id === id);
+    assert.ok(account, JSON.stringify(inbox.body));
+    const mapped = await ilconto.api('POST', `/api/v1/import/external-accounts/${account.id}/map`, {
+      new_account: { name: `Synthetic stock plan ${currency}`, kind: 'investment', currency, country: 'US', institution: account.institution_name },
+    });
+    assert.equal(mapped.status, 200, JSON.stringify(mapped.body));
+  };
+  const summary = async (run) => (await ilconto.api('GET', `/api/v1/imports/${run}`)).body.run.summary;
+
+  test('mapped to a USD account: the 0-priced snapshot of 1.0.2 is kept, as the priced one of 1.0.4; unreviewed, it waits with its run', async () => {
+    assert.deepEqual((await send('1.0.2', outputs('70004417', '2026-12-20', '0.0000', '0.00'))).outcomes, ['kept'], 'unmapped: kept at once');
+    await map('70004417', 'USD');
+    const zero = await send('1.0.2', outputs('70004417', '2026-12-21', '0.0000', '0.00'));
+    assert.deepEqual([zero.outcomes, zero.kept], [['kept'], 1]);
+    assert.deepEqual([(await summary(zero.run)).balances, (await summary(zero.run)).balances_refused], [1, 0]);
+    const priced = await send('1.0.4', outputs('70004417', '2026-12-22', '210.4000', '11887.60'));
+    assert.deepEqual([priced.outcomes, priced.kept], [['kept'], 1]);
+    const waits = await send('1.0.4', outputs('70004417', '2026-12-23', '210.4000', '11887.60'), 'unreviewed');
+    assert.deepEqual([waits.outcomes, waits.kept], [['review'], 0]);
+  });
+
+  test('mapped to a CAD account: refused currency_mismatch, the run committed with no balance but one refused', async () => {
+    assert.deepEqual((await send('1.0.2', outputs('70009999', '2026-12-20', '0.0000', '0.00'))).outcomes, ['kept']);
+    await map('70009999', 'CAD');
+    const zero = await send('1.0.2', outputs('70009999', '2026-12-21', '0.0000', '0.00'));
+    assert.deepEqual([zero.outcomes, zero.kept], [['invalid currency_mismatch'], 0]);
+    const { balances, balances_refused: refused } = await summary(zero.run);
+    assert.deepEqual([balances, refused], [0, 1]);
+  });
+});
