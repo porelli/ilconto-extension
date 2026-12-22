@@ -39,7 +39,23 @@ class SignedOut extends Error {}
 class SiteChanged extends Error {}
 
 const day = (s) => String(s ?? "").slice(0, 10);
-const num = (v) => Number(String(v === null || v === undefined ? "" : v.amount !== undefined && v.amount !== null ? v.amount : v).replace(/[$,\s]/g, "")) || 0;
+/**
+ * A number as the site writes it: `12.5`, `"3,244.50"`, `"$12"`, `{amount}`,
+ * or with its currency code before or after it (`"999.99 USD"`, `"USD 12"`:
+ * the portfolio summary's, whose code made the number NaN, read as 0, so up
+ * to 1.0.3 the holdings went priced at 0, the operator's report of
+ * 2026-12-22). A code other than the account's fails the account: its
+ * amounts would be another currency's. What isn't a number is 0.
+ */
+function num(v) {
+  const raw = v === null || v === undefined ? "" : v.amount !== undefined && v.amount !== null ? v.amount : v;
+  const text = String(raw).trim();
+  const lead = /^([A-Z]{3})\s*(.*)$/.exec(text);
+  const trail = /^(.*?)\s*([A-Z]{3})$/.exec(text);
+  const [code, number] = lead ? [lead[1], lead[2]] : trail ? [trail[2], trail[1]] : [CURRENCY, text];
+  if (code !== CURRENCY) throw new Error(`Morgan Stanley at Work gave an amount in ${code}, not in the account's ${CURRENCY}: its amounts are left out`);
+  return Number(number.replace(/[$,\s]/g, "")) || 0;
+}
 const cents = (n) => Math.round(n * 100);
 const money = (n) => (cents(n) / 100).toFixed(2);
 const units = (n) => Number(n).toFixed(4);
@@ -153,21 +169,33 @@ async function readAccount(ctx, auth, account, since, today) {
 
   // What it holds today, and the units check against the releases and sales.
   const summary = (await api(ctx, auth, "rest", "/rest/participant/v2/portfolio/summary"))?.data ?? {};
-  const held = (summary.portfolioData ?? []).filter((p) => !p.cashFund).reduce((t, p) => t + num(p.availableQuantity) + num(p.inProgressQuantity), 0);
+  const plans = (summary.portfolioData ?? []).filter((p) => !p.cashFund);
+  const held = plans.reduce((t, p) => t + num(p.availableQuantity) + num(p.inProgressQuantity), 0);
   const price = num(summary.companyStockPrice ?? summary.valuedAtPrice);
   if (Math.abs(held - net) > 0.0001) problems.push("the units it holds don't match its releases and sales: some history may be missing");
+  // What the units are worth, as the site values them (each plan's available
+  // and in-progress values), else their units at the price.
+  const valued = plans.some((p) => p.availableValue !== undefined || p.inProgressValue !== undefined);
+  const value = valued ? plans.reduce((t, p) => t + num(p.availableValue) + num(p.inProgressValue), 0) : held * price;
   // A stock plan account's cash isn't read (as the content script didn't):
   // its shares are the positions, and Il Conto's reconciliation shows any gap.
-  const balance = {
-    institution_name: INSTITUTION,
-    account_id: account.account_id,
-    source: SOURCE,
-    date: today,
-    amount: "0.00",
-    currency: CURRENCY,
-    registered_type: "none",
-    positions: [{ security: { symbol, name: name || symbol }, quantity: units(held), price: price.toFixed(4), value: money(held * price) }],
-  };
+  // Units held with no price aren't worth 0: no balance then, and the account
+  // fails saying why.
+  let balance = null;
+  if (held > 0 && !(price > 0)) {
+    problems.push("Morgan Stanley at Work gave no price for the units you hold, so no balance was sent");
+  } else {
+    balance = {
+      institution_name: INSTITUTION,
+      account_id: account.account_id,
+      source: SOURCE,
+      date: today,
+      amount: "0.00",
+      currency: CURRENCY,
+      registered_type: "none",
+      positions: [{ security: { symbol, name: name || symbol }, quantity: units(held), price: price.toFixed(4), value: money(value) }],
+    };
+  }
 
   // Its grants' released tranches, one per release.
   const grants = await api(ctx, auth, "rest", "/rest/participant/v2/grants");
@@ -231,7 +259,7 @@ defineAdapter(async (ctx) => {
       }
       if (read.investments.length > 0) await ctx.output.investments(read.investments);
       if (read.transactions.length > 0) await ctx.output.transactions(read.transactions);
-      await ctx.output.balances([read.balance]);
+      if (read.balance !== null) await ctx.output.balances([read.balance]);
       if (read.grantRows.length > 0) await ctx.output.grants(read.grantRows);
       if (read.problems.length > 0) ctx.accountFailed(account.account_id, read.problems.join("; "));
     }

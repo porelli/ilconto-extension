@@ -2132,6 +2132,17 @@
       },
       "changes": [
         {
+          "version": "1.0.4",
+          "summary": {
+            "en": "Reads the share price and the holdings’ value Morgan Stanley at Work writes with their currency (“210.40 USD”): they read as 0, so your holdings were sent worth 0.00. Units held with no price now fail the account, saying so, instead of sending a zero balance.",
+            "fr": "Lit le cours de l’action et la valeur des avoirs que Morgan Stanley at Work écrit avec leur devise (« 210.40 USD ») : ils étaient lus comme 0, si bien que vos avoirs étaient envoyés avec une valeur de 0.00. Des parts détenues sans cours font maintenant échouer le compte, en le disant, au lieu d’envoyer un solde nul.",
+            "it": "Legge il prezzo dell’azione e il valore delle posizioni che Morgan Stanley at Work scrive con la loro valuta (“210.40 USD”): venivano letti come 0, così le tue posizioni erano inviate con valore 0.00. Le quote detenute senza prezzo ora fanno fallire il conto, dicendolo, invece di inviare un saldo pari a zero.",
+            "de": "Liest den Aktienkurs und den Wert der Bestände, die Morgan Stanley at Work mit ihrer Währung schreibt („210.40 USD“): Sie wurden als 0 gelesen, sodass deine Bestände mit einem Wert von 0.00 gesendet wurden. Gehaltene Anteile ohne Kurs lassen das Konto jetzt mit einer Begründung fehlschlagen, statt einen Kontostand von null zu senden.",
+            "es": "Lee el precio de la acción y el valor de las posiciones que Morgan Stanley at Work escribe con su moneda (“210.40 USD”): se leían como 0, por lo que tus posiciones se enviaban con un valor de 0.00. Las participaciones sin precio ahora hacen fallar la cuenta, diciéndolo, en lugar de enviar un saldo de cero.",
+            "pt": "Lê o preço da ação e o valor das posições que o Morgan Stanley at Work escreve com a sua moeda (“210.40 USD”): eram lidos como 0, e as suas posições eram enviadas com valor 0.00. Cotas mantidas sem preço agora fazem a conta falhar, dizendo isso, em vez de enviar um saldo zero."
+          }
+        },
+        {
           "version": "1.0.3",
           "summary": {
             "en": "The run’s log no longer warns of the two headers Morgan Stanley at Work sends to some of its services only: it notes them, and names any missing header with the service it was missing for.",

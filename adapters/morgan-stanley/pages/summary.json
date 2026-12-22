@@ -1,14 +1,31 @@
 {
   "data": {
-    "companyStockPrice": "210.40",
+    "companyStockFundId": 9001,
+    "companyStockLabel": "Synthetic Widgets Ltd (SYNW)",
+    "companyStockPrice": "210.40 USD",
+    "valuedAtPrice": "210.40 USD",
+    "marketPriceLabel": "Synthetic market price",
     "portfolioData": [
       {
-        "availableQuantity": "44",
-        "inProgressQuantity": "12.5"
+        "typeName": "Synthetic RSU plan",
+        "modellingCategory": "SAVINGS_PLAN",
+        "availableQuantity": 44,
+        "availableValue": "9,257.6 USD",
+        "inProgressQuantity": 12.5,
+        "inProgressValue": "2,630 USD",
+        "fundId": 9001,
+        "futureData": [],
+        "totalCashValue": "0 USD",
+        "unitNameSingular": "share",
+        "unitNamePlural": "shares",
+        "cashAward": false,
+        "cashFund": false
       },
       {
+        "typeName": "Synthetic cash",
         "cashFund": true,
-        "availableQuantity": "3.10"
+        "availableQuantity": "3.10",
+        "availableValue": "3.10 USD"
       }
     ]
   }

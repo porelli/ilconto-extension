@@ -722,6 +722,46 @@ describe('morgan-stanley', () => {
     const [grant] = report.outputs.grants;
     assert.deepEqual([grant.grant_id, grant.plan_type, grant.grant_date, grant.symbol, grant.security_name], ['', 'rsu', '', 'AMZN', 'AMZN']);
     assert.deepEqual(report.outputs.balances[0].positions[0].price, '1.0000');
+    assert.deepEqual(report.outputs.balances[0].positions[0].value, '56.50', 'no value from the site: its units at the price');
+  });
+
+  // The operator's report of 2026-12-22 (1.0.3): the portfolio summary writes its amounts "999.99 USD", which read
+  // as 0, so the holdings went priced at 0 and worth 0.00. Synthetic numbers in the summary's shape.
+  const summary = (data) => on('GET', '/rest/participant/v2/portfolio/summary', () => json({ data }));
+  const plan = (p) => ({ typeName: 'Synthetic RSU plan', modellingCategory: 'SAVINGS_PLAN', fundId: 9001, futureData: [], cashAward: false, cashFund: false, ...p });
+
+  test('amounts with their currency code, before or after: the price, the value as the site gives it, the releases and sales', async () => {
+    const report = await run(NAME);
+    assert.equal(report.result.outcome, 'complete');
+    assert.deepEqual(report.outputs.balances[0].positions, [{ security: { symbol: 'SYNW', name: 'Synthetic Widgets Ltd' }, quantity: '56.5000', price: '210.4000', value: '11887.60' }]);
+    // bsot-2's fair market value, sale, fee and tax, and its grant's price, are all "N USD" (the fee "USD N").
+    const sale = report.outputs.investments.find((r) => r.activity_type === 'sell');
+    assert.deepEqual([sale.amount, sale.investment.price, sale.investment.fee], ['3626.88', '201.5000', '0.12']);
+    // The value is the site's (available and in progress), not units × price; valuedAtPrice when there is no companyStockPrice.
+    const valued = await run(NAME, { respond: summary({ valuedAtPrice: '200 USD', portfolioData: [plan({ availableQuantity: 44, availableValue: '9,000.5 USD', inProgressQuantity: 12.5, inProgressValue: 'USD 2,500' })] }) });
+    assert.deepEqual(valued.outputs.balances[0].positions[0], { security: { symbol: 'SYNW', name: 'Synthetic Widgets Ltd' }, quantity: '56.5000', price: '200.0000', value: '11500.50' });
+  });
+
+  test('units held with no price fail the account and send no balance; an amount in another currency fails it too', async () => {
+    for (const data of [
+      { companyStockPrice: '0 USD', portfolioData: [plan({ availableQuantity: 44, availableValue: '0 USD', inProgressQuantity: 12.5, inProgressValue: '0 USD' })] },
+      { companyStockPrice: 'n/a', portfolioData: [plan({ availableQuantity: 56.5 })] },
+      { portfolioData: [plan({ availableQuantity: 56.5, availableValue: '11,887.60 USD' })] },
+    ]) {
+      const report = await run(NAME, { respond: summary(data) });
+      assert.equal(report.result.outcome, 'partial', JSON.stringify(data));
+      assert.deepEqual(report.result.accounts, [{ account_id: '70004417', reason: 'Morgan Stanley at Work gave no price for the units you hold, so no balance was sent' }]);
+      assert.equal(report.outputs.balances, undefined, 'no zero balance');
+      assert.equal(report.outputs.investments.length, 3, 'its rows still go');
+    }
+    // Holding nothing at no price is a balance of nothing.
+    const none = await run(NAME, { respond: (m, url, body) => summary({ companyStockPrice: '0 USD', portfolioData: [] })(m, url, body) || on('POST', '/graphql', () => json({ data: { transactions: { completed: [] } } }))(m, url, body) });
+    assert.deepEqual([none.result.outcome, none.outputs.balances[0].positions[0].quantity, none.outputs.balances[0].positions[0].value], ['complete', '0.0000', '0.00']);
+    const euros = await run(NAME, { respond: summary({ companyStockPrice: '210.40 EUR', portfolioData: [plan({ availableQuantity: 56.5 })] }) });
+    assert.deepEqual(euros.result.accounts, [{ account_id: '70004417', reason: "Morgan Stanley at Work gave an amount in EUR, not in the account's USD: its amounts are left out" }]);
+    assert.equal(euros.outputs.balances, undefined);
+    const fmv = await run(NAME, { respond: on('GET', '/sw-ptpapi/v1/bsots/bsot-SYN-2', () => json({ fmv: 'CAD 201.50' })) });
+    assert.match(fmv.result.accounts[0].reason, /an amount in CAD, not in the account's USD/);
   });
 });
 
