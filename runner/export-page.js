@@ -56,8 +56,12 @@
   const { WHY } = AddSources;
   /** The outputs a run's count of rows adds up, and the shared progress model's input (runner/live-line.js). */
   const { ROWS, rowsOf, progressInput } = LiveLine;
-  /** Where Export all sends while the person chose nothing: files (To Il Conto is chosen once connected). */
-  const DEFAULT_OUTPUTS = { ilconto: false, files: true };
+  /**
+   * Where Export all sends while the person chose nothing: To Il Conto alone (the user's
+   * decision of 2026-12-23, ADR-1005 decision 14), files only while not connected, the one
+   * place there is then.
+   */
+  const DEFAULT_OUTPUTS = { ilconto: true, files: false };
 
   /** The words of a language (`t`), English when none is given. */
   const english = () => I18n.words(I18n.BASE);
@@ -264,9 +268,9 @@
       }
     }
 
-    /** The Settings page's choice kept, for the next time and the other pages. */
+    /** The Settings page's choice kept, for the next time and the other pages: only while connected (files alone are no choice before). */
     function keepOutputs() {
-      outputs.set({ ilconto: $('be-to-ilconto').checked, files: $('be-to-files').checked });
+      if (server.connected === true) outputs.set({ ilconto: $('be-to-ilconto').checked, files: $('be-to-files').checked });
       applyOutputs();
       renderSteps();
     }
@@ -293,11 +297,12 @@
       }
       if (answer.status === 'connected') {
         connecting = false;
-        // To Il Conto, and files only if the person chose them: files while not connected were
-        // where it went for want of anything else, not a choice (so Export all needs no trip to
-        // Settings › Updating after connecting).
+        // To Il Conto alone (ADR-1005 decision 14): files while not connected were where it went
+        // for want of anything else, not a choice, so Export all needs no trip to Settings ›
+        // Updating after connecting. A choice made while connected before (To Il Conto in it)
+        // stays as it was.
         const kept = outputs.get();
-        outputs.set({ ilconto: true, files: kept !== null && kept.files === true });
+        if (kept === null || kept.ilconto !== true) outputs.set({ ...DEFAULT_OUTPUTS });
         await loadServer();
         sayKey('sources_connected_short', { url: server.url });
         return 'connected';

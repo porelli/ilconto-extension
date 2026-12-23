@@ -115,11 +115,11 @@
       draw();
     }
 
-    /** Where an export from here sends: where Export all's two boxes say (To Il Conto only while connected), files when nothing else. */
+    /** Where an export from here sends: where Export all's two boxes say (To Il Conto alone when nothing was chosen, only while connected), files when nothing else. */
     function destinations() {
       const chosen = env.outputs ? env.outputs() : null;
-      const ilconto = server.connected === true && Boolean(chosen && chosen.ilconto);
-      return { ilconto, files: (chosen ? chosen.files === true : true) || !ilconto };
+      const ilconto = server.connected === true && (chosen === null || chosen.ilconto === true);
+      return { ilconto, files: (chosen !== null && chosen.files === true) || !ilconto };
     }
 
     /** The site script the popup is about: the tab's lead (a source first), or none. */

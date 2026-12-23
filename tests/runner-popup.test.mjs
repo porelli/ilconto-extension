@@ -150,15 +150,15 @@ test("a supported site that isn't a source yet: Add and export, a quiet Just thi
   assert.equal(byId('be-popup-now').children.map(text)[0], 'Example Bank isn\'t one of your sources yet.');
   const [add, once] = buttonsOf(byId('be-popup-now'));
   assert.deepEqual([text(add), add.getAttribute('aria-label'), text(once), once.getAttribute('aria-label'), once.getAttribute('class')], ['Add and export', 'Add and export: Example Bank', 'Just this once', 'Just this once: export Example Bank without adding it', 'be-action-btn be-quiet']);
-  // Where it goes, nothing kept: files.
-  assert.deepEqual(p.destinations(), { ilconto: false, files: true });
-  assert.match(text(byId('be-popup-now')), /It saves files, as Export all does\./);
+  // Where it goes, nothing kept, connected: To Il Conto alone (ADR-1005 decision 14).
+  assert.deepEqual(p.destinations(), { ilconto: true, files: false });
+  assert.match(text(byId('be-popup-now')), /It goes to your Il Conto, as Export all sends\./);
   // Add and export: added with this tab's page, then exported now.
   await add.click();
-  assert.deepEqual(sent().slice(-2), [{ action: 'export-source-add', adapter: { kind: 'bundled', id: 'bank' }, url: 'https://bank.example/accounts' }, { action: 'export-all', keys: ['bundled:bank'], ilconto: false, files: true }]);
+  assert.deepEqual(sent().slice(-2), [{ action: 'export-source-add', adapter: { kind: 'bundled', id: 'bank' }, url: 'https://bank.example/accounts' }, { action: 'export-all', keys: ['bundled:bank'], ilconto: true, files: false }]);
   // Just this once: on this tab, not added.
   await buttonsOf(byId('be-popup-now'))[1].click();
-  assert.deepEqual(sent().at(-1), { action: 'export-here', tabId: 7, adapter: { kind: 'bundled', id: 'bank' }, ilconto: false, files: true });
+  assert.deepEqual(sent().at(-1), { action: 'export-here', tabId: 7, adapter: { kind: 'bundled', id: 'bank' }, ilconto: true, files: false });
   // Another export runs: both off, said why.
   api.answers['export-state'] = { running: true, started_at: 'b', results: [result({ key: 'bundled:other', name: 'Other', status: 'running' })] };
   await p.follow();
@@ -334,7 +334,7 @@ test('in its page: its static words, the active tab shown, Export all\'s choice 
     assert.equal(text(byId('be-pause-state')), 'The extension runs on Example Bank.');
     assert.deepEqual(JSON.parse(JSON.stringify(api.sent.find((m) => m.action === 'pause-state'))), { action: 'pause-state', tabId: 7 });
     assert.equal(text(byIdIn(byId('be-popup-name'), 'be-popup-name')), 'Example Bank');
-    assert.deepEqual(JSON.parse(JSON.stringify(ctx.IlContoPopup.destinations())), kept.startsWith('{"') ? { ilconto: true, files: true } : { ilconto: false, files: true });
+    assert.deepEqual(JSON.parse(JSON.stringify(ctx.IlContoPopup.destinations())), kept.startsWith('{"') ? { ilconto: true, files: true } : { ilconto: true, files: false }, 'nothing kept (unreadable): To Il Conto alone');
     // A page not built (no build-info.json): never asked whether it is stale.
     assert.equal(byId('be-stale').hidden, true);
     assert.equal(api.tabs.onActivated.listeners.length, 0, "the popup's tab doesn't change");

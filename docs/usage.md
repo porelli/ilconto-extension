@@ -44,7 +44,7 @@ and the sections for developers below keep that word. The [README](../README.md)
 - **Settings** (a page in a tab, the panel's ⚙): Your Il Conto (Connect, Disconnect), Sources
   (each with its start page and last exports, Export everything again, Remove with Undo, Select
   for Remove N sources, and Add sources), Updating (where Export all and a source's own export
-  send: To Il Conto, Save files; once connected, To Il Conto alone unless you chose files), Pause (what is paused, each with Resume, and Pause everywhere
+  send: To Il Conto, Save files; files while not connected, then To Il Conto alone unless you choose otherwise), Pause (what is paused, each with Resume, and Pause everywhere
   for how long), Catalogue (updates waiting for your approval, your repositories), Look (the
   theme; the words follow the browser's language) and For developers (the Site scripts,
   Catalogue and Publish pages, and the build id). One status region, under its header.
@@ -215,7 +215,8 @@ Connect shows a code to approve on your Il Conto; it may only import, `import:wr
 Conto's import review and account mapping, with the site script that read them. Connect it in
 each browser you use: each is listed in Il Conto (Sources › Use the extension) under its own name,
 such as "Firefox on macOS", and disconnected there on its own; connecting the same browser again
-replaces only its own link (amendment of 2026-11-28). Save files saves
+replaces only its own link (amendment of 2026-11-28). Once connected, exports go to Il Conto
+alone until you choose otherwise in Settings › Updating. Save files saves
 the files instead, or as well; each source remembers when it last reached Il Conto and files,
 and its next export starts a week before the earlier of the two you chose
 ([docs/adr/1005-export-all-and-export-to-il-conto.md](adr/1005-export-all-and-export-to-il-conto.md)).

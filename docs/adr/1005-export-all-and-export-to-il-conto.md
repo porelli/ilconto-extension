@@ -1,7 +1,7 @@
 # ADR-1005: Export all, Export to Il Conto, Save files
 
 - Status: Proposed
-- Date: 2026-11-24; amended 2026-11-28 (several browsers linked to one Il Conto, below; decisions 6 and 7 by ADR-1041) 2026-12-19 (a run for Il Conto ends once Il Conto took it, Send again, a store's first export, below) and 2026-12-21 (a later export to Il Conto starts from what Il Conto has when that is less, decision 13)
+- Date: 2026-11-24; amended 2026-11-28 (several browsers linked to one Il Conto, below; decisions 6 and 7 by ADR-1041) 2026-12-19 (a run for Il Conto ends once Il Conto took it, Send again, a store's first export, below) and 2026-12-21 (a later export to Il Conto starts from what Il Conto has when that is less, decision 13) and 2026-12-23 (To Il Conto alone by default once connected, decision 14)
 - Builds on ADR-1002 (the runner in the extension), Il Conto's ADR-0050 (the OAuth server, the `ilconto-extension` client), ADR-0051 and ADR-0585 (the import API's batches and balances), ADR-0661 (review batches and per-source trust), ADR-0991 (provenance of pushed data), ADR-0952/0953 (`ilconto.receipts` and its import) and ADR-0984 (the grants import); stream X-5 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md`, the bank-adapters design's goals 4 and 5 and Decision 6
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 
@@ -222,6 +222,25 @@ export in a new browser read its whole history, as `firstDay` looked only at acc
     to Il Conto with none asks Il Conto as it runs (the day after the last it has; from the
     start when it has none, doesn't answer, or the run is for files too). "Export everything
     again" reads everything, the first day aside (ADR-1052, amended 2026-12-21).
+
+### Amendment, 2026-12-23: To Il Conto alone by default
+
+The user's decision of 2026-12-23: where a source's exports go (To Il Conto, Save files, or
+both), the default is To Il Conto alone, never both and never files. The one choice is
+`ilconto.outputs` (Settings › Updating, the panel's line under Export all, a site's screen and
+the toolbar popup all read it; there is no choice per source). Before, connecting chose To Il
+Conto and kept files too when files had been ticked while not connected, and a connected
+browser with nothing kept (connected from another page, or with no page following the
+approval) sent to files alone.
+
+14. **To Il Conto alone unless the person chose otherwise while connected.** Nothing kept and
+    connected, every page sends to Il Conto alone (`DEFAULT_OUTPUTS`, `{ilconto: true, files:
+    false}`; the popup's own reading the same). Not connected, files are the only place, and
+    the boxes there are no choice: ticking files then is not kept. Connecting sets To Il Conto
+    alone, unless the kept choice was made while connected before (To Il Conto in it, files
+    too or not), which stays as it was, as does any choice already kept. Tested in
+    `tests/runner-export-page.test.mjs` (connect, connect again, nothing kept) and
+    `tests/runner-popup.test.mjs`.
 
 ## Alternatives considered
 
