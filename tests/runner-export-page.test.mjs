@@ -333,8 +333,23 @@ test('connect: the browser asked for the instance first, the code shown, its pag
   assert.equal(byId['be-to-ilconto'].checked, false);
   // The address stays as it was typed.
   assert.equal(byId['be-ic-url'].value, 'https://money.example/');
-  // Files chosen meanwhile: connected again, to Il Conto and still to files.
+  // Files ticked while not connected are no choice (files are the only place then): not kept,
+  // and connected again, To Il Conto alone (the user's decision of 2026-12-23, ADR-1005 decision 14).
+  byId['be-to-files'].checked = false;
+  for (const fn of byId['be-to-files'].listeners.change) fn();
+  byId['be-to-files'].checked = true;
+  for (const fn of byId['be-to-files'].listeners.change) fn();
+  assert.deepEqual([env.outputs.get(), byId['be-to-files'].checked], [{ ilconto: true, files: false }, true]);
   env.outputs.set({ ilconto: false, files: true });
+  await byId['be-ic-go'].click();
+  await env.run();
+  assert.match(byId['be-ic-state'].textContent, /^Connected to https:\/\/money\.example\./);
+  assert.deepEqual(env.outputs.get(), { ilconto: true, files: false });
+  // Both, chosen while connected: kept through a disconnect and connecting again.
+  byId['be-to-files'].checked = true;
+  for (const fn of byId['be-to-files'].listeners.change) fn();
+  assert.deepEqual(env.outputs.get(), { ilconto: true, files: true });
+  await byId['be-ic-disconnect'].click();
   await byId['be-ic-go'].click();
   await env.run();
   assert.match(byId['be-ic-state'].textContent, /^Connected to https:\/\/money\.example\./);
@@ -495,7 +510,8 @@ test('Export all: followed to its end in the shared progress view, each source s
   await p.show();
   assert.deepEqual(byId['be-results'].children, []);
   await byId['be-export-all'].click();
-  assert.deepEqual(api.sent.find((m) => m.action === 'export-all'), { action: 'export-all', ilconto: false, files: true });
+  // Nothing chosen, connected: To Il Conto alone (ADR-1005 decision 14).
+  assert.deepEqual(api.sent.find((m) => m.action === 'export-all'), { action: 'export-all', ilconto: true, files: false });
   assert.deepEqual(lines(byId['be-results']), ['All sources: to Il Conto', '0 of 2 done', 'Example Bank', 'running', 'Example Broker', 'waiting']);
   assert.equal(byId['be-export-all'].disabled, true);
   assert.deepEqual(env.timers.map((t) => t.ms), [page.FOLLOW_MS]);
@@ -918,7 +934,7 @@ test('where it goes, in the shared words and their language: To Il Conto and Sav
   await p.loadSources();
   const [item] = french.byId['be-src-list'].children;
   assert.equal(buttons(item)[I18n.say('fr', 'screen_remove', { name: 'example.example-bank' })].attrs.lang, 'fr');
-  assert.deepEqual([french.byId['be-ex-goes'].textContent, french.byId['be-ex-goes'].attrs.lang], [I18n.say('fr', 'home_goes_files'), 'fr']);
+  assert.deepEqual([french.byId['be-ex-goes'].textContent, french.byId['be-ex-goes'].attrs.lang], [I18n.say('fr', 'home_goes_ilconto'), 'fr']);
   await p.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [{ ...RESULTS[1], files: 0 }] });
   const { section } = progressOf(french.byId);
   assert.deepEqual([section.children[0].textContent, section.children[0].attrs.lang], ['Toutes les sources : vers Il Conto', 'fr']);
@@ -1778,13 +1794,14 @@ test("Export all's choice of where it sends: one for the panel and the sources p
   kept = { ilconto: true, files: false };
   await p.loadServer();
   assert.deepEqual([byId['be-to-ilconto'].checked, byId['be-to-files'].checked, byId['be-ex-goes'].textContent], [false, true, 'It goes to files on this computer.']);
-  assert.deepEqual(page.outputsOf(null, true), page.DEFAULT_OUTPUTS);
+  assert.deepEqual([page.outputsOf(null, true), page.DEFAULT_OUTPUTS], [{ ilconto: true, files: false }, { ilconto: true, files: false }]);
   assert.deepEqual(page.outputsOf({ ilconto: true, files: false }, true), { ilconto: true, files: false });
-  // Nothing kept yet: Save files, as before.
+  assert.deepEqual(page.outputsOf(null, false), { ilconto: false, files: true }, 'files while not connected, the only place then');
+  // Nothing kept yet, connected: To Il Conto alone (the user's decision of 2026-12-23, ADR-1005 decision 14).
   const fresh = dom();
   const q = createPage(fresh.doc, fakeApi({ connected: true }), fakeEnv());
   await q.loadServer();
-  assert.deepEqual([fresh.byId['be-to-ilconto'].checked, fresh.byId['be-to-files'].checked], [false, true]);
+  assert.deepEqual([fresh.byId['be-to-ilconto'].checked, fresh.byId['be-to-files'].checked, fresh.byId['be-ex-goes'].textContent], [true, false, 'It goes to Il Conto.']);
 });
 
 test('a run whose sending failed (the operator\'s finding of 2026-12-19): kept in this browser, said on its line and its row, with Send again; a store says where its first export starts', async () => {
