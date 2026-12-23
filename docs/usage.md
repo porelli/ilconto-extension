@@ -220,11 +220,13 @@ alone until you choose otherwise in Settings › Updating. Save files saves
 the files instead, or as well; each source remembers when it last reached Il Conto and files,
 and its next export starts a week before the earlier of the two you chose
 ([docs/adr/1005-export-all-and-export-to-il-conto.md](adr/1005-export-all-and-export-to-il-conto.md)).
-To Il Conto, it starts earlier still when your Il Conto has less of it than that (you undid a
-run there, or deleted rows): a week before the last day Il Conto has of the bank's accounts
-(`GET /api/v1/import/institutions`), or of the store's orders, asked before each export; from
-the start when it has none of them, never before the first day you chose; as before when Il
-Conto doesn't answer. Only a first day you chose under "Change the start" is kept as a bound.
+To Il Conto, it starts earlier still only when your Il Conto lacks something its exports sent
+(you undid a run there, it still waits for review, or you deleted rows): a week before the last
+day Il Conto has of the bank's accounts (`GET /api/v1/import/institutions`), or of the store's
+orders, asked before each export, when that is before the newest row the source's exports
+delivered; from the start when it has none of them, never before the first day you chose; as
+before when Il Conto doesn't answer. An account with nothing new for months doesn't pull its
+exports back (amendment of 2026-12-23, decision 15). Only a first day you chose under "Change the start" is kept as a bound.
 Each source says what Il Conto did with its rows ("1 new, 791 already imported, 0 waiting for
 review", and why rows wait; how many receipts wait in your Inbox, with "Open your Inbox", and how many were refused), or ends failed when Il Conto couldn't import it (and why), and "Export everything again" (in Settings › Sources, and on the
 site script's Details page) makes its next export send its whole history, once you confirm

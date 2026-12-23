@@ -1362,6 +1362,17 @@
       },
       "changes": [
         {
+          "version": "1.2.4",
+          "summary": {
+            "en": "When Bitstamp asks for your security code to export more than 90 days, the run now says so and what to do: on Bitstamp's Transaction History, export a range starting more than 90 days back, enter the code, then run it again. Before, it said Bitstamp had refused the session.",
+            "fr": "Quand Bitstamp demande votre code de sécurité pour exporter plus de 90 jours, l'exécution le dit désormais, avec ce qu'il faut faire : dans l'historique des transactions de Bitstamp, exportez une période commençant plus de 90 jours en arrière, saisissez le code, puis relancez-la. Auparavant, elle disait que Bitstamp avait refusé la session.",
+            "it": "Quando Bitstamp chiede il tuo codice di sicurezza per esportare più di 90 giorni, l'esecuzione ora lo dice, con cosa fare: nella cronologia delle transazioni di Bitstamp, esporta un periodo che inizia più di 90 giorni fa, inserisci il codice, poi eseguila di nuovo. Prima diceva che Bitstamp aveva rifiutato la sessione.",
+            "de": "Wenn Bitstamp für einen Export von mehr als 90 Tagen deinen Sicherheitscode verlangt, sagt der Lauf das jetzt, und was zu tun ist: Exportiere in Bitstamps Transaktionsverlauf einen Zeitraum, der mehr als 90 Tage zurückliegt, gib den Code ein und starte ihn dann erneut. Zuvor hieß es, Bitstamp habe die Sitzung abgelehnt.",
+            "es": "Cuando Bitstamp pide tu código de seguridad para exportar más de 90 días, la ejecución ahora lo dice, con lo que hay que hacer: en el historial de transacciones de Bitstamp, exporta un periodo que empiece hace más de 90 días, introduce el código y vuelve a ejecutarla. Antes decía que Bitstamp había rechazado la sesión.",
+            "pt": "Quando a Bitstamp pede seu código de segurança para exportar mais de 90 dias, a execução agora diz isso e o que fazer: no histórico de transações da Bitstamp, exporte um período que comece há mais de 90 dias, insira o código e execute-a de novo. Antes, dizia que a Bitstamp tinha recusado a sessão."
+          }
+        },
+        {
           "version": "1.2.3",
           "summary": {
             "en": "Amounts in euros are rounded to the cent on their own digits, half a cent up: before, a calculation error rounded some exact half cents (such as 1.005) down, which could leave your balance a cent off Bitstamp's.",

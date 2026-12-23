@@ -155,6 +155,8 @@ test("a claims adapter on a bank's domain: each export reads every claim, never 
   // a new version of its adapter, reaches Il Conto (which updates a claim that changed).
   w.runs.length = 0;
   lastDay = '2026-11-10';
+  // What the bank's exports delivered (synthetic): newer than its accounts' last day there now.
+  w.kept[exporter.SOURCES].find((s) => s.adapter.id === bank.id).delivered = '2026-12-18';
   w.tick(30 * 86_400_000);
   await w.exporter.start({ ilconto: true, files: false });
   await w.exporter.settled();

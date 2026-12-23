@@ -1,7 +1,7 @@
 # ADR-1005: Export all, Export to Il Conto, Save files
 
 - Status: Proposed
-- Date: 2026-11-24; amended 2026-11-28 (several browsers linked to one Il Conto, below; decisions 6 and 7 by ADR-1041) 2026-12-19 (a run for Il Conto ends once Il Conto took it, Send again, a store's first export, below) and 2026-12-21 (a later export to Il Conto starts from what Il Conto has when that is less, decision 13) and 2026-12-23 (To Il Conto alone by default once connected, decision 14)
+- Date: 2026-11-24; amended 2026-11-28 (several browsers linked to one Il Conto, below; decisions 6 and 7 by ADR-1041) 2026-12-19 (a run for Il Conto ends once Il Conto took it, Send again, a store's first export, below) and 2026-12-21 (a later export to Il Conto starts from what Il Conto has when that is less, decision 13) and 2026-12-23 (To Il Conto alone by default once connected, decision 14; back past the last export only when Il Conto lacks what it was sent, decision 15)
 - Builds on ADR-1002 (the runner in the extension), Il Conto's ADR-0050 (the OAuth server, the `ilconto-extension` client), ADR-0051 and ADR-0585 (the import API's batches and balances), ADR-0661 (review batches and per-source trust), ADR-0991 (provenance of pushed data), ADR-0952/0953 (`ilconto.receipts` and its import) and ADR-0984 (the grants import); stream X-5 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md`, the bank-adapters design's goals 4 and 5 and Decision 6
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 
@@ -245,6 +245,56 @@ approval) sent to files alone.
     `tests/runner-export-page.test.mjs` (connect, connect again, nothing kept) and
     `tests/runner-popup.test.mjs`.
 
+### Amendment, 2026-12-23: back only when Il Conto lacks what it was sent
+
+The operator's Bitstamp 1.2.3 run of 2026-12-23 ended "Bitstamp refused the session": its
+export answered 401 `sca-required`, as it does for a `fromDate` more than 90 days back on the
+session alone. The source's last export to Il Conto was Dec 21, so it would have read from Dec
+14; decision 13 pulled it back to a week before Il Conto's newest day of the institution's
+accounts. That day was missing (an Il Conto bug, fixed apart, answered no account), so it read
+everything; with it, it would have been Oct 15, 2025, as the account is dormant (its newest row
+of Oct 22, 2025), on every run. Decision 13 took "Il Conto's newest day is before the last
+export" as "Il Conto lost something", which a dormant account always is.
+
+15. **A run goes back past its last export only when Il Conto lacks something the source's
+    exports sent it.** Each export to Il Conto that ends complete keeps, on the source,
+    `delivered`: the newest day of a row it sent that Il Conto took (a review batch's records
+    by their results, all but those `held` for their account's mapping or refused; a store's
+    receipts by the day each was bought), the later of it and what earlier exports delivered;
+    null when none ever did. It starts from nothing on a first export and after "Export
+    everything again". Decision 13's `back` then applies only when Il Conto's newest day (the
+    institutions' `last_day`, or a store's newest purchase day) is before `delivered`, or Il
+    Conto has nothing of it while something was delivered: a run undone there, one still
+    waiting for review (a new review batch of the same source and accounts replaces it, so it
+    must hold those rows again, Il Conto's ADR-1409), rows deleted. A source whose exports
+    delivered nothing lacks nothing. Otherwise the run starts from its last export less a week,
+    however old the accounts' newest rows: a last export on Dec 21 of an account unchanged
+    since 2025 starts on Dec 14. Unchanged: a first export (decisions 12 and 13), an export
+    that never reached Il Conto (its last export didn't move, and "Send again" holds what it
+    read), a run for files alone, the person's first day, and "Export everything again" as
+    the explicit way to read everything. When either side isn't known, the run goes back as
+    decision 13 did: a source last exported before `delivered` was kept (until an export of it
+    sends a row), and a store's day from an Il Conto without `import.known.dates` (when it
+    imported a receipt, not when it was bought).
+
+    What Il Conto's API offers for this, with the connection's `import:write` (it reads
+    nothing else, decision 3): the last day of each institution's accounts, the earliest of
+    their newest rows (`GET /api/v1/import/institutions`, ADR-1352), a store's receipts and
+    their days (`GET /api/v1/import/known`), and each review batch's run ids and one result per
+    record. Whether a run was undone it doesn't say to that scope (`GET /api/v1/imports/{id}`
+    needs `ledger:read`), and the extension kept only when the last export ended, not what it
+    covered: so the extension keeps what it delivered and sets it against the newest day Il
+    Conto has. Il Conto's `GET /api/v1/browser/sources` lists a source's accounts with each
+    one's newest day (`covered_to`), but only for an adapter the instance holds from a
+    catalogue: not used, as an extension's source may be none.
+
+    Tested in `tests/runner-export.test.mjs` (a dormant account exported two days ago, an
+    export undone, a first export, rows held or refused, a source from before, "Export
+    everything again", a store) and `tests/runner-export-claims.test.mjs`. A bank that asks for
+    a fresh code to read further back says so as a step-up (Bitstamp 1.2.4): a first export
+    still reads the whole history, and the person enters the code on the bank's site
+    themselves; the extension doesn't guess a bank's limit.
+
 ## Alternatives considered
 
 - **Plain batches** (`/import/batches`, the design's words): they commit a reviewed adapter's
@@ -290,8 +340,17 @@ approval) sent to files alone.
   got, if the import that brought the newest left older ones out. "Export everything again" or
   a first day chosen in "Change the start" reads them.
 - Decision 13 starts a bank's export a week before the *earliest* last day of its accounts in
-  Il Conto: an account with nothing new for months (a dormant savings account) has each export
-  read from then, and one not mapped yet has each read everything, until it is mapped. Il Conto
-  drops what it already has, so this costs reading time, never duplicates.
+  Il Conto, and since decision 15 only when that is before what its exports delivered, the
+  newest day of any of its accounts. A bank with a dormant account beside an active one (its
+  accounts' newest days apart) still has each export read from the dormant one's day, and one
+  with an account not mapped yet each read everything while rows of its other accounts were
+  delivered, until it is mapped: Il Conto's route gives the earliest day only, not each
+  account's. Il Conto drops what it already has, so this costs reading time, never
+  duplicates, though a bank that limits how far back a session reads (Bitstamp, 90 days) asks
+  for its code on each such run.
+- Decision 15 sees a loss only where it lowers the earliest last day of the accounts below
+  what was delivered: rows undone in Il Conto that leave each account's newest row in place
+  (an older run's, a day in the middle) aren't read again. "Export everything again" reads
+  them.
 - The sign-in tab is the person's: "Export again" is pressed by them once they signed in; the
   extension doesn't watch the tab.

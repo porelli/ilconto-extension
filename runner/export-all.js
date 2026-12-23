@@ -179,6 +179,43 @@
   }
 
   /**
+   * Whether Il Conto lacks something a source's exports sent it (ADR-1005
+   * decision 15), so that its next run goes back past `since` (startFor's
+   * `back`): `delivered` is the newest day of a row its exports to Il Conto
+   * sent and Il Conto took (null: none ever; undefined: not known, its last
+   * export from before the extension kept it), `newest` the newest day Il
+   * Conto has of it now (lastDayOf's, or a store's newest purchase; null:
+   * nothing; undefined: it can't say). Never when it sent nothing; when
+   * either isn't known, as before (it may); else when Il Conto has nothing
+   * of it, or its newest day is before what was delivered (a run undone or
+   * still waiting for review there, rows deleted).
+   */
+  function lacks(delivered, newest) {
+    if (delivered === null) return false;
+    if (delivered === undefined || newest === undefined) return true;
+    return newest === null || newest < delivered;
+  }
+
+  /** Statuses of a record Il Conto didn't take: held for its account's mapping (kept on it), or refused. */
+  const NOT_TAKEN = new Set(['held', 'invalid', 'forbidden']);
+
+  /**
+   * The newest day of `records` (a review batch's) Il Conto took, by its
+   * `results` (one per record, by `index`): every one but those it held or
+   * refused; null when none.
+   */
+  function newestTaken(records, results) {
+    const left = new Set((Array.isArray(results) ? results : []).filter((r) => r && NOT_TAKEN.has(r.status)).map((r) => r.index));
+    return newestDay(records.filter((_, i) => !left.has(i)));
+  }
+
+  /** The newest of `rows`' days (each `date`'s YYYY-MM-DD), or null. */
+  const newestDay = (rows) => rows.map((r) => String((r && r.date) || '').slice(0, 10)).filter(isDay).sort().pop() || null;
+
+  /** The later of days `a` and `b`, either of which may be null. */
+  const later = (a, b) => (a === null || (b !== null && b > a) ? b : a);
+
+  /**
    * Whether a source's run for `destinations` is told what Il Conto already
    * has (ADR-1329): only one whose data goes to Il Conto alone (a file holds
    * what the run read, whole), and once the source reached Il Conto before
@@ -378,12 +415,26 @@
    * null when the answer says nothing usable.
    */
   function storeStartOf(got, dated) {
+    return startOfNewest(storeNewest(got, dated));
+  }
+
+  /** Where a store's export starts by `known` (storeNewest's), or null. */
+  function startOfNewest(known) {
+    return known === null ? null : { day: known.newest === null ? null : sinceOf(known.newest), basis: known.basis };
+  }
+
+  /**
+   * The newest day Il Conto has of a store, by `GET /api/v1/import/known`'s
+   * answer `got` (`dated` as storeStartOf's): `{newest, basis}`, `newest`
+   * null when it has no receipt of it; null when it said nothing usable.
+   */
+  function storeNewest(got, dated) {
     if (!got || !Array.isArray(got.receipts)) return null;
-    if (got.receipts.length === 0) return { day: null, basis: 'nothing' };
+    if (got.receipts.length === 0) return { newest: null, basis: 'nothing' };
     const days = dated ? got.receipts.map((r) => r && r.date).filter(isDay) : [];
     const basis = days.length > 0 ? 'order' : 'imported';
     const newest = (days.length > 0 ? days : got.receipts.map((r) => String((r && r.imported_at) || '').slice(0, 10)).filter(isDay)).sort().pop();
-    return newest === undefined ? null : { day: sinceOf(newest), basis };
+    return newest === undefined ? null : { newest, basis };
   }
 
   /** The outputs a run's count of rows adds up (its accounts are not rows), as the sources page counts them. */
@@ -842,9 +893,13 @@
     }
     /** Where store `manifest`'s export starts by what Il Conto says of it now (storeStartOf), or null: not known (said nothing of). */
     async function storeStart(manifest) {
+      return startOfNewest(await storeKnown(manifest));
+    }
+    /** The newest day Il Conto has of store `manifest`, asked now (storeNewest's `{newest, basis}`), or null: not known. */
+    async function storeKnown(manifest) {
       try {
         const takes = env.server.capabilities ? await env.server.capabilities() : [];
-        return storeStartOf(await env.server.known(manifest, ['receipts']), takes.includes(CAPABILITIES.knownDates));
+        return storeNewest(await env.server.known(manifest, ['receipts']), takes.includes(CAPABILITIES.knownDates));
       } catch {
         return null;
       }
@@ -859,16 +914,20 @@
      * nothing of it; undefined when it didn't answer (an older Il Conto
      * without the route, or a question that failed), or can't say (a
      * claims adapter's: the import API lists no claims it has): the run
-     * then starts as before.
+     * then starts as before. With it, `newest`: that day itself, to set
+     * against what the source's exports delivered (lacks), undefined when
+     * it can't be (a store's day from when Il Conto imported its receipts,
+     * not when they were bought).
      */
     async function ilContoBack(manifest) {
       if (isStore(manifest)) {
-        const start = await storeStart(manifest);
-        return start === null ? undefined : start.day;
+        const known = await storeKnown(manifest);
+        if (known === null) return { back: undefined, newest: undefined };
+        return { back: known.newest === null ? null : sinceOf(known.newest), newest: known.basis === 'imported' ? undefined : known.newest };
       }
-      if (!readsAccounts(manifest)) return undefined;
+      if (!readsAccounts(manifest)) return { back: undefined, newest: undefined };
       const last = await accountsLastDay(manifest);
-      return last === null || last === undefined ? last : sinceOf(last);
+      return { back: last === null || last === undefined ? last : sinceOf(last), newest: last };
     }
     /**
      * The last day Il Conto has of bank `manifest`'s accounts, asked now
@@ -1087,9 +1146,12 @@
           result.reading.since = since;
         }
       } else if (since !== undefined && destinations.ilconto && !(source.from && since <= source.from)) {
-        // Any later export to Il Conto: from earlier than its last export there when Il Conto has less of it
-        // than that (a run undone in Il Conto, rows deleted there), so the days in between are read again.
-        since = startFor(since, await ilContoBack(manifest), source.from);
+        // Any later export to Il Conto: from earlier than its last export there only when Il Conto lacks
+        // something its exports sent (a run undone in Il Conto, rows deleted there), so the days in between
+        // are read again; else from its last export, however old its accounts' newest rows (a dormant
+        // account's, which Bitstamp exports past 90 days only after a fresh code, 2026-12-23).
+        const { back, newest } = await ilContoBack(manifest);
+        since = startFor(since, lacks(source.delivered, newest) ? back : undefined, source.from);
         result.reading.since = since || null;
       }
       let report;
@@ -1179,7 +1241,7 @@
       await forgetUnsent(source.key);
       starts.delete(manifest.id);
       if (took(result.sent)) await used(source.adapter, report.adapter);
-      if (end.status === 'complete') await exported(source.key, 'ilconto', at);
+      if (end.status === 'complete') await exported(source.key, 'ilconto', at, result.sent.newest);
       return report;
     }
 
@@ -1279,7 +1341,7 @@
       try {
         if (took(result.sent)) await used(held.adapter, held.report.adapter);
         // Its last export to Il Conto: when the run that read it ended, as if it had been sent then.
-        if (end.status === 'complete') await exported(held.key, 'ilconto', held.ended_at);
+        if (end.status === 'complete') await exported(held.key, 'ilconto', held.ended_at, result.sent.newest);
         await ran(held.key, result);
       } catch {
         // Sent: only its row's dates weren't kept.
@@ -1322,13 +1384,27 @@
       }
     }
 
-    /** Source `key` got everything since its run's day at `destination`, as of `at`. */
-    function exported(key, destination, at) {
+    /**
+     * Source `key` got everything since its run's day at `destination`, as
+     * of `at`; for Il Conto, with `newest`, the newest day of a row it took
+     * from that run (null: none), kept as what the source's exports
+     * delivered there (`delivered`, the later of it and what earlier ones
+     * did; lacks): from nothing on its first export, or after "Export
+     * everything again"; not known while neither an earlier export (from
+     * before it was kept) nor this one says.
+     */
+    function exported(key, destination, at, newest = null) {
       return change((list) => {
         const found = list.find((s) => s.key === key);
         if (found === undefined) return;
+        if (destination === 'ilconto') {
+          const before = found.everything === true || !(found.last && found.last.ilconto) ? null : found.delivered;
+          const delivered = before === undefined ? (newest === null ? undefined : newest) : later(before, newest);
+          if (delivered === undefined) delete found.delivered;
+          else found.delivered = delivered;
+          delete found.everything;
+        }
         found.last = { ...found.last, [destination]: at };
-        if (destination === 'ilconto') delete found.everything;
       });
     }
 
@@ -1389,7 +1465,7 @@
       // Claims only to a server that takes them (ADR-1393): else nothing goes, and the run waits to be sent again.
       const { claims = [] } = report.outputs;
       if (claims.length > 0 && !takes.includes(CAPABILITIES.claims)) throw new ExportError('claims_not_taken', I18n.coded('error_claims_not_taken', { n: claims.length }));
-      const sent = { records: null, balances_sent: 0, balances: 0, balances_review: 0, balances_refused: 0, balance_codes: [], refused: [], review_run_ids: [], run_ids: [], source_run_ids: [], grants: null, receipts: null, network: network === null ? 'none' : null, review_path: null };
+      const sent = { newest: null, records: null, balances_sent: 0, balances: 0, balances_review: 0, balances_refused: 0, balance_codes: [], refused: [], review_run_ids: [], run_ids: [], source_run_ids: [], grants: null, receipts: null, network: network === null ? 'none' : null, review_path: null };
       /** A review path Il Conto answered: kept when it says more than the one kept (pathRank). */
       const at = (p) => {
         if (typeof p === 'string' && (sent.review_path === null || pathRank(p) < pathRank(sent.review_path))) sent.review_path = p;
@@ -1459,6 +1535,7 @@
           sent.balances_refused += refusals.length;
           refused(answer.results, sent.refused);
           refused(refusals, sent.balance_codes);
+          sent.newest = later(sent.newest, newestTaken(batch.records, answer.results));
           if (answer.review_run_id) sent.review_run_ids.push(answer.review_run_id);
           if (answer.run_id) sent.run_ids.push(answer.run_id);
         }
@@ -1510,6 +1587,8 @@
             }
           }
         }
+        // Its receipts, by the day each was bought: Il Conto answers no result of each.
+        if (sent.receipts !== null) sent.newest = later(sent.newest, newestDay(receipts));
       } catch (error) {
         // Il Conto took some of its batches, then not the rest: their run ended failed, said with Il Conto's code.
         if (reports && batches > 0) {
@@ -2025,6 +2104,7 @@
           found.last = { ilconto: null, files: null };
           // Its whole history, a store's too: not from what Il Conto has of it.
           found.everything = true;
+          delete found.delivered;
         });
         return view(found);
       },
@@ -2255,5 +2335,5 @@
     };
   }
 
-  return { SOURCES, UNSENT, CHANGED, UNSENT_CHARS, CAPABILITIES, MAX_ACCOUNTS, siteAccounts, failedAccounts, ranAs, runReport, reviewUrl, storeStartOf, isStore, isClaims, readsAccounts, ROWS, problemsOf, receiptsFor, stepOf, OVERLAP_DAYS, startFor, lastDayOf, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, STOPPED, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
+  return { SOURCES, UNSENT, CHANGED, UNSENT_CHARS, CAPABILITIES, MAX_ACCOUNTS, siteAccounts, failedAccounts, ranAs, runReport, reviewUrl, storeStartOf, isStore, isClaims, readsAccounts, ROWS, problemsOf, receiptsFor, stepOf, OVERLAP_DAYS, startFor, lacks, newestTaken, lastDayOf, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, STOPPED, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
 });

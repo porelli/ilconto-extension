@@ -30,8 +30,10 @@
 // One account for the login: its sub-accounts' balances are added
 // together, and moves between them ("Sub Account Transfer") are internal,
 // so left out. When Bitstamp asks for a security code again before it
-// shows the history (it redirects to its security page), or answers with
-// a page instead of data, the run keeps what it read and says what to do.
+// shows the history (it redirects to its security page, or answers 401
+// `sca-required`, as its export does for more than 90 days), or answers
+// with a page instead of data, the run keeps what it read and says what
+// to do: the person enters any code on Bitstamp themselves.
 //
 // The web history is read in the person's own Bitstamp tab, with the
 // session they have open there (extension.json's `run_in: own_tab`), each
@@ -73,6 +75,13 @@ class Throttled extends Error {}
 // (it redirects to /security/request-token/).
 class StepUp extends Error {}
 const STEP_UP = "Bitstamp asks you to confirm it's you: open your transaction history on bitstamp.net, enter the code it asks for, then run it again";
+// Bitstamp's own answer to a request it serves only after a fresh code: a
+// 401 or 403 whose JSON says `"code": "sca-required"`. Its export answers
+// a fromDate within the last 90 days on the session alone and asks for
+// strong authentication for anything older (the operator's 1.2.3 run,
+// 2026-12-23): a step-up, which the person does on Bitstamp themselves.
+const SCA_REQUIRED = "sca-required";
+const SCA_EXPORT = "Bitstamp asks for your security code to export more than 90 days. On Bitstamp's Transaction History, export a range starting more than 90 days back and enter the code it asks for, then run this again";
 // Its security page without a code to enter: Bitstamp's security check stopped the read.
 const STOPPED = "Bitstamp's security check stopped the card history read. Open your Bitstamp transaction history yourself, then run it again from that tab";
 const ORIGIN = "https://www.bitstamp.net";
@@ -107,6 +116,21 @@ const fiat = (code) => FIAT.has(code);
 const asksCode = (html) => /<form\b[^>]*>(?:(?!<\/form>)[\s\S])*<input\b(?![^>]*\btype\s*=\s*["']?(?:hidden|submit|button)\b)[^>]*>/i.test(String(html ?? ""));
 
 /**
+ * What a 401 or 403 of Bitstamp's means: its step-up (StepUp, `stepUp`
+ * said) when its JSON body's `code` is `sca-required`, else the session
+ * refused (SignedOut).
+ */
+function refusal(response, stepUp) {
+  let code = null;
+  try {
+    code = JSON.parse(response.text())?.code ?? null;
+  } catch {
+    code = null;
+  }
+  return code === SCA_REQUIRED ? Object.assign(new StepUp(stepUp), { asks: true }) : new SignedOut("Bitstamp refused the session");
+}
+
+/**
  * GET `path` of Bitstamp's internal API, with its page's same-origin
  * headers (`csrf`, the csrftoken cookie, when the page has one); answers
  * its JSON. Landing on the security page throws StepUp, `asks` saying
@@ -115,7 +139,7 @@ const asksCode = (html) => /<form\b[^>]*>(?:(?!<\/form>)[\s\S])*<input\b(?![^>]*
 async function api(ctx, path, csrf) {
   const headers = { accept: "application/json", "x-requested-with": "XMLHttpRequest", ...(csrf ? { "x-csrftoken": csrf } : {}) };
   const response = await ctx.fetch(`${ORIGIN}/api-internal/${path}`, { headers });
-  if (response.status === 401 || response.status === 403) throw new SignedOut("Bitstamp refused the session");
+  if (response.status === 401 || response.status === 403) throw refusal(response, STEP_UP);
   const text = response.text();
   if (SECURITY.test(String(response.url ?? ""))) throw Object.assign(new StepUp(STEP_UP), { asks: asksCode(text) });
   if (/^\s*</.test(text)) throw new Throttled("Bitstamp answered with a page instead of data");
@@ -172,7 +196,7 @@ const EXPORT_KINDS = ["buy", "sell", "convert", "deposit", "crypto_deposit_rever
 async function exported(ctx, from, to) {
   const query = [`fromDate=${from}`, `toDate=${to}`, "useRfc4180=true", ...EXPORT_KINDS.map((k) => `${k}=true`)].join("&");
   const response = await ctx.fetch(`https://www.bitstamp.net/account/transactions/csv/export/?${query}`, { headers: { accept: "text/csv" } });
-  if (response.status === 401 || response.status === 403) throw new SignedOut("Bitstamp refused the session");
+  if (response.status === 401 || response.status === 403) throw refusal(response, SCA_EXPORT);
   if (SECURITY.test(String(response.url ?? ""))) throw new StepUp(STEP_UP);
   const text = response.text();
   if (!/^ID,/.test(text)) {

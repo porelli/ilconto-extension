@@ -189,6 +189,30 @@ test('a refused session ends the run signed out; another failure fails it', asyn
   assert.equal((await runAdapter(DIR, { answer: on(BALANCES, () => text('{nope')) })).result.outcome, 'failed');
 });
 
+test("Bitstamp's sca-required (a 401 or 403 asking for a fresh code): a step-up that says what to do, never a refused session", async () => {
+  const sca = (status) => json({ message: 'Strong authentication is required.', code: 'sca-required' }, status);
+  for (const status of [401, 403]) {
+    // The export, past its 90 days on the session alone (the operator's 1.2.3 run, 2026-12-23).
+    const exp = await runAdapter(DIR, { answer: on(EXPORT, () => sca(status)) });
+    assert.equal(exp.result.outcome, 'signed_out');
+    assert.equal(exp.result.reason, "Bitstamp asks for your security code to export more than 90 days. On Bitstamp's Transaction History, export a range starting more than 90 days back and enter the code it asks for, then run this again");
+    assert.doesNotMatch(exp.result.reason, /refused the session/);
+    // Its internal API: the balances end the run, a history window keeps the export.
+    const bal = await runAdapter(DIR, { answer: on(BALANCES, () => sca(status)) });
+    assert.equal(bal.result.outcome, 'signed_out');
+    assert.match(bal.result.reason, /confirm it's you/);
+    const hist = await runAdapter(DIR, { answer: on(HISTORY, () => sca(status)) });
+    assert.equal(hist.result.outcome, 'partial');
+    assert.match(hist.result.accounts[0].reason, /confirm it's you.*\(no card purchases were read\)$/);
+    assert.ok(hist.outputs.investments.length > 0);
+  }
+  // Another code, or a body that is no JSON, is still the session refused.
+  for (const body of [json({ code: 'other' }, 401), json(null, 401), text('nope', 403)]) {
+    const run = await runAdapter(DIR, { answer: on(EXPORT, () => body) });
+    assert.equal(run.result.reason, 'Bitstamp refused the session');
+  }
+});
+
 test('export rows: a sale for another crypto asset, quoted cells, fees in the asset on a sale and a transfer, kinds read by amount', async () => {
   const rows = csv(
     '2001,Main Account,Market,Sell,2026-06-01T10:00:00Z,50,XRP,0.005,BTC,0.0001,BTC,0.00001,BTC,1',
