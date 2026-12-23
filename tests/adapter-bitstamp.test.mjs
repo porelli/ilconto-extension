@@ -414,3 +414,13 @@ test('rates over more than 1000 days are read 1000 days at a time', async () => 
   assert.equal(Number(asked[1][0]) - Number(asked[0][0]), 1000 * 86400);
   assert.equal(Number(asked[0][1]) + 86400, Number(asked[1][0]));
 });
+
+test('EUR amounts are rounded on their own digits: half a cent rounds up, as 1.005 is no float', async () => {
+  const rows = csv(
+    '3001,Main Account,Market,Buy,2026-06-01T10:00:00Z,0.0001,BTC,1.005,EUR,10050,EUR,0.00500,EUR,9',
+    '3002,Main Account,Market,Sell,2026-06-02T10:00:00Z,0.0001,BTC,2.675,EUR,26750,EUR,1.00500,EUR,10',
+  );
+  const report = await runAdapter(DIR, { answer: (m, url) => (url.pathname === EXPORT ? rows : url.pathname === HISTORY ? json({ data: [] }) : undefined) });
+  const lines = Object.fromEntries(report.outputs.investments.map((i) => [i.canonical_id, [i.amount, i.investment.fee]]));
+  assert.deepEqual(lines, { bitstamp_3001: ['-1.02', '0.01'], bitstamp_3002: ['1.67', '1.01'] });
+});

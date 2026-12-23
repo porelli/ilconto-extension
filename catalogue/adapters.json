@@ -1362,6 +1362,17 @@
       },
       "changes": [
         {
+          "version": "1.2.3",
+          "summary": {
+            "en": "Amounts in euros are rounded to the cent on their own digits, half a cent up: before, a calculation error rounded some exact half cents (such as 1.005) down, which could leave your balance a cent off Bitstamp's.",
+            "fr": "Les montants en euros sont arrondis au centime sur leurs propres chiffres, le demi-centime au-dessus : auparavant, une erreur de calcul arrondissait certains demi-centimes exacts (comme 1,005) en dessous, ce qui pouvait laisser votre solde à un centime de celui de Bitstamp.",
+            "it": "Gli importi in euro sono arrotondati al centesimo sulle loro cifre, il mezzo centesimo per eccesso: prima un errore di calcolo arrotondava per difetto alcuni mezzi centesimi esatti (come 1,005), e il tuo saldo poteva differire di un centesimo da quello di Bitstamp.",
+            "de": "Beträge in Euro werden anhand ihrer eigenen Ziffern auf den Cent gerundet, ein halber Cent aufwärts: zuvor rundete ein Rechenfehler manche genau halben Cents (etwa 1,005) ab, wodurch dein Saldo um einen Cent von dem bei Bitstamp abweichen konnte.",
+            "es": "Los importes en euros se redondean al céntimo según sus propias cifras, el medio céntimo hacia arriba: antes, un error de cálculo redondeaba hacia abajo algunos medios céntimos exactos (como 1,005), lo que podía dejar tu saldo a un céntimo del de Bitstamp.",
+            "pt": "Os valores em euros são arredondados ao cêntimo pelos seus próprios dígitos, o meio cêntimo para cima: antes, um erro de cálculo arredondava para baixo alguns meios cêntimos exatos (como 1,005), o que podia deixar o seu saldo a um cêntimo do da Bitstamp."
+          }
+        },
+        {
           "version": "1.2.2",
           "summary": {
             "en": "Bitstamp now runs in your own Bitstamp tab, with the session you have open there, instead of a tab of its own, which Bitstamp's security check stopped. When that check still stops the card history, the run says so: open your Bitstamp transaction history yourself, then run it again from that tab.",

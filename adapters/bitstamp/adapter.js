@@ -87,7 +87,15 @@ function amount(text) {
   return m ? { value: m[1], code: m[2] } : null;
 }
 
-const cents = (text) => Math.round(Number(text) * 100);
+// Whole cents of a decimal string, rounded half away from zero on its own digits:
+// Math.round(Number("1.005") * 100) is 100, as 1.005 is 1.00499... in binary.
+const cents = (text) => {
+  const m = /^\s*([-+]?)(\d*)(?:\.(\d*))?\s*$/.exec(String(text));
+  if (!m || (m[2] === "" && !m[3])) return Math.round(Number(text) * 100);
+  const frac = (m[3] ?? "").padEnd(3, "0");
+  const whole = Number(m[2] || "0") * 100 + Number(frac.slice(0, 2)) + (Number(frac[2]) >= 5 ? 1 : 0);
+  return m[1] === "-" ? -whole : whole;
+};
 const money = (c) => (c / 100).toFixed(2);
 const fiat = (code) => FIAT.has(code);
 
