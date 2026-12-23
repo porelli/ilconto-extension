@@ -510,7 +510,9 @@
   /**
    * Keeps a run's domains (`record`) as its adapter's last run: live ones at
    * most every ACTIVITY_MS, the last one (`final`) at once; one write at a
-   * time, in order, so a live one never comes after the run's end.
+   * time, in order, so a live one never comes after the run's end. Its
+   * `logAfter(id, started, line)` adds a line to that run's kept log once
+   * it ended (activity.logAfter), in the same order.
    */
   function activityWriter(env) {
     const { api, activity } = env;
@@ -527,7 +529,7 @@
       }).catch(() => {});
       return chain;
     };
-    return (record, final) => {
+    const writer = (record, final) => {
       waiting = record;
       if (final) {
         if (timer !== null) env.clearTimeout(timer);
@@ -536,6 +538,15 @@
       if (timer === null) timer = env.setTimeout(write, ACTIVITY_MS);
       return chain;
     };
+    writer.logAfter = (id, started, line) => {
+      chain = chain.then(async () => {
+        const kept = (await api.storage.local.get(activity.KEY))[activity.KEY];
+        const logged = activity.logAfter(kept, id, started, line);
+        if (logged !== kept) await api.storage.local.set({ [activity.KEY]: logged });
+      }).catch(() => {});
+      return chain;
+    };
+    return writer;
   }
 
   /** The runner over `root`, with its listeners. */
@@ -585,6 +596,8 @@
       // Its files and import bodies: the shared source pages' formats (Il Conto's ADR-1038, ADR-1041).
       formats: root.IlContoSourcePages,
       activity: env.activity,
+      // What Il Conto did with a run, added to that run's kept log once it was sent.
+      runLog: (id, started, line) => env.onActivity.logAfter(id, started, line),
       runtime: env.runtime,
       recipes: env.recipes,
       bundled: env.bundled,

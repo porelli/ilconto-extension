@@ -1163,6 +1163,7 @@
         result.reading = { ...result.reading, sending: true, news_at: new Date(env.now()).toISOString() };
         result.sent = await send(report, manifest, times, runSource, ran);
         result.sent_line = sentLine(result.sent);
+        logSent(result, report.network);
         result.review_url = reviewUrl(await baseUrl(), result.sent.review_path);
       } catch (error) {
         // Whatever failed once the run read (its files, the sending) says so: never a silent "complete".
@@ -1230,6 +1231,21 @@
       }
     }
 
+    /**
+     * What Il Conto did with source `result`'s run (its sent line, the
+     * balances sent and what became of each among it), in the run's log
+     * too, in English as the log is: its result's, and the run's kept
+     * record's (`network`, the run's record as it ended), so it is there
+     * once the export's line is gone (the operator's Morgan Stanley run of
+     * 2026-12-23 found no balance's outcome in the run's log). A run kept
+     * from before a later one of its adapter leaves that one's log as it is.
+     */
+    function logSent(result, network) {
+      const line = I18n.word(I18n.BASE, result.sent_line);
+      result.logs = [...result.logs, line];
+      if (env.runLog && network && network.adapter) env.runLog(network.adapter.id, network.started, line);
+    }
+
     /** A source's line before its run: waiting, nothing read. */
     const blankResult = (key, name) => ({ key, name, status: 'waiting', reason: null, detail: null, read: false, counts: {}, files: 0, saved: false, sent: null, sent_line: null, send_error: null, send_code: null, unsent: null, notice: null, logs: [], tab_id: null, own_tab: false, waiting: false, started_at: null, ended_at: null, reading: null, review_url: null });
 
@@ -1247,6 +1263,7 @@
       try {
         result.sent = await send(held.report, held.manifest, { started_at: held.started_at, ended_at: held.ended_at }, held.run_source, held.ran);
         result.sent_line = sentLine(result.sent);
+        logSent(result, held.report.network);
         result.review_url = reviewUrl(await baseUrl(), result.sent.review_path);
       } catch (error) {
         notSent(result, wordsOf(error), error.code);

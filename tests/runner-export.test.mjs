@@ -1024,6 +1024,32 @@ test("each balance's outcome as Il Conto answers it (kept, riding the review, re
   assert.match(was, /; 5 balances sent: 4 kept, 1 refused \(currency_mismatch\)\.$/);
 });
 
+test("what Il Conto did with a run, the balances' outcome among it, goes in the run's log too, the kept record's with it (the operator's Morgan Stanley run of 2026-12-23)", async () => {
+  // A run with its kept record (its network report), and one without.
+  const withNetwork = (r) => ({ ...reportOf(r.adapter), logs: ['3 releases, 3 tranches'], network: networkOf(BUNDLED[r.adapter.id].manifest) });
+  const w = world({ ends: { 'example.example-bank': withNetwork } });
+  const logged = [];
+  w.env.runLog = (...args) => logged.push(args);
+  await withSources(w, ['example.example-bank', 'example.example-broker']);
+  await w.exporter.start({ ilconto: true });
+  await w.exporter.settled();
+  const [bank, broker] = w.exporter.state().results;
+  const line = en(bank.sent_line);
+  assert.match(line, /; \d+ balances sent: \d+ kept/);
+  assert.deepEqual(bank.logs, ['3 releases, 3 tranches', line], "the adapter's lines, then what Il Conto did, in English");
+  assert.deepEqual(logged.shift(), ['example.example-bank', networkOf(BUNDLED['example.example-bank'].manifest).started, line]);
+  // A run with no kept record: in its result's log only.
+  assert.equal(broker.logs.at(-1), en(broker.sent_line));
+  assert.match(broker.logs.at(-1), /balances sent: 2 kept, 1 refused \(invalid\)/);
+  assert.deepEqual(logged, []);
+  // Without a run log to write to (a page's own exporter), the result's log still has it.
+  const bare = world();
+  await withSources(bare, ['example.example-broker']);
+  await bare.exporter.start({ ilconto: true });
+  await bare.exporter.settled();
+  assert.match(bare.exporter.state().results[0].logs.at(-1), /balances sent/);
+});
+
 test("the page's saved files and the background's run end, at once, never drop each other's change to the sources list", async () => {
   let armed = false;
   let saving;

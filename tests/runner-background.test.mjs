@@ -989,9 +989,18 @@ test("each adapter's last run's domains: live at most every so often, the end at
   assert.equal(api.store[activity.KEY].runs['test.left'].contacted[0].reads, 1, "the other adapter's run is kept as it was");
   await write(record('test.other', false, 1), true);
   assert.deepEqual(Object.keys(api.store[activity.KEY].runs).sort(), ['test.bank', 'test.left', 'test.other']);
+  // What Il Conto did with the run, in its kept log once it ended, in order after its end; a later run's log untouched.
+  write(record('test.other', true, 2), false);
+  await bg.env.onActivity.logAfter('test.bank', 't', 'Sent to Il Conto: 1 balances sent: 1 kept.');
+  assert.deepEqual(api.store[activity.KEY].runs['test.bank'].logs, ['Sent to Il Conto: 1 balances sent: 1 kept.']);
+  const before = api.store[activity.KEY];
+  await bg.env.onActivity.logAfter('test.bank', 'another run', 'x');
+  assert.equal(api.store[activity.KEY], before, 'nothing written');
+  await tick(background.ACTIVITY_MS + 50);
   // A failed write is no failure of the run's.
   const failing = background.activityWriter({ api: { storage: { local: { get: async () => { throw new Error('aborted'); } } } }, activity, setTimeout, clearTimeout });
   await failing(record('x', false, 1), true);
+  await failing.logAfter('x', 't', 'x');
   // Polls for the page's timing, until stopped.
   let polled = 0;
   const stop = bg.env.every(() => { polled += 1; }, 5);

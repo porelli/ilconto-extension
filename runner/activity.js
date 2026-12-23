@@ -733,6 +733,21 @@
   }
 
   /**
+   * `kept` with `line` added to the log of adapter `id`'s last run when
+   * that run is the one that started at `started` (what the export did
+   * with it once it ended: what Il Conto kept of it); else `kept` as it
+   * is, a later run's record untouched. Kept as the run's own lines are:
+   * cut past LOG_LINE, past LOGS counted only.
+   */
+  function logAfter(kept, id, started, line) {
+    const record = kept && kept.runs ? kept.runs[id] : undefined;
+    if (record === undefined || record.started !== started) return kept;
+    const logs = record.logs || [];
+    const more = logs.length >= LOGS ? { logs_more: (record.logs_more || 0) + 1 } : { logs: [...logs, logLine(line)] };
+    return { ...kept, runs: { ...kept.runs, [id]: { ...record, ...more } } };
+  }
+
+  /**
    * `kept` after a background that stopped mid-run started again: a run
    * still marked live ended then, its end unknown.
    */
@@ -1056,6 +1071,6 @@
 
   return {
     KEY, HOSTS, REQUESTS, LOGS, LOG_LINE, BLOCKED_WRITES, PATH, CUT, WITHHELD, READS, UNLISTED, UNKNOWN, BROWSING, BROWSING_MS, SITES_MS, SOURCES, under, covers, domainOf, hostName, hostPurposes,
-    OWN_FILES, ALLOWED, MAY_TEXT, partyOf, allowedPartyOf, reportPath, withhold, createRecorder, ownFilesOf, purposeOf, hostPurposeOf, registrable, classify, unknownWrites, view, reportWhat, report, PAST, blockedSplit, pastOf, blockedBefore, keep, settle, tabRecord, listed, tally, tabView, hostOfUrl, pageOf, pageEntries, createBrowsing,
+    OWN_FILES, ALLOWED, MAY_TEXT, partyOf, allowedPartyOf, reportPath, withhold, createRecorder, ownFilesOf, purposeOf, hostPurposeOf, registrable, classify, unknownWrites, view, reportWhat, report, PAST, blockedSplit, pastOf, blockedBefore, keep, logAfter, settle, tabRecord, listed, tally, tabView, hostOfUrl, pageOf, pageEntries, createBrowsing,
   };
 });

@@ -1265,3 +1265,22 @@ test("the run's log is kept with its record, live, and shown in its card with Co
   const none = ui.section(fakeDom().doc, activity.view({ ...r.snapshot(), logs: undefined, logs_more: undefined }), 'n');
   assert.equal(inNode(none, 'n-log'), undefined);
 });
+
+test("a line added to a run's kept log once it ended: only that run's, kept as its own lines are", () => {
+  const record = (started, logs, more) => ({ adapter: { id: 'test.bank' }, started, logs, ...(more === undefined ? {} : { logs_more: more }) });
+  const kept = { latest: 'test.bank', runs: { 'test.bank': record('2026-12-23T10:00:00.000Z', ['read 3']), 'test.other': record('x', []) }, past: {} };
+  const after = activity.logAfter(kept, 'test.bank', '2026-12-23T10:00:00.000Z', 'Sent to Il Conto: 1 balances sent: 1 kept.');
+  assert.deepEqual(after.runs['test.bank'].logs, ['read 3', 'Sent to Il Conto: 1 balances sent: 1 kept.']);
+  assert.equal(after.runs['test.other'], kept.runs['test.other']);
+  assert.deepEqual(kept.runs['test.bank'].logs, ['read 3'], 'the kept one unchanged');
+  // A later run of the adapter, or none kept: as it is.
+  assert.equal(activity.logAfter(kept, 'test.bank', 'earlier', 'x'), kept);
+  assert.equal(activity.logAfter(kept, 'test.none', 'x', 'x'), kept);
+  assert.equal(activity.logAfter(undefined, 'test.bank', 'x', 'x'), undefined);
+  // A record from before runs had a log; a long line cut; a full log counts it only.
+  assert.deepEqual(activity.logAfter({ runs: { a: { started: 's' } } }, 'a', 's', 'x').runs.a.logs, ['x']);
+  assert.equal([...activity.logAfter({ runs: { a: { started: 's', logs: [] } } }, 'a', 's', 'y'.repeat(activity.LOG_LINE + 5)).runs.a.logs[0]].length, activity.LOG_LINE);
+  const full = { runs: { a: record('s', Array.from({ length: activity.LOGS }, () => 'l')) } };
+  assert.deepEqual([activity.logAfter(full, 'a', 's', 'x').runs.a.logs.length, activity.logAfter(full, 'a', 's', 'x').runs.a.logs_more], [activity.LOGS, 1]);
+  assert.equal(activity.logAfter({ runs: { a: record('s', full.runs.a.logs, 2) } }, 'a', 's', 'x').runs.a.logs_more, 3);
+});
