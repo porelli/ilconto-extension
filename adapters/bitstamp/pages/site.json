@@ -8,12 +8,6 @@
     },
     {
       "method": "GET",
-      "url": "https://www.bitstamp.net/account/transactions/",
-      "navigation": true,
-      "file": "transactions.html"
-    },
-    {
-      "method": "GET",
       "url": "https://www.bitstamp.net/security/request-token/",
       "file": "security-code.html"
     },

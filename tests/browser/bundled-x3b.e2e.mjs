@@ -274,24 +274,18 @@ for (const name of BROWSERS) {
     });
 
     /**
-     * A run of Bitstamp on its pages with Bitstamp's risk check: each window of the
-     * history goes to `security(url)` (a security page's path, or null for the
-     * data) unless the Transaction History page was opened first.
+     * A run of Bitstamp in the person's own tab (its `run_in: own_tab`): each window of
+     * the history goes to `security(url)` (a security page's path, Bitstamp's redirect
+     * there), or answers its data when that says null.
      */
     async function bitstampRun(security) {
       const a = byName('bitstamp');
       const { state } = world.sites;
       const windows = a.site.routes.filter((r) => r.url.pathname.endsWith('/history-transactions/')).map((r) => r.url);
-      const page = a.site.routes.find((r) => r.navigation && r.url.pathname === '/account/transactions/').url;
-      let opened = false;
       state.hosts = new Set(hostNames(a.manifest));
-      state.pages.set(page.href, (req) => {
-        if (req.headers['sec-fetch-mode'] === 'navigate') opened = true;
-        return a.site.respond('GET', page, '', undefined, true);
-      });
       for (const url of windows) {
         state.pages.set(url.href, () => {
-          const to = opened ? security(url) : '/security/request-token/';
+          const to = security(url);
           return to === null ? a.site.respond('GET', url, '', undefined) : { status: 302, type: 'text/plain', headers: { location: `https://www.bitstamp.net${to}` }, body: Buffer.alloc(0) };
         });
       }
@@ -300,19 +294,20 @@ for (const name of BROWSERS) {
         const report = await runOn(world, { site: a.site, url: a.setup.page.url, setup: a.setup.page, adapter: { kind: 'bundled', id: a.manifest.id }, since: a.setup.since, clock: { now: Date.parse(`${a.setup.today}T12:00:00Z`) } });
         return { a, report, log: world.sites.log.slice(from).filter((e) => e.url && !e.proxied) };
       } finally {
-        state.pages.delete(page.href);
         for (const url of windows) state.pages.delete(url.href);
         Object.assign(state, { hosts: new Set(), csp: null, inject: null });
       }
     }
 
-    test("bitstamp opens its Transaction History page before the history, which Bitstamp's risk check lets through, with the page's CSRF header", async () => {
+    test("bitstamp runs in the person's own tab, never navigated: the history window after window, with the page's CSRF header", async () => {
       const { a, report, log } = await bitstampRun(() => null);
+      assert.equal(a.ownTab, true, 'bitstamp says run_in own_tab');
       assert.deepEqual(expectedOf(report), a.expected);
-      const paths = log.map((e) => new URL(e.url).pathname);
-      const first = paths.indexOf('/api-internal/users/me/history-transactions/');
-      assert.ok(first > paths.indexOf('/account/transactions/') && paths.indexOf('/account/transactions/') >= 0, paths.join(' '));
+      assert.equal(report.personUrl, a.setup.page.url, "the person's tab stays where it was");
+      const navigations = log.filter((e) => e.headers && e.headers['sec-fetch-mode'] === 'navigate').map((e) => new URL(e.url).pathname);
+      assert.deepEqual(navigations.filter((p) => p !== new URL(a.setup.page.url).pathname), [], 'no page opened by the run');
       const calls = log.filter((e) => new URL(e.url).pathname === '/api-internal/users/me/history-transactions/');
+      assert.ok(calls.length > 0);
       for (const c of calls) {
         assert.equal(c.headers['x-csrftoken'], a.setup.page.cookies.csrftoken);
         assert.equal(c.headers['x-requested-with'], 'XMLHttpRequest');
@@ -320,16 +315,17 @@ for (const name of BROWSERS) {
       assert.ok(!JSON.stringify(report).includes(a.setup.page.cookies.csrftoken), 'the cookie is never reported');
     });
 
-    test("bitstamp: a window still sent to Bitstamp's security page, with its code form or without, keeps the export and says no card purchases were read", async () => {
-      const first = (to) => (url) => (url.searchParams.get('to_date') === byName('bitstamp').setup.today ? to : null);
-      const code = await bitstampRun(first('/security/request-token/'));
+    test("bitstamp: a window sent to Bitstamp's security page, with its code form or without, keeps the export and says what stopped the card history", async () => {
+      const second = (to) => (url) => (url.searchParams.get('to_date') !== byName('bitstamp').setup.today ? to : null);
+      const code = await bitstampRun(second('/security/request-token/'));
       assert.equal(code.report.result.outcome, 'partial', JSON.stringify(code.report.result));
-      assert.match(code.report.result.accounts[0].reason, /^Bitstamp asks you to confirm it's you: .* \(no card purchases were read\)$/);
+      assert.match(code.report.result.accounts[0].reason, /^Bitstamp asks you to confirm it's you: .* \(card purchases were read back to 2026-08-23 only\)$/);
       assert.deepEqual(code.report.outputs.investments, code.a.expected.outputs.investments, 'the export is kept');
-      assert.equal(code.report.outputs.transactions.filter((t) => t.sub_type === 'card').length, 0);
-      const none = await bitstampRun(first('/security/check/'));
+      // The operator's run of 2026-12-23: sent to the security page after the first window, with no code asked.
+      const none = await bitstampRun(second('/security/check/'));
       assert.equal(none.report.result.outcome, 'partial');
-      assert.equal(none.report.result.accounts[0].reason, "Bitstamp didn't let the extension read your card history this time: open your transaction history on bitstamp.net, then run it again (no card purchases were read)");
+      assert.equal(none.report.result.accounts[0].reason, "Bitstamp's security check stopped the card history read. Open your Bitstamp transaction history yourself, then run it again from that tab (card purchases were read back to 2026-08-23 only)");
+      assert.deepEqual(none.report.outputs.investments, none.a.expected.outputs.investments, 'the export is kept');
     });
 
     test('no rule of the guard is left once the runs end', async () => {

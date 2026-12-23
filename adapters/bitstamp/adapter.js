@@ -33,16 +33,19 @@
 // shows the history (it redirects to its security page), or answers with
 // a page instead of data, the run keeps what it read and says what to do.
 //
-// The web history is read as its own page reads it: the run's tab first
-// opens the Transaction History page, as a person does, and each call
-// carries the page's same-origin headers (X-CSRFToken, its csrftoken
-// cookie, and X-Requested-With). Without that visit Bitstamp sent the
-// calls to its security page, though the person opening the page was
-// asked for no code (the operator's run of 2026-12-21). The page's
-// per-request risk token (Castle's) is never sent: the run doesn't
-// imitate the site's risk checks. When a call still lands on the security
-// page, the tab opens it: a form asking for a code is Bitstamp's step-up;
-// without one, Bitstamp didn't let the run read the history this time.
+// The web history is read in the person's own Bitstamp tab, with the
+// session they have open there (extension.json's `run_in: own_tab`), each
+// call with the page's same-origin headers (X-CSRFToken, its csrftoken
+// cookie, and X-Requested-With), one window after the other. A run's own
+// tab was sent to the security page after its first window, with no code
+// asked, where the same calls from the person's tab answered every window
+// (the operator's runs of 2026-12-21 and 2026-12-23): Bitstamp's security
+// check, which the run doesn't try to get past. The page's per-request
+// risk token (Castle's) is never sent, nor its telemetry let through: the
+// run doesn't imitate the site's risk checks. When a call still lands on
+// the security page, what it answered says why: a form asking for a code
+// is Bitstamp's step-up; without one, its security check stopped the read,
+// said as such.
 // The windows ask for 1000 rows: the page asks for 25, but its paging
 // isn't known, and 25 a window could leave card purchases out.
 // Today's balances: the crypto positions, and the cash in each fiat
@@ -70,11 +73,9 @@ class Throttled extends Error {}
 // (it redirects to /security/request-token/).
 class StepUp extends Error {}
 const STEP_UP = "Bitstamp asks you to confirm it's you: open your transaction history on bitstamp.net, enter the code it asks for, then run it again";
-// Its security page without a code to enter: Bitstamp didn't let the run read the history.
-const NOT_LET = "Bitstamp didn't let the extension read your card history this time: open your transaction history on bitstamp.net, then run it again";
+// Its security page without a code to enter: Bitstamp's security check stopped the read.
+const STOPPED = "Bitstamp's security check stopped the card history read. Open your Bitstamp transaction history yourself, then run it again from that tab";
 const ORIGIN = "https://www.bitstamp.net";
-// The Transaction History page, opened before its calls as a person opens it.
-const HISTORY_PAGE = `${ORIGIN}/account/transactions/`;
 const CSRF_COOKIE = "csrftoken";
 const SECURITY = /^https:\/\/www\.bitstamp\.net\/security\//;
 
@@ -91,16 +92,24 @@ const money = (c) => (c / 100).toFixed(2);
 const fiat = (code) => FIAT.has(code);
 
 /**
+ * Whether `html`, Bitstamp's security page, asks for a code: a form with a
+ * field to type in (Bitstamp's own form isn't captured yet, so any form
+ * with a visible field counts).
+ */
+const asksCode = (html) => /<form\b[^>]*>(?:(?!<\/form>)[\s\S])*<input\b(?![^>]*\btype\s*=\s*["']?(?:hidden|submit|button)\b)[^>]*>/i.test(String(html ?? ""));
+
+/**
  * GET `path` of Bitstamp's internal API, with its page's same-origin
  * headers (`csrf`, the csrftoken cookie, when the page has one); answers
- * its JSON. Landing on the security page throws StepUp with where it landed.
+ * its JSON. Landing on the security page throws StepUp, `asks` saying
+ * whether the page it answered asks for a code.
  */
 async function api(ctx, path, csrf) {
   const headers = { accept: "application/json", "x-requested-with": "XMLHttpRequest", ...(csrf ? { "x-csrftoken": csrf } : {}) };
   const response = await ctx.fetch(`${ORIGIN}/api-internal/${path}`, { headers });
   if (response.status === 401 || response.status === 403) throw new SignedOut("Bitstamp refused the session");
-  if (SECURITY.test(String(response.url ?? ""))) throw Object.assign(new StepUp(STEP_UP), { at: String(response.url) });
   const text = response.text();
+  if (SECURITY.test(String(response.url ?? ""))) throw Object.assign(new StepUp(STEP_UP), { asks: asksCode(text) });
   if (/^\s*</.test(text)) throw new Throttled("Bitstamp answered with a page instead of data");
   if (!response.ok) throw new Error(`${path.split("?")[0]} answered ${response.status}`);
   return JSON.parse(text);
@@ -118,36 +127,16 @@ function windowRows(answer) {
 }
 
 /**
- * Whether `html`, Bitstamp's security page, asks for a code: a form with a
- * field to type in (Bitstamp's own form isn't captured yet, so any form
- * with a visible field counts).
- */
-const asksCode = (html) => /<form\b[^>]*>(?:(?!<\/form>)[\s\S])*<input\b(?![^>]*\btype\s*=\s*["']?(?:hidden|submit|button)\b)[^>]*>/i.test(String(html ?? ""));
-
-/**
- * Why Bitstamp's security page at `url` stopped the history: the tab opens
- * it, as the person would see it; "step_up" when it asks for a code, else
- * "not_let".
- */
-async function securityStop(ctx, url) {
-  const page = await ctx.page.navigate(url);
-  return SECURITY.test(String(page.url ?? "")) && asksCode(page.html) ? "step_up" : "not_let";
-}
-
-/**
- * The history, newest first, window by window, from `from` (inclusive) to
- * `to`, after the run's tab opened its page. When Bitstamp stops it,
- * `stopped` says why ("throttled", "step_up" or "not_let") and `readFrom`
- * is the oldest day read, null when no window was.
+ * The history, newest first, window by window (each asked once the one
+ * before answered), from `from` (inclusive) to `to`. When Bitstamp stops
+ * it, `stopped` says why ("throttled", "step_up" when its security page
+ * asks for a code, else "security") and `readFrom` is the oldest day
+ * read, null when no window was.
  */
 async function history(ctx, from, to, csrf) {
   const rows = [];
   let readFrom = null;
   if (new Date(`${to}T00:00:00Z`) < new Date(`${from}T00:00:00Z`)) return { rows, readFrom, stopped: null };
-  ctx.progress({ message: "Bitstamp's Transaction History page" });
-  const opened = await ctx.page.navigate(HISTORY_PAGE);
-  if (SECURITY.test(String(opened.url ?? ""))) return { rows, readFrom, stopped: asksCode(opened.html) ? "step_up" : "not_let" };
-  if (!opened.ok) ctx.log(`Bitstamp's Transaction History page answered ${opened.status}`);
   let end = new Date(`${to}T00:00:00Z`);
   const start = new Date(`${from}T00:00:00Z`);
   while (end >= start) {
@@ -158,7 +147,7 @@ async function history(ctx, from, to, csrf) {
       answer = await api(ctx, `users/me/history-transactions/?limit=1000&type=all&from_date=${day(begin)}&to_date=${day(end)}&currency=all&tradeAccount=all&sort_by=datetime&sort=desc`, csrf);
     } catch (error) {
       if (error instanceof Throttled) return { rows, readFrom, stopped: "throttled" };
-      if (error instanceof StepUp) return { rows, readFrom, stopped: await securityStop(ctx, error.at) };
+      if (error instanceof StepUp) return { rows, readFrom, stopped: error.asks ? "step_up" : "security" };
       throw error;
     }
     rows.push(...windowRows(answer));
@@ -521,7 +510,7 @@ defineAdapter(async (ctx) => {
     // What the web history gave before Bitstamp stopped it: nothing, or the card purchases back to a day.
     const readSoFar = read.readFrom === null ? "no card purchases were read" : `card purchases were read back to ${read.readFrom} only`;
     if (read.stopped === "step_up") problems.push(`${STEP_UP} (${readSoFar})`);
-    else if (read.stopped === "not_let") problems.push(`${NOT_LET} (${readSoFar})`);
+    else if (read.stopped === "security") problems.push(`${STOPPED} (${readSoFar})`);
     else if (read.stopped === "throttled") {
       problems.push(read.readFrom === null
         ? "Bitstamp stopped answering before any card purchases were read: run it again later for them"

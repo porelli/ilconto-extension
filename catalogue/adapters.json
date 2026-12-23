@@ -1362,6 +1362,17 @@
       },
       "changes": [
         {
+          "version": "1.2.2",
+          "summary": {
+            "en": "Bitstamp now runs in your own Bitstamp tab, with the session you have open there, instead of a tab of its own, which Bitstamp's security check stopped. When that check still stops the card history, the run says so: open your Bitstamp transaction history yourself, then run it again from that tab.",
+            "fr": "Bitstamp s'exécute désormais dans votre propre onglet Bitstamp, avec la session que vous y avez ouverte, et non plus dans un onglet à part, que le contrôle de sécurité de Bitstamp arrêtait. Si ce contrôle arrête encore l'historique de carte, l'exécution le dit : ouvrez vous-même votre historique de transactions Bitstamp, puis relancez-la depuis cet onglet.",
+            "it": "Bitstamp ora viene eseguito nella tua scheda di Bitstamp, con la sessione che hai aperto lì, e non più in una scheda a parte, che il controllo di sicurezza di Bitstamp fermava. Se quel controllo ferma ancora lo storico della carta, l'esecuzione lo dice: apri tu lo storico delle transazioni di Bitstamp, poi eseguila di nuovo da quella scheda.",
+            "de": "Bitstamp läuft jetzt in deinem eigenen Bitstamp-Tab, mit der Sitzung, die du dort offen hast, statt in einem eigenen Tab, den Bitstamps Sicherheitsprüfung stoppte. Stoppt diese Prüfung den Kartenverlauf trotzdem, sagt der Lauf es: Öffne deinen Bitstamp-Transaktionsverlauf selbst und starte den Lauf dann erneut aus diesem Tab.",
+            "es": "Bitstamp se ejecuta ahora en tu propia pestaña de Bitstamp, con la sesión que tienes abierta en ella, en lugar de en una pestaña aparte, que el control de seguridad de Bitstamp detenía. Si ese control aún detiene el historial de la tarjeta, la ejecución lo dice: abre tú mismo tu historial de transacciones de Bitstamp y vuelve a ejecutarla desde esa pestaña.",
+            "pt": "A Bitstamp agora é executada na sua própria aba da Bitstamp, com a sessão que você tem aberta nela, e não mais numa aba à parte, que a verificação de segurança da Bitstamp interrompia. Se essa verificação ainda interromper o histórico do cartão, a execução avisa: abra você mesmo o seu histórico de transações da Bitstamp e execute de novo a partir dessa aba."
+          }
+        },
+        {
           "version": "1.2.1",
           "summary": {
             "en": "Your crypto holdings are sent with their units only, no longer with a price per unit: the price read from Bitstamp's balances was wrong, far from the market's, and made your net worth look much higher than it is. Il Conto values the units at its own prices.",

@@ -1001,6 +1001,24 @@ decision 32 is there to avoid. The designer's calls, by decisions 30 and 32.
    never loaded again; signed out, Export all opens no tab, waits on the person's, and reads
    from it once they signed in there.
 
+### Amendment, 2026-12-23: Bitstamp
+
+The operator's run of 2026-12-23 (Bitstamp 1.2.1, extension 1.0.13): in the run's own tab the
+first window of the card history answered, then Bitstamp sent the next one to
+`/security/request-token/`, asking for no code; the guard held the page's own CSP reports and
+interaction telemetry meanwhile. The same calls (same headers, no risk token) from the
+person's tab, outside a run, answered six windows in a row. The coordinator's calls, on the
+user's standing rule not to work around sites' automation checks.
+
+40. **Bitstamp (1.2.2) runs in the person's own tab** (32), with the session they have open
+   there, and no longer navigates (its `navigate` is gone: it opened the Transaction History
+   page, then the security page a call landed on). The windows go one after the other, with no
+   pause added. The page's telemetry and CSP reports stay blocked, and no Castle or other risk
+   token is taken or sent. A window that still lands on the security page is told by what it
+   answered: a form asking for a code is Bitstamp's step-up; without one the run keeps the
+   export and says "Bitstamp's security check stopped the card history read. Open your Bitstamp
+   transaction history yourself, then run it again from that tab."
+
 ## Alternatives considered
 ## Alternatives considered
 

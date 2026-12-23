@@ -64,14 +64,14 @@ test("without a last import it reads from Bitstamp's start", async () => {
   assert.deepEqual(froms, ['2011-08-01']);
 });
 
-test("Bitstamp's security check: on the export the run asks to confirm; on the card purchases it keeps the export", async () => {
+test("Bitstamp's security check: on the export the run asks to confirm; on the card purchases it keeps the export and says the check stopped them", async () => {
   const start = await runAdapter(DIR, { answer: on(EXPORT, () => check) });
   assert.equal(start.result.outcome, 'signed_out');
   assert.match(start.result.reason, /confirm it's you/);
   const cards = await runAdapter(DIR, { answer: (m, url) => (url.pathname === HISTORY && url.searchParams.get('from_date') === '2026-01-01' ? check : undefined) });
   assert.equal(cards.result.outcome, 'partial');
   // The oldest day read is the start of the last window that answered, not the end of the one that didn't.
-  assert.match(cards.result.accounts[0].reason, /confirm it's you.*\(card purchases were read back to 2026-02-24 only\)$/);
+  assert.match(cards.result.accounts[0].reason, /^Bitstamp's security check stopped the card history read\..*\(card purchases were read back to 2026-02-24 only\)$/);
   assert.equal(cards.outputs.transactions.filter((t) => t.sub_type === 'card').length, 0);
   assert.ok(cards.outputs.investments.length > 0);
   const balances = await runAdapter(DIR, { answer: on(BALANCES, () => check) });
@@ -82,7 +82,7 @@ test("Bitstamp's security check on the first window of the history: no card purc
   const first = await runAdapter(DIR, { answer: (m, url) => (url.pathname === HISTORY && url.searchParams.get('to_date') === '2026-11-20' ? check : undefined) });
   assert.equal(first.result.outcome, 'partial');
   const { reason } = first.result.accounts[0];
-  assert.match(reason, /confirm it's you: .*, then run it again \(no card purchases were read\)$/);
+  assert.match(reason, /^Bitstamp's security check stopped the card history read\. .*, then run it again from that tab \(no card purchases were read\)$/);
   assert.doesNotMatch(reason, /read (back )?to/, 'it names no day as read');
   assert.equal(first.outputs.transactions.filter((t) => t.sub_type === 'card').length, 0);
   assert.ok(first.outputs.investments.length > 0, 'the export is kept');
@@ -112,25 +112,23 @@ test('months or years without a transaction: windows answering no rows, in any e
   assert.equal(odd.result.outcome, 'failed');
 });
 
-const PAGE = '/account/transactions/';
 const CSRF = 'csrf.SYNTHETIC-7f3a9c2e51d0';
 const security = (pathname, file) => ({ ...text(fs.readFileSync(path.join(DIR, 'pages', file), 'utf8'), 200, 'text/html'), url: `https://www.bitstamp.net${pathname}` });
 
-test("the history is read as its page reads it: the tab opens the Transaction History page first, each call with the page's CSRF header", async () => {
-  // Bitstamp's risk check, as the operator's run met it: the history goes to the security page unless its page was opened first.
-  let opened = false;
+test("the history is read in the person's own tab, one window after the other, each call with the page's CSRF header, and the tab never navigated", async () => {
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(DIR, 'extension.json'), 'utf8')), { run_in: 'own_tab' });
+  assert.equal(JSON.parse(fs.readFileSync(path.join(DIR, 'adapter.json'), 'utf8')).capabilities.navigate, undefined, 'it may not navigate the person\'s tab');
   const seen = [];
   const report = await runAdapter(DIR, {
     answer: (method, url, body, headers, navigation) => {
-      seen.push({ path: url.pathname, navigation, headers });
-      if (navigation && url.pathname === PAGE) opened = true;
-      if (url.pathname === HISTORY && !opened) return security('/security/request-token/', 'security-code.html');
+      seen.push({ path: url.pathname, navigation, headers, to: url.searchParams.get('to_date') });
       return undefined;
     },
   });
   assert.equal(report.result.outcome, 'complete', JSON.stringify(report.result));
-  const first = seen.findIndex((s) => s.path === HISTORY);
-  assert.ok(first > 0 && seen.slice(0, first).some((s) => s.path === PAGE && s.navigation), 'the page opened before the first window');
+  const windows = seen.filter((s) => s.path === HISTORY).map((s) => s.to);
+  assert.deepEqual(windows, ['2026-11-20', '2026-08-22', '2026-05-24', '2026-02-23'], 'each window once, newest first');
+  assert.ok(!seen.some((s) => s.navigation), 'no page opened');
   const calls = seen.filter((s) => s.path === HISTORY || s.path === BALANCES);
   assert.ok(calls.length > 0 && calls.every((s) => s.headers['x-csrftoken'] === CSRF && s.headers['x-requested-with'] === 'XMLHttpRequest'), 'the CSRF header from its cookie');
   // Never a risk token of the page's: only its ordinary same-origin headers.
@@ -141,50 +139,29 @@ test("the history is read as its page reads it: the tab opens the Transaction Hi
   const bare = [];
   await runAdapter(DIR, { setup: { cookies: {} }, answer: (m, url, b, headers) => { if (url.pathname === HISTORY) bare.push(headers); } });
   assert.ok(bare.length > 0 && bare.every((h) => h['x-csrftoken'] === undefined && h['x-requested-with'] === 'XMLHttpRequest'));
+  // A last import of today or later: no window asked.
+  const none = await runAdapter(DIR, { since: '2026-11-21', answer: (m, url) => (url.pathname === EXPORT ? csv() : undefined) });
+  assert.equal(none.result.outcome, 'complete');
+  assert.ok(!none.requests.some((r) => new URL(r.url).pathname === HISTORY));
 });
 
-test("a call that still lands on Bitstamp's security page: its code form is the step-up; without one, Bitstamp didn't let the run read the history", async () => {
+test("a call that lands on Bitstamp's security page: its code form is the step-up; without one, Bitstamp's security check stopped the read, said as such", async () => {
   const landing = (file, pathname, when) => (method, url) => (url.pathname === HISTORY && when(url) ? security(pathname, file) : undefined);
   // The code form, after two windows: what was read is named.
   const code = await runAdapter(DIR, { answer: landing('security-code.html', '/security/request-token/', (url) => url.searchParams.get('to_date') === '2026-05-24') });
   assert.equal(code.result.outcome, 'partial');
   assert.match(code.result.accounts[0].reason, /^Bitstamp asks you to confirm it's you: .* \(card purchases were read back to 2026-05-25 only\)$/);
-  // The tab opened the page the call landed on, to see what it shows.
-  assert.ok(code.requests.some((r) => r.navigation && new URL(r.url).pathname === '/security/request-token/'));
-  // No code form: not a step-up.
-  for (const [when, read] of [[() => true, 'no card purchases were read'], [(url) => url.searchParams.get('to_date') === '2026-02-23', 'card purchases were read back to 2026-02-24 only']]) {
-    const none = await runAdapter(DIR, { answer: landing('security-no-code.html', '/security/check/', when) });
+  assert.ok(!code.requests.some((r) => r.navigation), 'the tab is never sent to the security page');
+  // No code form (the operator's run of 2026-12-23: sent to /security/request-token/ after the first window, no code asked).
+  const when = [[() => true, 'no card purchases were read'], [(url) => url.searchParams.get('to_date') !== '2026-11-20', 'card purchases were read back to 2026-08-23 only']];
+  for (const [at, read] of when) {
+    const none = await runAdapter(DIR, { answer: landing('security-no-code.html', '/security/request-token/', at) });
     assert.equal(none.result.outcome, 'partial');
-    assert.equal(none.result.accounts[0].reason, `Bitstamp didn't let the extension read your card history this time: open your transaction history on bitstamp.net, then run it again (${read})`);
+    assert.equal(none.result.accounts[0].reason, `Bitstamp's security check stopped the card history read. Open your Bitstamp transaction history yourself, then run it again from that tab (${read})`);
+    assert.doesNotMatch(none.result.accounts[0].reason, /confirm it's you|didn't let/);
     assert.ok(none.outputs.investments.length > 0, 'the export is kept');
+    assert.ok(!none.requests.some((r) => r.navigation));
   }
-  // The security page gone by the time the tab opens it: not a step-up either.
-  const gone = await runAdapter(DIR, {
-    answer: (method, url, body, headers, navigation) => {
-      if (url.pathname === HISTORY) return security('/security/request-token/', 'security-code.html');
-      if (navigation && url.pathname === '/security/request-token/') return { ...text('<!doctype html><title>Dashboard</title>', 200, 'text/html'), url: 'https://www.bitstamp.net/dashboard/' };
-      return undefined;
-    },
-  });
-  assert.match(gone.result.accounts[0].reason, /^Bitstamp didn't let the extension read your card history this time: .* \(no card purchases were read\)$/);
-});
-
-test("the Transaction History page itself: sent to the security page, or not answering, as the tab shows it", async () => {
-  const opening = (answer) => (method, url, body, headers, navigation) => (navigation && url.pathname === PAGE ? answer : undefined);
-  const code = await runAdapter(DIR, { answer: opening(security('/security/request-token/', 'security-code.html')) });
-  assert.equal(code.result.outcome, 'partial');
-  assert.match(code.result.accounts[0].reason, /^Bitstamp asks you to confirm it's you: .* \(no card purchases were read\)$/);
-  assert.equal(code.requests.filter((r) => new URL(r.url).pathname === HISTORY).length, 0, 'no window asked');
-  const none = await runAdapter(DIR, { answer: opening(security('/security/check/', 'security-no-code.html')) });
-  assert.match(none.result.accounts[0].reason, /^Bitstamp didn't let the extension read your card history this time: .* \(no card purchases were read\)$/);
-  // A page that doesn't load: said in the log, and the history is still asked.
-  const down = await runAdapter(DIR, { answer: opening(text('oops', 500)) });
-  assert.equal(down.result.outcome, 'complete');
-  assert.ok(down.logs.some((l) => /Transaction History page answered 500/.test(typeof l === 'string' ? l : l.message)));
-  // A last import of today or later: nothing to read, no page opened.
-  const none2 = await runAdapter(DIR, { since: '2026-11-21', answer: (m, url) => (url.pathname === EXPORT ? csv() : undefined) });
-  assert.equal(none2.result.outcome, 'complete');
-  assert.ok(!none2.requests.some((r) => r.navigation));
 });
 
 test('throttled: a page instead of the export ends the run, instead of the history it keeps the rest', async () => {
