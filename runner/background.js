@@ -608,7 +608,7 @@
       // A source waiting for the person to sign in (ADR-1351): its tab, in front, with its banner in the browser's language.
       signInTab: env.signInTab,
       front: env.front,
-      banner: (tabId, said) => env.banner(tabId, said === null ? null : bannerWords(said)),
+      banner: (tabId, said, retry = false) => env.banner(tabId, said === null ? null : bannerWords(said, retry)),
       // The person's open tabs, for a source's run to copy one on its site.
       tabs: () => api.tabs.query({}),
       sha256: (text) => env.sha256(new TextEncoder().encode(text)),
@@ -619,10 +619,10 @@
       // An export started or ended, wherever it was started: every open page follows it (runner/live-line.js).
       changed: (said) => api.storage.session.set({ [root.IlContoExport.CHANGED]: said }),
     });
-    /** The sign-in banner's words for line `said` (coded). */
-    function bannerWords(said) {
+    /** The sign-in banner's words for line `said` (coded), with "Run again" for a step-up's wait (`retry`). */
+    function bannerWords(said, retry) {
       const t = root.IlContoI18n.words();
-      return { lang: t.langOf('run_waiting_sign_in'), label: t('signin_banner_label'), text: t.word(said), skip: t('sources_skip_one'), stop: t('sources_stop'), stop_label: t('sources_stop_label') };
+      return { lang: t.langOf('run_waiting_sign_in'), label: t('signin_banner_label'), text: t.word(said), ...(retry ? { retry: t('sources_run_again') } : {}), skip: t('sources_skip_one'), stop: t('sources_stop'), stop_label: t('sources_stop_label') };
     }
     // Building and repairing adapters with the household's AI (ADR-1180): off until the person turns it on.
     env.ai = root.IlContoAi.createAi({ local: api.storage.local, now: env.ms, connected: async () => (await env.server.state()).connected, scopes: () => env.server.scopes() });
@@ -858,9 +858,9 @@
       env.browsing.page(sender.tab.id, String(sender.url), message.entries, message.full === true);
       return undefined;
     });
-    // The sign-in banner's "Skip this one" and "Stop" (runner/sign-in-banner.js), from a tab's top frame only: heard only from a waiting source's tab.
+    // The sign-in banner's "Skip this one", "Stop" and a step-up's "Run again" (runner/sign-in-banner.js), from a tab's top frame only: heard only from a waiting source's tab.
     api.runtime.onMessage.addListener((message, sender) => {
-      if (!message || (message.ilcontoSignIn !== 'skip' && message.ilcontoSignIn !== 'stop') || sender.id !== api.runtime.id || !sender.tab || sender.frameId !== 0) return undefined;
+      if (!message || !['skip', 'stop', 'retry'].includes(message.ilcontoSignIn) || sender.id !== api.runtime.id || !sender.tab || sender.frameId !== 0) return undefined;
       env.exporter.fromBanner(sender.tab.id, message.ilcontoSignIn).catch(() => {});
       return undefined;
     });
@@ -980,6 +980,11 @@
       },
       'export-skip': async (m) => {
         await env.exporter.skip(m.key);
+        return env.exporter.state();
+      },
+      // A step-up's "Run again" (its site's confirmation loads no page to wake it).
+      'export-retry': async (m) => {
+        await env.exporter.retry(m.key);
         return env.exporter.state();
       },
       'export-front': async (m) => {

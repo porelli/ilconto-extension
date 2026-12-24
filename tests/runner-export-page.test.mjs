@@ -810,6 +810,34 @@ test('sign-ins (ADR-1351): how many may ask said before Export all; a source wai
   assert.deepEqual([byId['be-ex-ask'].hidden, byId['be-ex-ask'].textContent], [true, '']);
 });
 
+test("a step-up's wait: the adapter's words on its line, Run again retrying that source, and no Sign in once it ended signed out on one", async () => {
+  const { byId, doc } = dom();
+  const api = fakeApi({ connected: true });
+  api.sources.push(listedSource('example.example-bank'));
+  const stepUp = { ...RESULTS[0], status: 'waiting', reason: null, detail: { word: 'run_waiting_step_up', params: { name: 'Example Bank', position: 1, total: 1, reason: 'Enter the code Example Bank asks for' } }, tab_id: 101, waiting: true, step_up: true };
+  const going = { running: true, started_at: 's', destinations: { ilconto: false, files: true }, results: [stepUp] };
+  const ended = { running: false, started_at: 's', destinations: { ilconto: false, files: true }, results: [{ ...stepUp, status: 'signed_out', reason: 'signed_out', detail: null, waiting: false, tab_id: null }] };
+  const states = [{ running: false, destinations: null, results: [] }, going, going];
+  api.answers['export-state'] = () => states.shift() || ended;
+  api.answers['export-retry'] = () => going;
+  const env = fakeEnv();
+  const p = createPage(doc, api, env);
+  await p.show();
+  await byId['be-export-all'].listeners.click[0]();
+  assert.match(byId['be-results'].textContent, /Example Bank needs you in its tab \(1 of 1\)\. Enter the code Example Bank asks for\. Then press Run again\./);
+  assert.doesNotMatch(byId['be-results'].textContent, /sign in/i);
+  const line = buttons(byId['be-results'].children[0].children[2].children[0]);
+  assert.deepEqual(Object.keys(line).filter((b) => /^(Go|Run|Skip)/.test(b)), ['Go to its tab', 'Run again', 'Skip this one']);
+  assert.equal(line['Run again'].attrs['aria-label'], 'Run Example Bank again');
+  await line['Run again'].click();
+  assert.deepEqual(api.sent.at(-1), { action: 'export-retry', key: 'bundled:example.example-bank' });
+  await env.run();
+  await env.run();
+  const after = buttons(byId['be-results'].children[0].children[2].children[0]);
+  assert.ok(!Object.keys(after).some((b) => b.startsWith('Sign in')), JSON.stringify(Object.keys(after)));
+  assert.ok(Object.keys(after).includes('Export Example Bank again'));
+});
+
 test("Skip this one answered after the export's end was drawn: that older state isn't drawn over it (a skipped source's screen said Export all still ran, Firefox, 2026-12-20)", async () => {
   const { byId, doc } = dom();
   const api = fakeApi({ connected: true });

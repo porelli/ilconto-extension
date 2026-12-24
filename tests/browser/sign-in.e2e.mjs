@@ -14,6 +14,11 @@
 // - "Skip this one" answered only after the export ended (as a busy Firefox
 //   delivered it): that older answer doesn't put "Export all is running" back
 //   on the skipped source's screen.
+// - a site that asks a signed-in person to confirm it's them, in a dialog
+//   that loads no page (a step-up, amendment of 2026-12-24): its wait says
+//   the site script's words, not a sign-in's, with "Run again" on the banner
+//   and the panel; the banner's runs it again (asked again, it waits again),
+//   and once confirmed the panel's runs it to its end.
 // Every wait is on a condition, none on the clock.
 
 import assert from 'node:assert/strict';
@@ -194,6 +199,74 @@ for (const name of BROWSERS) {
         const signInTab = await world.browser.find('bank.example/accounts');
         if (signInTab) await world.browser.closeTab(signInTab).catch(() => {});
         for (const tab of opened) await world.browser.closeTab(tab);
+        await world.browser.closeTab(panel);
+      }
+    });
+
+    test("a step-up waits with its site script's words and Run again, on the banner and the panel, which run it again from its tab; no page load needed", async () => {
+      const REASON = "Example Bank asks you to confirm it's you: confirm it on its page";
+      const added = await action(world, { action: 'export-source-add', adapter: { kind: 'bundled', id: 'test.step-up' }, url: 'https://bank.example/accounts' });
+      const from = (await world.browser.send({ ilcontoTest: 'banners' })).value.length;
+      const panel = await world.browser.page('sidepanel/panel.html', { window: true });
+      const evaluate = (expression) => world.browser.evaluate(panel, expression);
+      const result = async () => (await action(world, { action: 'export-state' })).results.find((r) => r.key === added.key);
+      let tab = null;
+      try {
+        await action(world, { action: 'export-all', keys: [added.key], files: true, ilconto: false });
+        const waiting = await until(async () => {
+          const r = await result();
+          // Its tab's first page load tries it again at once (a sign-in's way back, kept): waiting once that try ended too.
+          return r && r.waiting === true && r.step_up === true && r.status === 'waiting' && Number.isInteger(r.tab_id) && r;
+        });
+        tab = await until(() => world.browser.find('bank.example/accounts'));
+        const runs = () => world.browser.evaluate(tab, "Number(localStorage.getItem('ilconto-test-step-up-runs') || 0)");
+        assert.equal(await until(() => world.browser.evaluate(tab, "document.querySelector('[data-ilconto-sign-in]') !== null")), true, 'the banner on its page');
+        // The banner: the site script's words and Run again first, never the sign-in's.
+        const shown = await until(async () => {
+          const words = (await world.browser.send({ ilcontoTest: 'banners', from })).value.filter((b) => b.tabId === waiting.tab_id && b.words !== null).map((b) => b.words);
+          return words.length > 0 && words[words.length - 1];
+        });
+        assert.equal(shown.text, `Test: a site that asks you to confirm it's you needs you in its tab (1 of 1). ${REASON}. Then press Run again.`);
+        assert.deepEqual([shown.retry, shown.skip, shown.stop], ['Run again', 'Skip this one', 'Stop']);
+        // The panel, on its screen: its words, Run again, Skip, Stop; no Sign in.
+        await evaluate(`(() => { IlContoPanelScreens.show(${JSON.stringify(added.key)}, { person: true }); return true; })()`);
+        const line = await until(() => evaluate("(() => { const t = document.getElementById('be-screen-status').textContent; return t.includes('Then press Run again.') && t; })()"));
+        assert.ok(line.includes(REASON), line);
+        assert.doesNotMatch(line, /[Ss]ign in/);
+        const buttons = () => evaluate("JSON.stringify([...document.querySelectorAll('#be-now .be-now-actions button')].map((b) => b.getAttribute('aria-label') || b.textContent))").then(JSON.parse);
+        const NAME = "Test: a site that asks you to confirm it's you";
+        assert.deepEqual(await until(async () => { const b = await buttons(); return b.length === 3 && b; }), [`Run ${NAME} again`, `Skip this one: ${NAME}`, 'Stop Export all']);
+        assert.equal(await evaluate(`document.querySelector('#be-home-list .be-home-source[data-key=${JSON.stringify(added.key)}] .be-home-state').textContent`), "Waiting for you to confirm it's you");
+
+        // The banner's Run again, not yet confirmed: run again from that tab, it waits again with its words.
+        const before = await runs();
+        assert.equal((await world.browser.send({ ilcontoTest: 'banner-press', tabId: waiting.tab_id, what: 'retry' })).value, true);
+        assert.equal(await until(async () => (await runs()) > before), true, 'run again');
+        const again = await until(async () => {
+          const r = await result();
+          return r.waiting === true && r.step_up === true && r.status === 'waiting' && r;
+        });
+        assert.equal(again.tab_id, waiting.tab_id, 'the same tab');
+
+        // Confirmed in the page's dialog (synthetic: its storage set, no page loaded), then the panel's Run again: it ends.
+        await world.browser.evaluate(tab, "(localStorage.setItem('ilconto-test-step-up', 'confirmed'), true)");
+        await until(async () => (await buttons()).length === 3);
+        await evaluate("document.querySelector('#be-now .be-now-actions button').scrollIntoView({ block: 'center' })");
+        await world.browser.click(panel, '#be-now .be-now-actions button');
+        const done = await until(async () => {
+          const state = await action(world, { action: 'export-state' });
+          return !state.running && state;
+        });
+        assert.deepEqual(done.results.map((r) => [r.key, r.status, r.waiting, r.step_up]), [[added.key, 'complete', false, false]]);
+        assert.equal(await until(() => world.browser.evaluate(tab, "document.querySelector('[data-ilconto-sign-in]') === null")), true, 'the banner gone');
+      } finally {
+        await action(world, { action: 'export-stop' }).catch(() => null);
+        await until(async () => !(await action(world, { action: 'export-state' })).running);
+        if (tab !== null) {
+          await world.browser.evaluate(tab, "(localStorage.removeItem('ilconto-test-step-up'), localStorage.removeItem('ilconto-test-step-up-runs'), true)").catch(() => {});
+          await world.browser.closeTab(tab).catch(() => {});
+        }
+        await action(world, { action: 'export-source-remove', key: added.key }).catch(() => null);
         await world.browser.closeTab(panel);
       }
     });

@@ -652,6 +652,9 @@ test("Export all's sign-in waits (ADR-1351): its tab opened and brought to the f
       text: "Waiting for you to sign in to Example Bank (1 of 3). Export all carries on by itself once you're in.",
       skip: 'Skip this one', stop: 'Stop', stop_label: 'Stop Export all',
     }, { frameId: 0 }]);
+    // A step-up's wait: Run again on it too.
+    await exporterEnv.banner(1, said, true);
+    assert.equal(plain(last(1)[0])[2].retry, 'Run again');
     await exporterEnv.banner(1, null);
     assert.deepEqual(last(1)[0], ['send', 1, { ilcontoSignIn: 'hide' }, { frameId: 0 }]);
     // A run in the person's own tab says so there, with no button; then hides it.
@@ -676,7 +679,7 @@ test("Export all's sign-in waits (ADR-1351): its tab opened and brought to the f
     // The tabs' loads and closes, told the exporter.
     const told = [];
     const ex = bg.env.exporter;
-    const kept = { tabLoaded: ex.tabLoaded, tabClosed: ex.tabClosed, fromBanner: ex.fromBanner, stop: ex.stop, skip: ex.skip, front: ex.front, signIns: ex.signIns };
+    const kept = { tabLoaded: ex.tabLoaded, tabClosed: ex.tabClosed, fromBanner: ex.fromBanner, stop: ex.stop, skip: ex.skip, retry: ex.retry, front: ex.front, signIns: ex.signIns };
     ex.tabLoaded = (...a) => told.push(['loaded', ...a]);
     ex.tabClosed = async (...a) => { told.push(['closed', ...a]); throw new Error('gone'); };
     ex.fromBanner = async (...a) => { told.push(['banner', ...a]); throw new Error('gone'); };
@@ -692,20 +695,23 @@ test("Export all's sign-in waits (ADR-1351): its tab opened and brought to the f
       [{ ilcontoSignIn: 'show' }, { id: 'ext', tab, frameId: 0 }],
       [{ ilcontoSignIn: 'skip' }, { id: 'ext', tab, frameId: 0 }],
       [{ ilcontoSignIn: 'stop' }, { id: 'ext', tab, frameId: 0 }],
+      [{ ilcontoSignIn: 'retry' }, { id: 'ext', tab, frameId: 0 }],
     ]) api.runtime.onMessage.fire(message, sender, () => {});
     await tick();
-    assert.deepEqual(told, [['loaded', 1, 'https://bank.example/accounts'], ['closed', 1], ['banner', 70, 'skip'], ['banner', 70, 'stop']]);
+    assert.deepEqual(told, [['loaded', 1, 'https://bank.example/accounts'], ['closed', 1], ['banner', 70, 'skip'], ['banner', 70, 'stop'], ['banner', 70, 'retry']]);
     // The panel's: how many may ask, Stop, Skip this one, Go to its tab.
     ex.signIns = async (keys) => ({ asks: keys === undefined ? 2 : keys.length, of: 3 });
     ex.stop = () => told.push(['stop']);
     ex.skip = async (key) => told.push(['skip', key]);
+    ex.retry = async (key) => told.push(['retry', key]);
     ex.front = async (key) => told.push(['front', key]);
     assert.deepEqual((await ask({ action: 'export-sign-ins' })).value, { asks: 2, of: 3 });
     assert.deepEqual((await ask({ action: 'export-sign-ins', keys: ['a'] })).value, { asks: 1, of: 3 });
     assert.equal((await ask({ action: 'export-stop' })).value.running, false);
     assert.equal((await ask({ action: 'export-skip', key: 'k' })).value.running, false);
+    assert.equal((await ask({ action: 'export-retry', key: 'k' })).value.running, false);
     assert.deepEqual(await ask({ action: 'export-front', key: 'k' }), { ok: true, value: null });
-    assert.deepEqual(told.slice(4), [['stop'], ['skip', 'k'], ['front', 'k']]);
+    assert.deepEqual(told.slice(5), [['stop'], ['skip', 'k'], ['retry', 'k'], ['front', 'k']]);
     Object.assign(ex, kept);
   }
 });

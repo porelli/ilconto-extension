@@ -212,7 +212,10 @@ signed you out doesn't end the export: it waits for you
 the front, with a strip at its top and the panel both saying "Waiting for you to sign in to
 <name> (2 of 6)", and "Skip this one" and "Stop"; once you're in, the source carries on by
 itself from that tab (each page the tab loads, it checks again; never on a timer), while the
-others run meanwhile. Before it starts, the panel says how many may ask you to sign in, and
+others run meanwhile. A site that asks you to confirm it's you though you're signed in (Bitstamp's
+security code) waits the same way with the site script's own words of what to do, and "Run
+again" on the strip and in the panel, as its confirmation loads no page to wake it (amendment of
+2026-12-24). Before it starts, the panel says how many may ask you to sign in, and
 those go first, so you sign in at the start and can then leave it. Each source's line says
 its state (waiting, running, waiting for you, done, skipped, failed), with "Go to its tab". To Il Conto sends what each read
 to your Il Conto, once you connected the extension there (type its address, `money.example.com`

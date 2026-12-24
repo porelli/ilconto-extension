@@ -1,7 +1,7 @@
 # ADR-1351: Update all waits for you to sign in
 
 - Status: Accepted
-- Date: 2026-12-11; amended 2026-12-19 (what the source running is doing, below)
+- Date: 2026-12-11; amended 2026-12-19 (what the source running is doing, below) and 2026-12-24 (a step-up waits with its own words and Run again, below)
 - The user's request (2026-12-11, through the coordinator): "for most of the sources we need
   to login. If the page doesn't bring me to the right tab and show me what's going on
   (including that it's waiting for me to login) then it won't work". The coordinator's six
@@ -97,3 +97,40 @@ now says it, from what the runner already has:
 4. **Tested.** `tests/browser/progress.e2e.mjs`, in both browsers: the Example Bank's site
    holds one answer, the line says its step, its day, its rows and its time, "Go to its tab"
    brings the run's tab to the front, and the lines go once it ended.
+
+## Amendment, 2026-12-24: a step-up waits with its own words and Run again
+
+The operator's Bitstamp run of 2026-12-24 (1.0.17, checked in its code and live): Bitstamp's
+strong-authentication stop ended the run before any read, with the adapter's words of how to
+confirm it on Bitstamp, but Export all took it for a sign-in. The line and the banner said
+"Sign in to Bitstamp in this tab (1 of 1). Export all carries on by itself once you're in."
+to someone signed in, in place of the adapter's instructions; and the wait could never end by
+itself, as Bitstamp's confirmation is a dialog on the Transaction History page already loaded,
+which loads no page. The coordinator's decision: no polling of Bitstamp; a "Run again".
+
+1. **A step-up is said by its adapter.** Il Conto's runtime has no outcome for it, so the
+   adapter ends signed out and says, by its last progress, `needs_you: "step_up"`, with its
+   reason as its status's (Bitstamp's step-up and its 401 `sca-required`, and its check before
+   reading more than 90 days back). Another signed-out end, and a refused session, stay
+   sign-ins (`stepUpOf` in `runner/export-all.js`).
+2. **It waits with its own words.** The source still waits (decision 1), on its run's tab or its
+   page (never its sign-in page), but its line and its banner say "<name> needs you in its tab
+   (1 of 2). <the adapter's reason>. Then press Run again." (`run_waiting_step_up`, the six
+   languages), its shared reason none (the shared `needs_you` says "to sign in"), and the panel's
+   home "Waiting for you to confirm it's you". A sign-in's wait is unchanged.
+3. **Run again.** Its line (the panel's screen and the sources' rows) and its banner have "Run
+   again" (`export-retry`; the banner's `retry`, heard only from that tab, as its other buttons):
+   the source runs again from that tab at once, as a page load of its hosts would make it. A page
+   load still does (decision 3); nothing polls. Asked again, it waits again, with what the new
+   run said (a step-up still, or now a sign-in). Ended signed out on a step-up outside a wait
+   (Export now), its line has "Export <name> again" and no "Sign in".
+4. **Bitstamp's hour.** An ordinary page load of Bitstamp's renews its strong authentication's
+   hour (`expiresAt` moved from sign-in plus 60 minutes to the last page load plus 60, the
+   operator's check of 2026-12-24), so the adapter's "It lasts an hour" stays right, counted from
+   the last page.
+5. **Tested.** `tests/runner-export.test.mjs` (the wait's words, its banner's Run again, a retry
+   from the line and the banner, the page load, a sign-in's wait unchanged),
+   `tests/runner-export-page.test.mjs`, `tests/runner-panel-sources.test.mjs`,
+   `tests/runner-sign-in-banner.test.mjs`, `tests/runner-background.test.mjs`,
+   `tests/adapter-bitstamp.test.mjs` (its step-up's progress), and in both browsers
+   `tests/browser/sign-in.e2e.mjs` (the banner walked: its words and Run again, pressed).

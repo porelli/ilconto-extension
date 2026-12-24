@@ -527,14 +527,30 @@
   /** The most of an adapter's progress message a source's line shows. */
   const MESSAGE_CHARS = 200;
   /** What an adapter's progress may say it waits for the person to do in the run's tab (`needs_you`). */
-  const NEEDS = new Set(['sign_in', 'check']);
+  const NEEDS = new Set(['sign_in', 'check', 'step_up']);
+
+  /**
+   * The adapter's own words when run `report` ended signed out on a
+   * step-up: the person is signed in, and the site asks them to confirm
+   * it's them in the tab (Bitstamp's security code). The adapter says so
+   * by its last progress (`needs_you: 'step_up'`, the runtime's outcomes
+   * having none for it) before its status; null for any other end.
+   */
+  function stepUpOf(report) {
+    if (!report || !report.result || report.result.outcome !== 'signed_out' || !Array.isArray(report.progress)) return null;
+    const last = report.progress[report.progress.length - 1];
+    if (!last || last.needs_you !== 'step_up') return null;
+    const said = typeof report.result.reason === 'string' ? report.result.reason.trim() : '';
+    return said === '' ? null : said.slice(0, 2 * MESSAGE_CHARS);
+  }
 
   /**
    * What a running source does now, from its adapter's latest progress
    * (`ctx.progress`, any object): its message (`Account 3 of 7`), else
    * how many of its steps are done of how many (`done`, `total`), and
    * what it waits for the person to do in the run's tab (`needs_you`:
-   * `sign_in`, `check` for a puzzle or a check the site shows, or
+   * `sign_in`, `check` for a puzzle or a check the site shows, `step_up`
+   * for a code the site asks for though signed in (stepUpOf), or
    * `you` for anything else it names). Null for nothing it can say.
    */
   function stepOf(progress) {
@@ -1287,6 +1303,8 @@
       result.own_tab = false;
       const finish = ended(report, formats, manifest.name);
       Object.assign(result, { stopped: null, field: null }, finish, {
+        // Signed out on a step-up (stepUpOf): signed in, asked for a code; no "Sign in" for it.
+        step_up: stepUpOf(report) !== null,
         counts: (report.result && report.result.counts) || {},
         // The notice's words, coded (runner/runs.js), else its text; after a stop, the blocked hosts alone.
         notice: noticeLine(report, finish.stopped),
@@ -1412,7 +1430,7 @@
     }
 
     /** A source's line before its run: waiting, nothing read. */
-    const blankResult = (key, name) => ({ key, name, status: 'waiting', reason: null, detail: null, read: false, counts: {}, files: 0, saved: false, sent: null, sent_line: null, send_error: null, send_code: null, unsent: null, notice: null, logs: [], tab_id: null, own_tab: false, waiting: false, started_at: null, ended_at: null, reading: null, review_url: null });
+    const blankResult = (key, name) => ({ key, name, status: 'waiting', reason: null, detail: null, read: false, counts: {}, files: 0, saved: false, sent: null, sent_line: null, send_error: null, send_code: null, unsent: null, notice: null, logs: [], tab_id: null, own_tab: false, waiting: false, step_up: false, started_at: null, ended_at: null, reading: null, review_url: null });
 
     /**
      * "Send again": what source `held.key`'s run read and Il Conto didn't
@@ -1919,16 +1937,25 @@
      */
     function waitingWords(key) {
       const result = resultOf(key);
-      const here = waiting.some((w) => w.source.key === key && w.own);
-      return I18n.coded(here ? 'run_waiting_sign_in_here' : 'run_waiting_sign_in', { name: result.name, position: state.results.indexOf(result) + 1, total: state.results.length });
+      const w = waiting.find((x) => x.source.key === key);
+      const at = { name: result.name, position: state.results.indexOf(result) + 1, total: state.results.length };
+      // A step-up: the adapter's own words of what to do, and Run again (the site's dialog loads no page).
+      if (w !== undefined && w.stepUp) return I18n.coded('run_waiting_step_up', { ...at, reason: w.stepUp.replace(/[.\s]+$/, '') });
+      return I18n.coded(w !== undefined && w.own ? 'run_waiting_sign_in_here' : 'run_waiting_sign_in', at);
     }
+
+    /** Why waiting source `w` waits, as the shared line says it: a sign-in's `needs_you` ("to sign in"); a step-up's none, its words saying it. */
+    const waitReason = (w) => (w.stepUp ? null : 'needs_you');
+
+    /** Waiting source `w`'s banner: its words, and Run again on a step-up's. */
+    const bannerOf = (w) => env.banner(w.tabId, waitingWords(w.source.key), Boolean(w.stepUp)).catch(() => {});
 
     /** The first source waiting: its tab to the front, with its banner. */
     async function frontWaiting() {
       const [first] = waiting;
       if (first === undefined) return;
       await env.front(first.tabId).catch(() => {});
-      await env.banner(first.tabId, waitingWords(first.source.key)).catch(() => {});
+      await bannerOf(first);
     }
 
     /**
@@ -1942,9 +1969,11 @@
     async function askSignIn(source, result, report) {
       const manifest = await manifestOf(source.adapter);
       const own = report !== undefined && Number.isInteger(report.own_tab);
-      const tab = own ? { id: report.own_tab } : await env.signInTab((manifest && manifest.sign_in_url) || source.url, waiting.length === 0);
-      waiting.push({ source, tabId: tab.id, own, hosts: manifest.hosts, ended: { status: result.status, reason: result.reason, detail: result.detail }, loaded: false, trying: false, skipped: undefined });
-      Object.assign(result, { status: 'waiting', reason: 'needs_you', detail: waitingWords(source.key), tab_id: tab.id, waiting: true });
+      // A step-up asks for a code on the site's page, signed in: its page, not its sign-in page.
+      const stepUp = stepUpOf(report);
+      const tab = own ? { id: report.own_tab } : await env.signInTab((!stepUp && manifest && manifest.sign_in_url) || source.url, waiting.length === 0);
+      waiting.push({ source, tabId: tab.id, own, stepUp, hosts: manifest.hosts, ended: { status: result.status, reason: result.reason, detail: result.detail }, loaded: false, trying: false, skipped: undefined });
+      Object.assign(result, { status: 'waiting', reason: stepUp ? null : 'needs_you', detail: waitingWords(source.key), tab_id: tab.id, waiting: true, step_up: Boolean(stepUp) });
       if (waiting.length === 1) await frontWaiting();
     }
 
@@ -1962,6 +1991,7 @@
       if (said !== undefined) reportDue(w.source.key);
       const result = resultOf(w.source.key);
       result.waiting = false;
+      result.step_up = false;
       if (said !== undefined) {
         const detail = w.ended.detail ? I18n.list([I18n.coded(said), w.ended.detail]) : I18n.coded(said);
         Object.assign(result, { status: 'skipped', reason: null, detail, tab_id: null });
@@ -2015,12 +2045,15 @@
       // sign-in page elsewhere, or it was closing, no longer an https page, before the browser said it
       // closed): nothing ran, so it waits on, for its tab's next page of its hosts or its close.
       if (result.status === 'failed' && report !== undefined && OFF_THE_PAGE.has(report.result && report.result.reason)) {
-        Object.assign(result, { status: 'waiting', reason: 'needs_you', detail: waitingWords(w.source.key), tab_id: w.tabId });
+        Object.assign(result, { status: 'waiting', reason: waitReason(w), detail: waitingWords(w.source.key), tab_id: w.tabId, step_up: Boolean(w.stepUp) });
         keepReport();
         return;
       }
       if (result.status === 'signed_out' && !state.stopped) {
-        Object.assign(result, { status: 'waiting', reason: 'needs_you', detail: waitingWords(w.source.key), tab_id: w.tabId });
+        // Asked again: a step-up still, or now a sign-in (its words and banner follow).
+        w.stepUp = stepUpOf(report);
+        Object.assign(result, { status: 'waiting', reason: waitReason(w), detail: waitingWords(w.source.key), tab_id: w.tabId, step_up: Boolean(w.stepUp) });
+        if (waiting[0] === w) await bannerOf(w);
         return;
       }
       await doneWaiting(w);
@@ -2402,7 +2435,7 @@
       tabLoaded(tabId, url) {
         const w = waiting.find((x) => x.tabId === tabId);
         if (w === undefined) return;
-        if (waiting[0] === w) env.banner(tabId, waitingWords(w.source.key)).catch(() => {});
+        if (waiting[0] === w) bannerOf(w);
         const page = httpsPage(url);
         if (page === null || !env.runtime.hostAllowed(w.hosts, page.hostname)) return;
         w.loaded = true;
@@ -2423,6 +2456,18 @@
         await skipWaiting(w, 'run_skipped_by_you');
       },
 
+      /**
+       * "Run again" of source `key`, waiting on a step-up: its run again from its tab, as a page load
+       * of its hosts would (the site's confirmation is a dialog on its page, which loads none). Never
+       * on a timer: only when the person asks.
+       */
+      async retry(key) {
+        const w = waiting.find((x) => x.source.key === key);
+        if (w === undefined || !w.stepUp) throw new ExportError('not_waiting', I18n.coded('error_not_waiting'));
+        w.loaded = true;
+        wake();
+      },
+
       /** "Stop": nothing more starts; what runs now ends, those waiting or left are skipped. */
       stop() {
         if (!state.running) return;
@@ -2430,10 +2475,11 @@
         wake();
       },
 
-      /** "Skip this one" or "Stop" on the banner of tab `tabId`: heard only from a waiting source's tab. */
+      /** "Skip this one", "Stop" or a step-up's "Run again" on the banner of tab `tabId`: heard only from a waiting source's tab. */
       async fromBanner(tabId, what) {
         const w = waiting.find((x) => x.tabId === tabId);
         if (w === undefined) return;
+        if (what === 'retry' && w.stepUp) await this.retry(w.source.key);
         if (what === 'skip') await skipWaiting(w, 'run_skipped_by_you');
         if (what === 'stop') this.stop();
       },
@@ -2451,5 +2497,5 @@
     };
   }
 
-  return { SOURCES, UNSENT, CHANGED, UNSENT_CHARS, CAPABILITIES, delivers, MAX_ACCOUNTS, siteAccounts, failedAccounts, ranAs, runReport, reviewUrl, storeStartOf, isStore, isClaims, readsAccounts, ROWS, problemsOf, receiptsFor, stepOf, OVERLAP_DAYS, startFor, lacks, lacksBy, latestOf, accountsIn, newestTaken, newestTakenBy, lastDayOf, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, STOPPED, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
+  return { SOURCES, UNSENT, CHANGED, UNSENT_CHARS, CAPABILITIES, delivers, stepUpOf, MAX_ACCOUNTS, siteAccounts, failedAccounts, ranAs, runReport, reviewUrl, storeStartOf, isStore, isClaims, readsAccounts, ROWS, problemsOf, receiptsFor, stepOf, OVERLAP_DAYS, startFor, lacks, lacksBy, latestOf, accountsIn, newestTaken, newestTakenBy, lastDayOf, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, STOPPED, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
 });

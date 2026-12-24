@@ -5494,6 +5494,23 @@
       }
     }
   },
+  "run_waiting_step_up": {
+    "message": "$name$ ha bisogno di te nella sua scheda ($position$ di $total$). $reason$. Poi premi Esegui di nuovo.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "position": {
+        "content": "$2"
+      },
+      "total": {
+        "content": "$3"
+      },
+      "reason": {
+        "content": "$4"
+      }
+    }
+  },
   "screen_add_and_export": {
     "message": "Aggiungi ed esporta"
   },
@@ -6223,6 +6240,9 @@
   "sources_live_sign_in": {
     "message": "Aspetta che tu acceda"
   },
+  "sources_live_step_up": {
+    "message": "In attesa che tu confermi la tua identità"
+  },
   "sources_no_answer": {
     "message": "l’estensione non ha risposto"
   },
@@ -6321,6 +6341,17 @@
   },
   "sources_review_in_ilconto_label": {
     "message": "Rivedi in Il Conto: l'esecuzione di $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_run_again": {
+    "message": "Esegui di nuovo"
+  },
+  "sources_run_again_label": {
+    "message": "Esegui di nuovo $name$",
     "placeholders": {
       "name": {
         "content": "$1"

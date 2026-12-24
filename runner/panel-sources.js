@@ -228,7 +228,10 @@
       if (r !== undefined && r.status === 'running') {
         return ['live', t('home_running', { time: minutes(r.started_at ? clock() - Date.parse(r.started_at) : 0) }), t.langOf('home_running')];
       }
-      if (r !== undefined && r.waiting === true) return ['you', t('sources_live_sign_in'), t.langOf('sources_live_sign_in')];
+      if (r !== undefined && r.waiting === true) {
+        const said = r.step_up === true ? 'sources_live_step_up' : 'sources_live_sign_in';
+        return ['you', t(said), t.langOf(said)];
+      }
       if (r !== undefined && r.status === 'waiting') return ['next', t('sources_live_next'), t.langOf('sources_live_next')];
       const last = pages.lastRun(language(), runOfSource(s), pagesUi.timeZone());
       return [last.tone, last.text, language()];
@@ -474,7 +477,7 @@
         } else if (kind === 'you') {
           const go = page.goButton(r);
           go.setAttribute('class', 'be-action-btn primary');
-          out.push(...(Number.isInteger(r.tab_id) ? [go] : []), el('div', { class: 'be-now-actions' }, page.skipButton(r), stopButton()));
+          out.push(...(Number.isInteger(r.tab_id) ? [go] : []), el('div', { class: 'be-now-actions' }, ...(r.step_up === true ? [page.retryButton(r)] : []), page.skipButton(r), stopButton()));
         } else if (kind === 'next') {
           out.push(el('div', { class: 'be-now-actions' }, stopButton()));
         } else {

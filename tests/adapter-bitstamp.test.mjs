@@ -792,3 +792,20 @@ test("the tolerance's n counts every rounding of a row's EUR movement on the who
   const again = await runAdapter(DIR, { since: undefined, answer, extension: { kept: { through: '2026-11-19', subcent: { 'bitstamp EUR': 3 }, from: '2026-10-01' } } });
   assert.equal(tolerance(again), '0.12');
 });
+
+test("a step-up ends the run signed out with its last progress saying so (needs_you step_up, its words), so the extension asks for no sign-in; a refused session or the site check don't", async () => {
+  const last = (report) => report.progress.at(-1);
+  const weak = await runAdapter(DIR, { answer: scaStatus({ isStronglyAuthenticated: false }) });
+  assert.equal(weak.result.outcome, 'signed_out');
+  assert.deepEqual(last(weak), { message: SCA_EXPORT, needs_you: 'step_up' });
+  const sca = await runAdapter(DIR, { answer: on(EXPORT, () => json({ code: 'sca-required' }, 401)) });
+  assert.deepEqual(last(sca), { message: SCA_EXPORT, needs_you: 'step_up' });
+  const page = await runAdapter(DIR, { answer: on('/account/transactions/', () => ({ ...text('<html></html>', 200, 'text/html'), url: 'https://www.bitstamp.net/security/request-token/' })) });
+  assert.equal(last(page).needs_you, 'step_up');
+  assert.match(last(page).message, /^Bitstamp asks you to confirm it's you/);
+  for (const answer of [on(EXPORT, () => json({}, 401)), on(EXPORT, () => text(SITE_PAGE, 200, 'text/html'))]) {
+    const other = await runAdapter(DIR, { answer });
+    assert.equal(other.result.outcome, 'signed_out');
+    assert.ok(!other.progress.some((p) => p.needs_you === 'step_up'));
+  }
+});

@@ -5494,6 +5494,23 @@
       }
     }
   },
+  "run_waiting_step_up": {
+    "message": "$name$ a besoin de vous dans son onglet ($position$ sur $total$). $reason$. Appuyez ensuite sur Relancer.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "position": {
+        "content": "$2"
+      },
+      "total": {
+        "content": "$3"
+      },
+      "reason": {
+        "content": "$4"
+      }
+    }
+  },
   "screen_add_and_export": {
     "message": "Ajouter et exporter"
   },
@@ -6223,6 +6240,9 @@
   "sources_live_sign_in": {
     "message": "Attend que vous vous connectiez"
   },
+  "sources_live_step_up": {
+    "message": "En attente de la confirmation de votre identité"
+  },
   "sources_no_answer": {
     "message": "l’extension n’a pas répondu"
   },
@@ -6321,6 +6341,17 @@
   },
   "sources_review_in_ilconto_label": {
     "message": "Vérifier dans Il Conto : l'exécution de $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_run_again": {
+    "message": "Relancer"
+  },
+  "sources_run_again_label": {
+    "message": "Relancer $name$",
     "placeholders": {
       "name": {
         "content": "$1"

@@ -741,8 +741,10 @@
       if (Number.isInteger(r.tab_id) && (r.waiting === true || r.status === 'running')) {
         actions.push(goButton(r));
       }
+      // A step-up's wait (the site asks for a code in its page, which loads nothing): Run again, at the person's press.
+      if (r.waiting === true && r.step_up === true) actions.push(retryButton(r));
       if (r.waiting === true) actions.push(skipButton(r));
-      if (r.status === 'signed_out') actions.push(inWords(button(t('sources_sign_in', { name: r.name }), guarded(() => ask({ action: 'export-sign-in', key: r.key }))), 'sources_sign_in'));
+      if (r.status === 'signed_out' && r.step_up !== true) actions.push(inWords(button(t('sources_sign_in', { name: r.name }), guarded(() => ask({ action: 'export-sign-in', key: r.key }))), 'sources_sign_in'));
       // Again where that export sent it; a changed site only once a newer adapter came (it would fail the same way).
       if (kept) actions.push(sendAgainButton(r));
       if (['signed_out', 'failed', 'partial'].includes(r.status) || r.send_error || (siteWent !== null && siteWent.updated)) {
@@ -886,8 +888,21 @@
       return skip;
     }
 
+    /** "Run again" of result `r`, waiting on a step-up: its run again from its tab, once the person did what it said. */
+    function retryButton(r) {
+      const t = words();
+      const retry = inWords(button(t('sources_run_again'), guarded(async () => {
+        const mark = asked;
+        const state = await ask({ action: 'export-retry', key: r.key });
+        if (drawnAsk <= mark) await renderState(state);
+        await trackFresh();
+      })), 'sources_run_again');
+      retry.setAttribute('aria-label', t('sources_run_again_label', { name: r.name }));
+      return retry;
+    }
+
     /** What a result's line is drawn from. */
-    const drawnFrom = (r) => JSON.stringify([r.detail, Boolean(r.reading && r.reading.sending), r.sent_line, r.review_url, r.send_error, r.send_code, r.unsent, r.notice, r.files, r.tab_id, r.waiting,
+    const drawnFrom = (r) => JSON.stringify([r.detail, Boolean(r.reading && r.reading.sending), r.sent_line, r.review_url, r.send_error, r.send_code, r.unsent, r.notice, r.files, r.tab_id, r.waiting, r.step_up,
       r.status === 'site_changed' || r.stopped ? [changedHelp.get(adapterOf(r.key)), changedChecks.get(adapterOf(r.key))] : null, r.stopped]);
 
     /** A result still to come in the export going on. */
@@ -1095,6 +1110,7 @@
       resultExtra,
       goButton,
       skipButton,
+      retryButton,
       stepText: (reading) => LiveLine.stepText(reading, words()),
       elapsed: (r) => elapsed(r, words()),
       signIn: guarded((key) => ask({ action: 'export-sign-in', key })),

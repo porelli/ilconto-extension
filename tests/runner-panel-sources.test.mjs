@@ -86,6 +86,7 @@ function fakePage({ connected = true, answers = {}, list = [], to = { ilconto: f
   };
   page.goButton = (r) => made(globalThis.doc, 'Go to its tab', () => did.push(['front', r.key]));
   page.skipButton = (r) => made(globalThis.doc, 'Skip this one', () => did.push(['skip', r.key]));
+  page.retryButton = (r) => made(globalThis.doc, 'Run again', () => did.push(['retry', r.key]));
   page.resultExtra = (r) => [made(globalThis.doc, 'Review in Il Conto', () => did.push(['review', r.key]))];
   page.unsentNote = (u) => Object.assign(globalThis.doc.createElement('div'), { textContent: `kept ${u.rows}` });
   page.sendAgainButton = (s) => made(globalThis.doc, `Send ${s.name} again`, () => did.push(['send', s.key]));
@@ -380,6 +381,14 @@ test('waiting for you: said, Go to its tab the one main action, Skip this one, S
   assert.deepEqual(page.did, [['skip', 'bundled:bank']]);
   state({ running: true, started_at: 'a', results: [result(BANK, { waiting: true, detail }), result(STORE)] });
   assert.deepEqual(buttonsOf($('be-now')).map(text), ['Skip this one', 'Stop'], 'its tab closed: no Go to its tab');
+  // A step-up's wait: the adapter's words, and Run again before Skip.
+  const asks = I18n.coded('run_waiting_step_up', { name: 'Example Bank', position: 1, total: 2, reason: 'Enter the code it asks for' });
+  state({ running: true, started_at: 'a', results: [result(BANK, { waiting: true, step_up: true, tab_id: 4, detail: asks }), result(STORE)] });
+  assert.equal(text($('be-screen-status')), I18n.say('en', 'screen_waiting', { what: I18n.word('en', asks) }));
+  assert.doesNotMatch(text($('be-screen-status')), /sign in/i);
+  assert.deepEqual(buttonsOf($('be-now')).map(text), ['Go to its tab', 'Run again', 'Skip this one', 'Stop']);
+  await buttonsOf($('be-now'))[1].click();
+  assert.deepEqual(page.did.at(-1), ['retry', 'bundled:bank']);
   ui.show('bundled:store', { person: true });
   assert.equal(text($('be-screen-status')), I18n.say('en', 'screen_next', { n: 2, total: 2 }));
   assert.deepEqual(buttonsOf($('be-now')).map(text), ['Stop']);

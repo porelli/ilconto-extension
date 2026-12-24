@@ -154,7 +154,7 @@ function world({ ends = {}, connected = true, server = {} } = {}) {
       return { id: 100 + signIns.length };
     },
     front: async (tabId) => fronted.push(tabId),
-    banner: async (tabId, words) => banners.push([tabId, words === null ? null : en(words)]),
+    banner: async (tabId, words, retry = false) => banners.push([tabId, words === null ? null : en(words), ...(retry ? ['Run again'] : [])]),
     sha256: async (text) => createHash('sha256').update(text).digest('hex'),
     uuid: () => {
       exports += 1;
@@ -1631,6 +1631,66 @@ test("signed out in the person's own tab (ADR-1002 decision 39): it waits on tha
   // Not waiting: "Sign in" opens its page as before.
   await w.exporter.signIn('bundled:example.example-bank');
   assert.deepEqual(w.opened, ['https://bank.example/accounts']);
+});
+
+test("a step-up (the adapter signed in, asked for a code: its last progress `needs_you: step_up`) waits with the adapter's words and Run again, never the sign-in words; a page load still resumes it", async () => {
+  const SAID = "Bitstamp asks you to confirm it's you to read more than 90 days back: on its Transaction History, press Export selection. It lasts an hour: run this again within it.";
+  let ends = ['step_up', 'step_up', 'step_up', 'complete'];
+  const w = world({
+    ends: {
+      'example.example-bank': (r) => {
+        const end = ends.shift();
+        if (end === 'complete') return { ...reportOf(r.adapter, 'complete'), own_tab: 7 };
+        const base = reportOf(r.adapter, 'signed_out');
+        return { ...base, result: { ...base.result, reason: SAID }, progress: [{ message: 'Reading' }, ...(end === 'step_up' ? [{ message: SAID, needs_you: 'step_up' }] : [])], own_tab: 7 };
+      },
+    },
+  });
+  await withSources(w, ['example.example-bank']);
+  w.env.tabs = async () => [{ id: 7, url: 'https://bank.example/accounts' }];
+  await w.exporter.start({ files: true });
+  await until(() => w.exporter.state().results[0].waiting === true);
+  const [bank] = w.exporter.state().results;
+  const words = "Example Bank needs you in its tab (1 of 1). Bitstamp asks you to confirm it's you to read more than 90 days back: on its Transaction History, press Export selection. It lasts an hour: run this again within it. Then press Run again.";
+  assert.deepEqual([bank.status, bank.reason, bank.step_up, bank.tab_id, en(bank.detail)], ['waiting', null, true, 7, words], 'no reason: the shared line would say "to sign in"');
+  assert.doesNotMatch(en(bank.detail), /sign in/i);
+  assert.deepEqual(w.signIns, [], 'no sign-in tab opened');
+  assert.deepEqual(w.banners, [[7, words, 'Run again']], 'its banner with Run again');
+  // Run again: its run again from that tab, at once (Bitstamp's dialog loads no page); asked again, it waits on.
+  await w.exporter.retry('bundled:example.example-bank');
+  await until(() => w.runs.length === 2 && w.exporter.state().results[0].waiting === true);
+  assert.equal(w.runs.at(-1).tabId, 7);
+  assert.equal(w.exporter.state().results[0].step_up, true);
+  assert.deepEqual(w.banners.at(-1), [7, words, 'Run again']);
+  // The banner's Run again, heard from its tab only.
+  await w.exporter.fromBanner(8, 'retry');
+  assert.equal(w.runs.length, 2);
+  await w.exporter.fromBanner(7, 'retry');
+  await until(() => w.runs.length === 3 && w.exporter.state().results[0].waiting === true);
+  // A page load of its hosts resumes it too, as a sign-in's does: confirmed, it reads.
+  w.exporter.tabLoaded(7, 'https://bank.example/accounts');
+  await w.exporter.settled();
+  assert.deepEqual(w.exporter.state().results.map((r) => [r.status, r.step_up]), [['complete', false]]);
+  assert.deepEqual(w.banners.at(-1), [7, null]);
+  // Run again only for a step-up's wait: a sign-in's, or none, is refused.
+  await assert.rejects(w.exporter.retry('bundled:example.example-bank'), { code: 'not_waiting' });
+  ends = ['sign_in'];
+  await w.exporter.start({ files: true });
+  await until(() => w.exporter.state().results[0].waiting === true);
+  assert.equal(w.exporter.state().results[0].step_up, false);
+  assert.match(en(w.exporter.state().results[0].detail), /^Sign in to Example Bank in this tab/);
+  assert.deepEqual(w.banners.at(-1).length, 2, 'no Run again on a sign-in');
+  await assert.rejects(w.exporter.retry('bundled:example.example-bank'), { code: 'not_waiting' });
+  await w.exporter.fromBanner(7, 'retry');
+  assert.equal(w.exporter.state().results[0].waiting, true, 'the banner\'s retry of a sign-in does nothing');
+  w.exporter.stop();
+  await w.exporter.settled();
+  // Not in a wait (Export now on the person's tab): signed out on a step-up, said with no Sign in.
+  assert.equal(exporter.stepUpOf({ result: { outcome: 'signed_out', reason: SAID }, progress: [{ needs_you: 'step_up' }] }), SAID);
+  for (const r of [{ result: { outcome: 'signed_out', reason: SAID }, progress: [] }, { result: { outcome: 'signed_out', reason: '' }, progress: [{ needs_you: 'step_up' }] }, { result: { outcome: 'complete' }, progress: [{ needs_you: 'step_up' }] }, { result: { outcome: 'signed_out', reason: SAID }, progress: [{ needs_you: 'step_up' }, { message: 'x' }] }, { result: null }, undefined]) {
+    assert.equal(exporter.stepUpOf(r), null);
+  }
+  assert.deepEqual(exporter.stepOf({ needs_you: 'step_up' }), { message: null, done: null, total: null, needs_you: 'step_up' });
 });
 
 test('waiting sources (ADR-1351): the second waits behind the first, Skip and a closed tab skip them, the banner\'s buttons are heard only from their tabs, Stop skips what is left', async () => {

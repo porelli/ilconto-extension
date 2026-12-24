@@ -42,7 +42,9 @@
 // shows the history (it redirects to its security page, or answers 401
 // `sca-required`), or answers with a page instead of data, the run keeps
 // what it read and says what to do: the person enters any code on
-// Bitstamp themselves.
+// Bitstamp themselves. A run stopped by it whole ends signed out with its
+// last progress `needs_you: "step_up"`, so the extension waits with its
+// words and "Run again" rather than asking to sign in.
 //
 // A run first loads the Transaction History page (/account/transactions/,
 // a GET of the page the export belongs to, as the browser asks for it),
@@ -61,7 +63,10 @@
 // Unix seconds) and, without it, stops before any read and says how the
 // person confirms it on Bitstamp (its export of a range older than 90
 // days asks for their password and authenticator code). The 401 stays
-// understood the same way, should the status change during a run.
+// understood the same way, should the status change during a run. Each
+// ordinary load of a Bitstamp page renews that hour (`expiresAt` moved from
+// sign-in plus 60 minutes to the last page load plus 60, the operator's
+// check of 2026-12-24), so "it lasts an hour" holds from the last page.
 //
 // The web history is read in the person's own Bitstamp tab, with the
 // session they have open there (extension.json's `run_in: own_tab`), each
@@ -713,6 +718,19 @@ function gapOf(kept) {
   return Array.isArray(cards) && cards.length === 2 && cards.every(isDay) && cards[0] <= cards[1] ? [cards[0], cards[1]] : null;
 }
 
+/**
+ * The run ends on Bitstamp's step-up, saying `reason`: signed in, asked to
+ * confirm it's them. Il Conto's outcomes have none for it, so it ends
+ * signed out, its last progress saying it waits for a step-up
+ * (`needs_you: "step_up"`): the extension then waits with these words and
+ * "Run again", never asking to sign in (ADR-1351, amended 2026-12-24), as
+ * Bitstamp's confirmation is a dialog on its page, which loads none.
+ */
+function stepUp(ctx, reason) {
+  ctx.progress({ message: reason, needs_you: "step_up" });
+  ctx.status("signed_out", { reason });
+}
+
 /** What the card history's stop said (stopOf's reason). */
 const STOP_SAID = { step_up: STEP_UP, security: STOPPED, sca: SCA_EXPORT, site_check: SITE_CHECK };
 
@@ -731,7 +749,7 @@ defineAdapter(async (ctx) => {
     const back = (d) => Date.parse(`${today}T00:00:00Z`) - Date.parse(`${d}T00:00:00Z`) > SCA_DAYS * DAY_MS;
     // More than 90 days back: only once Bitstamp says the person confirmed it's them, within the hour.
     if (back(from) && !(await strong(ctx, csrf))) {
-      ctx.status("signed_out", { reason: SCA_EXPORT });
+      stepUp(ctx, SCA_EXPORT);
       return;
     }
     // The card purchases an earlier run couldn't read (ADR-1005 decision 16): read again, from where it stopped.
@@ -847,7 +865,8 @@ defineAdapter(async (ctx) => {
       await ctx.output.balances({ institution_name: INSTITUTION, account_id: ACCOUNT, source: SOURCE, date: dayBefore(first), amount: "0.00", currency: CURRENCY, opening: true });
     }
   } catch (error) {
-    if (error instanceof SignedOut || error instanceof StepUp || error instanceof SiteCheck) ctx.status("signed_out", { reason: error.message });
+    if (error instanceof StepUp) stepUp(ctx, error.message);
+    else if (error instanceof SignedOut || error instanceof SiteCheck) ctx.status("signed_out", { reason: error.message });
     else throw error;
   }
 });

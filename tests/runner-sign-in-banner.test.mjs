@@ -82,6 +82,15 @@ test('the sign-in banner: shown with its words in a closed shadow root, again in
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(w.host(), null);
     assert.equal(w.document.getElementById('page').textContent, "The bank's sign-in", 'the page as it was');
+    // A step-up's wait: Run again first (the site's dialog loads no page), Skip quiet beside it.
+    w.say({ ilcontoSignIn: 'show', ...WORDS, retry: 'Run again' });
+    const [retry, skipQuiet] = w.inside().querySelectorAll('button');
+    assert.deepEqual([retry.textContent, retry.className, skipQuiet.className], ['Run again', '', 'quiet']);
+    w.root.chrome.runtime.sendMessage = async (m) => w.sent.push(m);
+    w.click(retry);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(w.sent.at(-1), { ilcontoSignIn: 'retry' });
+    assert.equal(w.host(), null);
     // A run in the person's own tab: its words only, no button.
     w.say({ ilcontoSignIn: 'show', lang: 'en', label: 'Il Conto', text: 'Il Conto is reading Example Bank in this tab.' });
     assert.deepEqual([w.inside().querySelectorAll('button').length, w.inside().querySelector('.bar').textContent], [0, 'Il ContoIl Conto is reading Example Bank in this tab.']);

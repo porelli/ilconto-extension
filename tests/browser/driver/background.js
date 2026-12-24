@@ -59,6 +59,10 @@
           }
           return env.testBanners.slice(message.from || 0);
         }
+        // A press of the sign-in banner's button `what` in tab `tabId`, as its message reaches the background
+        // (runner/sign-in-banner.js; its strip is in a closed shadow root a test can't click into).
+        case 'banner-press':
+          return own().env.exporter.fromBanner(message.tabId, message.what).then(() => true);
         case 'tabs':
           return (await api.tabs.query({})).map((t) => ({ id: t.id, url: t.url, openerTabId: t.openerTabId, active: t.active, windowId: t.windowId }));
         case 'close-tab':
