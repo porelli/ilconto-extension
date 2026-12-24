@@ -324,7 +324,9 @@ for (const name of BROWSERS) {
         await settled(async () => /Last (sent to Il Conto|saved as files) \d{4}-\d\d-\d\d/.test(text = await world.browser.evaluate(page, `(${bank} || { textContent: '' }).textContent`)));
         assert.match(text, /Last (sent to Il Conto|saved as files) \d{4}-\d\d-\d\d/);
         assert.match(text, /Starts at https:\/\/bank\.example\//);
-        assert.match(await world.browser.evaluate(page, "document.getElementById('be-ic-state').textContent"), new RegExp(`^Connected to ${ilconto.url.replaceAll('.', '\\.')}`));
+        // The connection's line, once drawn (it waits on its own answer, not the sources').
+        const state = await until(async () => (await world.browser.evaluate(page, "document.getElementById('be-ic-state').textContent")) || null);
+        assert.match(state, new RegExp(`^Connected to ${ilconto.url.replaceAll('.', '\\.')}`));
         const sources = await world.browser.evaluate(page, "document.getElementById('be-src-list').textContent");
         for (const n of ['Example Bank', 'Example Broker', 'Example Store']) assert.match(sources, new RegExp(n));
       } finally {

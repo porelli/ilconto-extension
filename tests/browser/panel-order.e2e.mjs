@@ -117,7 +117,9 @@ for (const name of BROWSERS) {
         const settings = await until(() => world.browser.find('runner/settings.html#ilconto'));
         try {
           assert.equal(await until(() => world.browser.evaluate(settings, "document.activeElement && document.activeElement.id === 'ilconto-title'")), true);
-          assert.match(await world.browser.evaluate(settings, "document.getElementById('be-ic-state').textContent"), /^Not connected\./);
+          // Drawn once the connection's state loads, which may come after the heading took focus (Chromium in CI, 2026-12-24).
+          const state = await until(async () => (await world.browser.evaluate(settings, "document.getElementById('be-ic-state').textContent")) || null);
+          assert.match(state, /^Not connected\./);
         } finally {
           await world.browser.closeTab(settings);
         }
