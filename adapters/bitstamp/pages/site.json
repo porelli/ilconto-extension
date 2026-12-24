@@ -8,6 +8,11 @@
     },
     {
       "method": "GET",
+      "url": "https://www.bitstamp.net/account/transactions/",
+      "file": "transactions.html"
+    },
+    {
+      "method": "GET",
       "url": "https://www.bitstamp.net/security/request-token/",
       "file": "security-code.html"
     },
@@ -15,6 +20,11 @@
       "method": "GET",
       "url": "https://www.bitstamp.net/security/check/",
       "file": "security-no-code.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.bitstamp.net/api-internal/users/me/sca/",
+      "file": "sca.json"
     },
     {
       "method": "GET",

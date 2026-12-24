@@ -276,15 +276,17 @@ for (const name of BROWSERS) {
     /**
      * A run of Bitstamp in the person's own tab (its `run_in: own_tab`): each window of
      * the history goes to `security(url)` (a security page's path, Bitstamp's redirect
-     * there), or answers its data when that says null.
+     * there), or answers its data when that says null; `asked` when each window was asked.
      */
     async function bitstampRun(security) {
       const a = byName('bitstamp');
       const { state } = world.sites;
       const windows = a.site.routes.filter((r) => r.url.pathname.endsWith('/history-transactions/')).map((r) => r.url);
       state.hosts = new Set(hostNames(a.manifest));
+      const asked = [];
       for (const url of windows) {
         state.pages.set(url.href, () => {
+          asked.push(Date.now());
           const to = security(url);
           return to === null ? a.site.respond('GET', url, '', undefined) : { status: 302, type: 'text/plain', headers: { location: `https://www.bitstamp.net${to}` }, body: Buffer.alloc(0) };
         });
@@ -292,15 +294,15 @@ for (const name of BROWSERS) {
       const from = world.sites.log.length;
       try {
         const report = await runOn(world, { site: a.site, url: a.setup.page.url, setup: a.setup.page, adapter: { kind: 'bundled', id: a.manifest.id }, since: a.setup.since, clock: { now: Date.parse(`${a.setup.today}T12:00:00Z`) } });
-        return { a, report, log: world.sites.log.slice(from).filter((e) => e.url && !e.proxied) };
+        return { a, report, asked, log: world.sites.log.slice(from).filter((e) => e.url && !e.proxied) };
       } finally {
         for (const url of windows) state.pages.delete(url.href);
         Object.assign(state, { hosts: new Set(), csp: null, inject: null });
       }
     }
 
-    test("bitstamp runs in the person's own tab, never navigated: the history window after window, with the page's CSRF header", async () => {
-      const { a, report, log } = await bitstampRun(() => null);
+    test("bitstamp runs in the person's own tab, never navigated: its history page first, the windows two seconds apart, with the page's CSRF header", async () => {
+      const { a, report, log, asked } = await bitstampRun(() => null);
       assert.equal(a.ownTab, true, 'bitstamp says run_in own_tab');
       assert.deepEqual(expectedOf(report), a.expected);
       assert.equal(report.personUrl, a.setup.page.url, "the person's tab stays where it was");
@@ -313,6 +315,14 @@ for (const name of BROWSERS) {
         assert.equal(c.headers['x-requested-with'], 'XMLHttpRequest');
       }
       assert.ok(!JSON.stringify(report).includes(a.setup.page.cookies.csrftoken), 'the cookie is never reported');
+      // The Transaction History page first (a GET, not a navigation), then Bitstamp's strong authentication status (a run past 90 days).
+      const paths = log.map((e) => new URL(e.url).pathname).filter((p) => p !== new URL(a.setup.page.url).pathname);
+      assert.deepEqual(paths.slice(0, 2), ['/account/transactions/', '/api-internal/users/me/sca/']);
+      // Paced by the extension's pause (ADR-1002 decision 41): each window at least two seconds after the one before.
+      assert.equal(asked.length, 4);
+      for (let i = 1; i < asked.length; i += 1) assert.ok(asked[i] - asked[i - 1] >= 1900, `window ${i}: ${asked[i] - asked[i - 1]} ms after`);
+      // What it keeps for the source, for the balances' tolerance: counted through the day before its run.
+      assert.equal(report.kept.through, '2026-11-19');
     });
 
     test("bitstamp: a window sent to Bitstamp's security page, with its code form or without, keeps the export and says what stopped the card history", async () => {
@@ -324,7 +334,8 @@ for (const name of BROWSERS) {
       // The operator's run of 2026-12-23: sent to the security page after the first window, with no code asked.
       const none = await bitstampRun(second('/security/check/'));
       assert.equal(none.report.result.outcome, 'partial');
-      assert.equal(none.report.result.accounts[0].reason, "Bitstamp's security check stopped the card history read. Open your Bitstamp transaction history yourself, then run it again from that tab (card purchases were read back to 2026-08-23 only)");
+      assert.equal(none.report.result.accounts[0].reason, "Bitstamp's security check stopped the card history read: open bitstamp.net's transaction history in this tab; it clears by itself; then run again (card purchases were read back to 2026-08-23 only)");
+      assert.equal('kept' in none.report, false, 'a partial run keeps nothing');
       assert.deepEqual(none.report.outputs.investments, none.a.expected.outputs.investments, 'the export is kept');
     });
 

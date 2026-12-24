@@ -71,7 +71,7 @@ test("Bitstamp's security check: on the export the run asks to confirm; on the c
   const cards = await runAdapter(DIR, { answer: (m, url) => (url.pathname === HISTORY && url.searchParams.get('from_date') === '2026-01-01' ? check : undefined) });
   assert.equal(cards.result.outcome, 'partial');
   // The oldest day read is the start of the last window that answered, not the end of the one that didn't.
-  assert.match(cards.result.accounts[0].reason, /^Bitstamp's security check stopped the card history read\..*\(card purchases were read back to 2026-02-24 only\)$/);
+  assert.match(cards.result.accounts[0].reason, /^Bitstamp's security check stopped the card history read: .*\(card purchases were read back to 2026-02-24 only\)$/);
   assert.equal(cards.outputs.transactions.filter((t) => t.sub_type === 'card').length, 0);
   assert.ok(cards.outputs.investments.length > 0);
   const balances = await runAdapter(DIR, { answer: on(BALANCES, () => check) });
@@ -82,7 +82,7 @@ test("Bitstamp's security check on the first window of the history: no card purc
   const first = await runAdapter(DIR, { answer: (m, url) => (url.pathname === HISTORY && url.searchParams.get('to_date') === '2026-11-20' ? check : undefined) });
   assert.equal(first.result.outcome, 'partial');
   const { reason } = first.result.accounts[0];
-  assert.match(reason, /^Bitstamp's security check stopped the card history read\. .*, then run it again from that tab \(no card purchases were read\)$/);
+  assert.match(reason, /^Bitstamp's security check stopped the card history read: open bitstamp\.net's transaction history in this tab; it clears by itself; then run again \(no card purchases were read\)$/);
   assert.doesNotMatch(reason, /read (back )?to/, 'it names no day as read');
   assert.equal(first.outputs.transactions.filter((t) => t.sub_type === 'card').length, 0);
   assert.ok(first.outputs.investments.length > 0, 'the export is kept');
@@ -157,26 +157,55 @@ test("a call that lands on Bitstamp's security page: its code form is the step-u
   for (const [at, read] of when) {
     const none = await runAdapter(DIR, { answer: landing('security-no-code.html', '/security/request-token/', at) });
     assert.equal(none.result.outcome, 'partial');
-    assert.equal(none.result.accounts[0].reason, `Bitstamp's security check stopped the card history read. Open your Bitstamp transaction history yourself, then run it again from that tab (${read})`);
+    assert.equal(none.result.accounts[0].reason, `Bitstamp's security check stopped the card history read: open bitstamp.net's transaction history in this tab; it clears by itself; then run again (${read})`);
     assert.doesNotMatch(none.result.accounts[0].reason, /confirm it's you|didn't let/);
     assert.ok(none.outputs.investments.length > 0, 'the export is kept');
     assert.ok(!none.requests.some((r) => r.navigation));
   }
 });
 
-test('throttled: a page instead of the export ends the run, instead of the history it keeps the rest', async () => {
-  const page = text('<!doctype html><title>Just a moment</title>', 200, 'text/html');
+// Bitstamp's site check (Imperva) as the export answered it on a tab open for hours (the operator's
+// 1.2.4 run, 2026-12-24): a page of some 212 bytes, synthetic here.
+const SITE_PAGE = '<html><head><META NAME="robots" CONTENT="noindex,nofollow"><script src="/_Incapsula_Resource?SYNTHETIC=1"></script></head><body></body></html>';
+const SITE_CHECK = "Bitstamp's site check stopped the read: open bitstamp.net in this tab, then run it again";
+
+test("Bitstamp's site check: a page where the export's CSV or data was expected stops the run, never saying sign in; in the history it keeps the rest", async () => {
+  const page = text(SITE_PAGE, 200, 'text/html');
   const exp = await runAdapter(DIR, { answer: on(EXPORT, () => page) });
   assert.equal(exp.result.outcome, 'signed_out');
-  assert.match(exp.result.reason, /instead of its export: sign in again/);
+  assert.equal(exp.result.reason, SITE_CHECK);
+  assert.doesNotMatch(exp.result.reason, /sign in/i);
+  // Nothing of the check is fetched or answered: only Bitstamp's own pages and APIs, every request a GET.
+  assert.ok(!exp.requests.some((r) => /_Incapsula_Resource/.test(r.url) || r.method !== 'GET'));
   const hist = await runAdapter(DIR, { answer: (m, url) => (url.pathname === HISTORY ? page : undefined) });
   assert.equal(hist.result.outcome, 'partial');
-  assert.match(hist.result.accounts[0].reason, /^Bitstamp stopped answering before any card purchases were read: run it again later for them$/);
+  assert.equal(hist.result.accounts[0].reason, `${SITE_CHECK} (no card purchases were read)`);
   const later = await runAdapter(DIR, { answer: (m, url) => (url.pathname === HISTORY && url.searchParams.get('to_date') === '2026-05-24' ? page : undefined) });
   assert.equal(later.result.outcome, 'partial');
-  assert.match(later.result.accounts[0].reason, /^Bitstamp stopped answering after the card purchases back to 2026-05-25: run it again later for the older ones$/);
+  assert.equal(later.result.accounts[0].reason, `${SITE_CHECK} (card purchases were read back to 2026-05-25 only)`);
   const bal = await runAdapter(DIR, { answer: on(BALANCES, () => page) });
   assert.equal(bal.result.outcome, 'signed_out');
+  assert.equal(bal.result.reason, SITE_CHECK);
+});
+
+test('the Transaction History page is loaded first, the export after it, and nothing retried', async () => {
+  const seen = [];
+  const report = await runAdapter(DIR, { answer: (m, url, body, headers, navigation) => { seen.push({ path: url.pathname, accept: headers.accept, navigation }); } });
+  assert.equal(report.result.outcome, 'complete');
+  assert.deepEqual(seen[0], { path: '/account/transactions/', accept: 'text/html,application/xhtml+xml', navigation: false }, 'the page first, as a GET of it: the tab is never navigated');
+  assert.ok(seen.findIndex((s) => s.path === EXPORT) > 0);
+  assert.equal(seen.filter((s) => s.path === '/account/transactions/').length, 1);
+  // The export answering the site check's page: no second try of anything.
+  const once = [];
+  await runAdapter(DIR, { answer: (m, url) => { once.push(url.pathname); return url.pathname === EXPORT ? text(SITE_PAGE, 200, 'text/html') : undefined; } });
+  assert.deepEqual(once.filter((p) => p === EXPORT || p === '/account/transactions/'), ['/account/transactions/', EXPORT]);
+  // The page sent to the security page is the step-up; another answer is logged, and the export goes on.
+  const sent = await runAdapter(DIR, { answer: on('/account/transactions/', () => ({ ...text('<html></html>', 200, 'text/html'), url: 'https://www.bitstamp.net/security/request-token/' })) });
+  assert.equal(sent.result.outcome, 'signed_out');
+  assert.match(sent.result.reason, /confirm it's you/);
+  const gone = await runAdapter(DIR, { answer: on('/account/transactions/', () => text('gone', 404, 'text/html')) });
+  assert.equal(gone.result.outcome, 'complete');
+  assert.ok(gone.logs.includes("Bitstamp's Transaction History page answered 404"));
 });
 
 test('a refused session ends the run signed out; another failure fails it', async () => {
@@ -189,13 +218,17 @@ test('a refused session ends the run signed out; another failure fails it', asyn
   assert.equal((await runAdapter(DIR, { answer: on(BALANCES, () => text('{nope')) })).result.outcome, 'failed');
 });
 
+const SCA_EXPORT = "Bitstamp asks you to confirm it's you to read more than 90 days back: on its Transaction History, open the export options, pick a start date more than 90 days ago and press Export selection, then enter your password and authenticator code. It lasts an hour: run this again within it";
+const SCA = '/api-internal/users/me/sca/';
+const scaStatus = (data) => on(SCA, () => json({ data }));
+
 test("Bitstamp's sca-required (a 401 or 403 asking for a fresh code): a step-up that says what to do, never a refused session", async () => {
   const sca = (status) => json({ message: 'Strong authentication is required.', code: 'sca-required' }, status);
   for (const status of [401, 403]) {
     // The export, past its 90 days on the session alone (the operator's 1.2.3 run, 2026-12-23).
     const exp = await runAdapter(DIR, { answer: on(EXPORT, () => sca(status)) });
     assert.equal(exp.result.outcome, 'signed_out');
-    assert.equal(exp.result.reason, "Bitstamp asks for your security code to export more than 90 days. On Bitstamp's Transaction History, export a range starting more than 90 days back and enter the code it asks for, then run this again");
+    assert.equal(exp.result.reason, SCA_EXPORT);
     assert.doesNotMatch(exp.result.reason, /refused the session/);
     // Its internal API: the balances end the run, a history window keeps the export.
     const bal = await runAdapter(DIR, { answer: on(BALANCES, () => sca(status)) });
@@ -203,7 +236,7 @@ test("Bitstamp's sca-required (a 401 or 403 asking for a fresh code): a step-up 
     assert.match(bal.result.reason, /confirm it's you/);
     const hist = await runAdapter(DIR, { answer: on(HISTORY, () => sca(status)) });
     assert.equal(hist.result.outcome, 'partial');
-    assert.match(hist.result.accounts[0].reason, /confirm it's you.*\(no card purchases were read\)$/);
+    assert.equal(hist.result.accounts[0].reason, `${SCA_EXPORT} (no card purchases were read)`);
     assert.ok(hist.outputs.investments.length > 0);
   }
   // Another code, or a body that is no JSON, is still the session refused.
@@ -447,4 +480,116 @@ test('EUR amounts are rounded on their own digits: half a cent rounds up, as 1.0
   const report = await runAdapter(DIR, { answer: (m, url) => (url.pathname === EXPORT ? rows : url.pathname === HISTORY ? json({ data: [] }) : undefined) });
   const lines = Object.fromEntries(report.outputs.investments.map((i) => [i.canonical_id, [i.amount, i.investment.fee]]));
   assert.deepEqual(lines, { bitstamp_3001: ['-1.02', '0.01'], bitstamp_3002: ['1.67', '1.01'] });
+});
+
+test("more than 90 days back: Bitstamp's own status first; not strongly authenticated, the run stops before any read and says how to confirm", async () => {
+  // Bitstamp's answer without strong authentication, as the operator's run read it (2026-12-24).
+  const weak = { isStronglyAuthenticated: false, requiredChallengeTypes: ['password'], expiresAt: null };
+  const stopped = await runAdapter(DIR, { answer: scaStatus(weak) });
+  assert.equal(stopped.result.outcome, 'signed_out');
+  assert.equal(stopped.result.reason, SCA_EXPORT);
+  const paths = stopped.requests.map((r) => new URL(r.url).pathname);
+  assert.deepEqual(paths, ['/account/transactions/', SCA], 'the page, then the status: no read after it');
+  assert.deepEqual(stopped.outputs, {});
+  // Confirmed: until its expiresAt (Unix seconds), then expired as if never.
+  const at = (iso) => ({ isStronglyAuthenticated: true, requiredChallengeTypes: [], expiresAt: Date.parse(iso) / 1000 });
+  const strong = await runAdapter(DIR, { answer: scaStatus(at('2026-11-20T12:40:00Z')) });
+  assert.equal(strong.result.outcome, 'complete');
+  assert.ok(strong.requests.findIndex((r) => new URL(r.url).pathname === SCA) < strong.requests.findIndex((r) => new URL(r.url).pathname === EXPORT));
+  const expired = await runAdapter(DIR, { answer: scaStatus(at('2026-11-20T11:59:00Z')) });
+  assert.equal(expired.result.reason, SCA_EXPORT);
+  // A status in a form it doesn't know, or one that fails, leaves it to the export (its 401 still says).
+  for (const answer of [scaStatus({}), on(SCA, () => json({}))]) assert.equal((await runAdapter(DIR, { answer })).result.outcome, 'complete');
+  const failing = await runAdapter(DIR, { answer: on(SCA, () => text('oops', 500)) });
+  assert.equal(failing.result.outcome, 'complete');
+  assert.ok(failing.logs.some((l) => /strong authentication status didn't read/.test(l)));
+  // Its 401 or its page end the run as any other call's.
+  assert.equal((await runAdapter(DIR, { answer: on(SCA, () => json({}, 401)) })).result.reason, 'Bitstamp refused the session');
+  assert.equal((await runAdapter(DIR, { answer: on(SCA, () => text(SITE_PAGE, 200, 'text/html')) })).result.reason, SITE_CHECK);
+  // Within 90 days: never asked.
+  const recent = await runAdapter(DIR, { since: '2026-09-01', answer: (m, url) => (url.pathname === EXPORT ? csv() : url.pathname === HISTORY ? json({ data: [] }) : undefined) });
+  assert.equal(recent.result.outcome, 'complete');
+  assert.ok(!recent.requests.some((r) => new URL(r.url).pathname === SCA));
+});
+
+test('the card history is read at a polite pace: one window at a time, at least 2 s after the one before (the extension\'s pause)', async () => {
+  const events = [];
+  const report = await runAdapter(DIR, {
+    since: undefined,
+    extension: { wait: async (ms) => { events.push(['wait', ms]); } },
+    answer: (m, url) => {
+      if (url.pathname === EXPORT) return csv();
+      if (url.pathname !== HISTORY) return undefined;
+      events.push(['window', url.searchParams.get('to_date')]);
+      return json({ data: [] });
+    },
+  });
+  assert.equal(report.result.outcome, 'complete');
+  const windows = events.filter((e) => e[0] === 'window');
+  assert.ok(windows.length > 37, `${windows.length} windows from Bitstamp's start`);
+  // window, wait, window, wait, ... window: never two windows without a pause between, none before the first.
+  assert.equal(events[0][0], 'window');
+  for (let i = 1; i < events.length; i += 1) {
+    assert.notEqual(events[i][0], events[i - 1][0], `event ${i}`);
+    if (events[i][0] === 'wait') assert.ok(events[i][1] >= 2000);
+  }
+  // A window still sent to the security page stops the walk there: no window after it.
+  const after = [];
+  const stopped = await runAdapter(DIR, {
+    extension: { wait: async () => {} },
+    answer: (m, url) => {
+      if (url.pathname !== HISTORY) return undefined;
+      after.push(url.searchParams.get('to_date'));
+      return after.length === 2 ? security('/security/request-token/', 'security-no-code.html') : undefined;
+    },
+  });
+  assert.equal(stopped.result.outcome, 'partial');
+  assert.equal(after.length, 2);
+  assert.match(stopped.result.accounts[0].reason, /it clears by itself; then run again \(card purchases were read back to 2026-08-23 only\)$/);
+  // The security page's own POST is never declared: the manifest has no writes.
+  assert.equal(JSON.parse(fs.readFileSync(path.join(DIR, 'adapter.json'), 'utf8')).writes, undefined);
+});
+
+test("each cash balance's tolerance: 0.01 for Bitstamp's truncation, 0.005 for each rounding from digits below the cent, counted over every row delivered", async () => {
+  // Synthetic rows with 5-decimal fees: a buy (fee below the cent), a deposit net of such a fee, a USD
+  // deposit of whole cents, an EUR/USD exchange whose USD fee has digits below the cent, an old row.
+  const rows = csv(
+    '3001,Main Account,Market,Buy,2026-11-10T10:00:00Z,0.001,BTC,50.00,EUR,50000,EUR,0.12345,EUR,1',
+    '3002,Main Account,Deposit,,2026-11-11T10:00:00Z,100.00,EUR,,,,,0.00500,EUR,',
+    '3003,Main Account,Deposit,,2026-11-12T10:00:00Z,20.00,USD,,,,,,,',
+    '3004,Main Account,Market,Sell,2026-11-13T10:00:00Z,10.00,EUR,10.80,USD,1.08,USD,0.02163,USD,2',
+    '3005,Main Account,Deposit,,2026-11-01T10:00:00Z,1.001,EUR,,,,,,,',
+    '3006,Main Account,Deposit,,2026-11-20T09:00:00Z,5.12345,EUR,,,,,,,',
+  );
+  const answer = (m, url) => (url.pathname === EXPORT ? rows : url.pathname === HISTORY ? json({ data: [] }) : undefined);
+  const tolerance = (report) => Object.fromEntries(report.outputs.balances.filter((b) => !b.positions).map((b) => [b.currency, b.tolerance]));
+  // Without what the extension keeps: the rows this run read (EUR: 3001's fee, 3002's fee, 3005, 3006; USD: 3004's fee).
+  const alone = await runAdapter(DIR, { since: '2026-10-01', answer });
+  assert.deepEqual(tolerance(alone), { EUR: '0.03', USD: '0.015' });
+  assert.equal(alone.outputs.balances[0].tolerance, '0.03', 'the balance with the positions says it too');
+  // What a run keeps: counted through yesterday (today's rows may still come), written back once complete.
+  const kept = [];
+  const first = await runAdapter(DIR, { since: '2026-10-01', answer, extension: { keep: async (value) => { kept.push(JSON.parse(JSON.stringify(value))); } } });
+  assert.deepEqual(tolerance(first), { EUR: '0.03', USD: '0.015' });
+  assert.deepEqual(kept, [{ through: '2026-11-19', subcent: { 'bitstamp EUR': 3, 'bitstamp USD': 1 } }]);
+  // The next run reads its week again: the rows through the kept day aren't counted twice, today's row is.
+  const next = await runAdapter(DIR, { since: '2026-11-13', answer, extension: { kept: kept[0], keep: async (value) => { kept.push(JSON.parse(JSON.stringify(value))); } } });
+  assert.deepEqual(tolerance(next), { EUR: '0.03', USD: '0.015' });
+  assert.deepEqual(kept[1], { through: '2026-11-19', subcent: { 'bitstamp EUR': 3, 'bitstamp USD': 1 } });
+  // Kept counts of earlier rows add to it; nothing at all is 0.01, never less.
+  const older = await runAdapter(DIR, { since: '2026-11-13', answer, extension: { kept: { through: '2026-11-19', subcent: { 'bitstamp EUR': 40, 'bitstamp GBP': 'x' } } } });
+  assert.deepEqual(tolerance(older), { EUR: '0.215', USD: '0.01' });
+  const none = await runAdapter(DIR, { answer: (m, url) => (url.pathname === EXPORT ? csv() : undefined), extension: { kept: 'nonsense' } });
+  assert.ok(none.outputs.balances.every((b) => b.tolerance === '0.01'));
+  // A run with a problem keeps nothing: its rows weren't all read.
+  const partial = [];
+  await runAdapter(DIR, { answer: (m, url) => (url.pathname === HISTORY ? text(SITE_PAGE, 200, 'text/html') : undefined), extension: { keep: async (v) => { partial.push(v); } } });
+  assert.deepEqual(partial, []);
+  // Card purchases: a fee with digits below the cent, in the purchase's currency or apart.
+  const card = (amount, fee) => ({ type: 'Crypto currency purchase', timestamp: String(Date.parse('2026-11-15T00:00:00Z') / 1000), amount, fee, tradeAccount: 'Main Account' });
+  const cards = await runAdapter(DIR, { since: '2026-11-01', answer: (m, url) => (url.pathname === EXPORT ? csv() : url.pathname === HISTORY ? json({ data: [card('40.00 EUR', '0.12345 EUR'), card('20.00 USD', '0.00100 EUR')] }) : undefined) });
+  assert.deepEqual(tolerance(cards), { EUR: '0.02', USD: '0.01' });
+  // The opening balance (exact, 0) says none.
+  const full = await runAdapter(DIR, { since: undefined, answer: (m, url) => (url.pathname === EXPORT ? rows : url.pathname === HISTORY ? json({ data: [] }) : undefined) });
+  assert.equal(full.outputs.balances.find((b) => b.opening).tolerance, undefined);
 });

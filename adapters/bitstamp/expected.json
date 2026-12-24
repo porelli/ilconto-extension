@@ -336,6 +336,7 @@
         "date": "2026-11-20",
         "amount": "308.50",
         "currency": "EUR",
+        "tolerance": "0.01",
         "positions": [
           {
             "security": {
@@ -375,7 +376,8 @@
         "source": "bitstamp",
         "date": "2026-11-20",
         "amount": "308.50",
-        "currency": "EUR"
+        "currency": "EUR",
+        "tolerance": "0.01"
       },
       {
         "institution_name": "Bitstamp",
@@ -383,7 +385,8 @@
         "source": "bitstamp",
         "date": "2026-11-20",
         "amount": "10.00",
-        "currency": "USD"
+        "currency": "USD",
+        "tolerance": "0.01"
       }
     ]
   },

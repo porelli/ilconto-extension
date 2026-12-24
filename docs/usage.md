@@ -145,6 +145,12 @@ An adapter that declares `navigate` (Il Conto's ADR-1228; Amazon's stores, whose
 lists come whole only to a page you open) opens pages of its own domains in the run's tab,
 one at a time, as you would, and reads each once it loaded: the run's tab is its own copy of
 yours, so your tab stays where it was, and each page is checked as its other requests are.
+A bundled site script may also pause between its calls, for a site that wants them spaced
+(Bitstamp reads its card history one period every two seconds), and keep a little for its
+source between exports (ADR-1002 decision 41). Bitstamp reads more than 90 days back only
+once you confirmed it's you on Bitstamp within the hour (its Transaction History's export of a
+range older than 90 days asks for your password and authenticator code): without it the run
+says so before reading anything.
 Each site script has a Details page (its "Details" button on the Site scripts page, "Details of
 <site script>" in the side panel on its site, or its name in a run's domains): who made it and where it came from, the SHA-256 of its installed adapter.js
 and adapter.json to compare with the catalogue's signed entry or the repository's files, the
@@ -226,7 +232,13 @@ day Il Conto has of the bank's accounts (`GET /api/v1/import/institutions`), or 
 orders, asked before each export, when that is before the newest row the source's exports
 delivered; from the start when it has none of them, never before the first day you chose; as
 before when Il Conto doesn't answer. An account with nothing new for months doesn't pull its
-exports back (amendment of 2026-12-23, decision 15). Only a first day you chose under "Change the start" is kept as a bound.
+exports back (amendment of 2026-12-23, decision 15). When Il Conto lists each of the bank's
+accounts with its own last day, each account's newest row delivered is set against that
+account's day: accounts whose last rows fall on different days don't pull the export back,
+only one Il Conto is behind on (amendment of 2026-12-24). A site script may keep a little for its
+source between exports (Bitstamp keeps how many of its amounts were rounded from below the cent,
+for its balances' tolerance), kept once Il Conto took a complete export and dropped by "Export
+everything again" (ADR-1002 decision 41). Only a first day you chose under "Change the start" is kept as a bound.
 Each source says what Il Conto did with its rows ("1 new, 791 already imported, 0 waiting for
 review", and why rows wait; how many receipts wait in your Inbox, with "Open your Inbox", and how many were refused), or ends failed when Il Conto couldn't import it (and why), and "Export everything again" (in Settings › Sources, and on the
 site script's Details page) makes its next export send its whole history, once you confirm

@@ -1019,6 +1019,46 @@ user's standing rule not to work around sites' automation checks.
    export and says "Bitstamp's security check stopped the card history read. Open your Bitstamp
    transaction history yourself, then run it again from that tab."
 
+### Amendment, 2026-12-24: what the extension adds to ctx; Bitstamp paced
+
+The operator's Bitstamp 1.2.4 run of 2026-12-24 (in the person's own tab, 40): its 37 card
+history windows, asked back to back within a few seconds, each answered 200 from a redirect to
+`/security/request-token/` (whose page script POSTs
+`/api-internal/security/me/request-token/verify/`, which the guard held, as it should); asked
+two seconds apart, all 37 answered. Its balances also need a tolerance that only every row the
+source ever delivered can say (Il Conto's ADR-1005 decision 15 and BalanceRecord `tolerance`,
+in parallel), and an adapter keeps nothing between runs. Il Conto's runtime gives an adapter
+no timer and no state: the coordinator's call, the extension adds them until it does.
+
+41. **`ctx.extension`: a pause, and what an adapter keeps for its source.** The realm
+   (`runner/realm.js`) adds to a bundled adapter's and a recipe's ctx, beside Il Conto's:
+   - `wait(ms)`: a promise resolved after `ms` (0 to 60 s), on the realm's own timer, taken
+     before the adapter's file loads (its scope still has no timer). The run's 10 minutes
+     include it.
+   - `kept`: what the adapter kept for its source after its last export to Il Conto, frozen
+     JSON, or undefined (a first export, one after "Export everything again", a run for files
+     alone, a check or synthetic run).
+   - `keep(value)`: JSON of at most 16 KiB (`KEPT_CHARS`, refused `output_invalid` beyond),
+     never holding a token the adapter read (refused in the realm, as an output would be). The
+     background holds the last one with the run's report (`kept`), and Export all keeps it on
+     the source beside `delivered` once Il Conto took a complete run of it (ADR-1005
+     decision 15), so it says what Il Conto has; "Export everything again" drops it. It stays
+     in the browser: never sent to Il Conto, nor in the run's report to it.
+   A local adapter's code (in the tab) has none of it; Il Conto's harness and apps have none
+   either, so an adapter uses it only when present and says what it does without. When Il
+   Conto's runtime gives these, the adapters move to its API and this goes.
+42. **Bitstamp (1.2.5) reads its card history two seconds a window** (`ctx.extension.wait`),
+   one window at a time; its security page's verify POST isn't declared (no `writes`, no
+   `known_page_writes`) and stays blocked. A window still landing there stops the walk:
+   "Bitstamp's security check stopped the card history read: open bitstamp.net's transaction
+   history in this tab; it clears by itself; then run again". The run's first request is a
+   GET of the Transaction History page (`/account/transactions/`, the export's own page, as a
+   browser asks for it; the tab is still never navigated, 32), then Bitstamp's strong
+   authentication status when it reads more than 90 days back, then the reads. A page where
+   the export's CSV or data was expected (its site check's, Imperva's) stops the run saying
+   "open bitstamp.net in this tab, then run it again", never to sign in; nothing of the check
+   is run, fetched or answered, and nothing is retried.
+
 ## Alternatives considered
 ## Alternatives considered
 
