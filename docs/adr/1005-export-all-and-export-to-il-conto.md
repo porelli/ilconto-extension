@@ -324,8 +324,8 @@ parallel (contract fixed 2026-12-24).
     starts with its next export to Il Conto), decision 15 applies as first written. An adapter
     that sends one account id for several currencies (Bitstamp's `bitstamp`, its EUR and USD
     cash) is one account here: its delivered day is the newest of any currency's rows, and
-    Il Conto's day for that id must count each currency part's rows too, or the run still goes
-    back (to be checked on the operator's next run).
+    Il Conto's day for that id is the newest of all the accounts it covers, each currency
+    part's too (Il Conto 36962312c, the pin since).
 
 ## Alternatives considered
 
