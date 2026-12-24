@@ -117,6 +117,8 @@ function pageXhr(send) {
  * whose manifest asks for `pdf`, never to another). Without it the
  * extension's own reader reads the run's files; `pdf: null` gives a runner
  * that reads no PDFs (it answers `pdf_unavailable`, as Il Conto's apps do).
+ * `extension` is the run's `ctx.extension`, what the extension's realm adds
+ * (`wait`, `kept`, `keep`), absent without it as in Il Conto's harness.
  */
 export async function runAdapter(dir, options = {}) {
   const a = adapterAt(dir);
@@ -262,7 +264,9 @@ export async function runAdapter(dir, options = {}) {
   };
   if (options.pdf !== null) host.pdf = hostReader((id) => report.files.find((f) => f.id === id).bytes);
   const reads = options.pdf !== undefined && options.pdf !== null && manifest.capabilities?.pdf === true;
-  const runWith = reads ? (ctx) => run({ ...ctx, pdf }) : run;
+  // What the extension's realm adds to ctx (ADR-1002 decision 41: its pause, what it keeps for the source), when a test gives it.
+  const extension = options.extension === undefined ? {} : { extension: options.extension };
+  const runWith = (ctx) => run({ ...ctx, ...(reads ? { pdf } : {}), ...extension });
   report.result = JSON.parse(JSON.stringify(await runtime.runAdapter(manifest, runWith, host, since === undefined ? {} : { since })));
   return report;
 }

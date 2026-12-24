@@ -86,6 +86,8 @@
 
   /** How long a run may take, all in. */
   const RUN_MS = 10 * 60_000;
+  /** The most an adapter keeps for its source (`ctx.extension.keep`), as JSON characters. */
+  const KEPT_CHARS = 16 * 1024;
   /** The most a run's files may hold together. */
   const FILES_BYTES = 64 * 1024 * 1024;
   /**
@@ -695,6 +697,14 @@
         if (run.ownTab) waiting(run, asked);
         return asked;
       },
+      /** What the adapter keeps for its source (`ctx.extension.keep`, ADR-1002 decision 41): the last kept goes with the report. */
+      async keep(run, m) {
+        // The message came as JSON: its value is JSON, or none.
+        const text = JSON.stringify(m.value);
+        if (text === undefined || text.length > KEPT_CHARS) throw new Refusal('output_invalid', I18n.coded('error_kept_too_large', { most: KEPT_CHARS }));
+        run.kept = JSON.parse(text);
+        return null;
+      },
       async output(run, m) {
         if (!run.manifest.outputs.includes(m.kind) || !Array.isArray(m.items)) {
           throw new Refusal('output_not_declared', I18n.coded('error_output_not_declared', { kind: String(m.kind) }));
@@ -865,7 +875,7 @@
       const { outputs, files, progress, logs } = run;
       const report = run.paused
         ? { adapter: run.about, skipped: { reason: 'paused', message: SKIPPED, words: SKIPPED_WORDS }, result: null, outputs: {}, files: [], progress, logs, notice, network }
-        : { adapter: run.about, result: outcome, outputs, files, progress, logs, notice, network, ...(run.check || run.synthetic ? { stopped: run.stopped || null } : {}), ...(run.ownTab ? { own_tab: run.tabId } : {}) };
+        : { adapter: run.about, result: outcome, outputs, files, progress, logs, notice, network, ...(run.check || run.synthetic ? { stopped: run.stopped || null } : {}), ...(run.ownTab ? { own_tab: run.tabId } : {}), ...(run.kept === undefined ? {} : { kept: run.kept }) };
       if (notice !== null && env.onNotice) env.onNotice(notice, run.about);
       run.resolve(report);
     }
@@ -1167,7 +1177,7 @@
           page: resolved.page,
           recipe: resolved.recipe,
           about,
-          options: request.since === undefined ? {} : { since: request.since },
+          options: { ...(request.since === undefined ? {} : { since: request.since }), ...(request.kept === undefined ? {} : { kept: request.kept }) },
           // Told what Il Conto has (ADR-1329): a run whose data goes to Il Conto alone.
           knows: request.known === true,
           known: null,
@@ -1299,5 +1309,5 @@
     };
   }
 
-  return { KNOWN_LIMITS, COPY, OWN_TAB, OWN_TAB_LATE_MS, COUNTDOWN_MS, declaredKnown, knownAnswer, RUN_MS, FILES_BYTES, BLOCK_WAIT_MS, PAGE_POLL_MS, RECIPE_FILE, SKIPPED, ABORTED, KNOWN_WRITES, PAGE_WRITES, FAILED_IN_PAGE, writeText, aborted, Refusal, Ended, failedRun, sentAway, noSession, noticeOf, bodyOf, hostNames, createRunner };
+  return { KEPT_CHARS, KNOWN_LIMITS, COPY, OWN_TAB, OWN_TAB_LATE_MS, COUNTDOWN_MS, declaredKnown, knownAnswer, RUN_MS, FILES_BYTES, BLOCK_WAIT_MS, PAGE_POLL_MS, RECIPE_FILE, SKIPPED, ABORTED, KNOWN_WRITES, PAGE_WRITES, FAILED_IN_PAGE, writeText, aborted, Refusal, Ended, failedRun, sentAway, noSession, noticeOf, bodyOf, hostNames, createRunner };
 });

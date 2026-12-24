@@ -116,6 +116,8 @@
       known: {
         get: (kinds) => ask('known', { kinds: [...kinds] }),
       },
+      // What the adapter keeps for its source (`ctx.extension.keep`, ADR-1002 decision 41): the background holds it with the run's report.
+      keep: (value) => ask('keep', { value }),
       sink: {
         async output(kind, items) {
           await ask('output', { kind, items });

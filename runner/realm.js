@@ -7,6 +7,15 @@
 // loads the adapter's wrapped file, locks the realm (SES, through the
 // runtime's loadAdapter), calls the file's function with the adapter's scope
 // (runner/scope.js) and runs it with Il Conto's runtime.
+//
+// The extension adds `ctx.extension` to a bundled adapter's or a recipe's
+// ctx (ADR-1002 decision 41), what Il Conto's runtime doesn't give yet:
+// `wait(ms)`, a pause of at most a minute (an adapter's scope has no
+// timers), for a site that wants its calls spaced; `kept`, what the
+// adapter kept for its source after its last export to Il Conto (frozen
+// JSON, or undefined); `keep(value)`, what to keep (JSON, at most
+// KEPT_CHARS), kept by the export once Il Conto took a complete run. A
+// local adapter's code, in the tab, has none of it.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -16,6 +25,42 @@
 
   // The adapter files the extension ships: wrapped adapters, and the recipe runner.
   const FILE = /^runner\/adapters\/[a-z0-9][a-z0-9._-]*\.js$/;
+  /** The longest pause `ctx.extension.wait` gives. */
+  const MAX_WAIT_MS = 60_000;
+
+  /**
+   * `ctx.extension` for one run: its pause on `root`'s timer (taken now,
+   * before any adapter code runs), `kept` (the run's options') frozen, and
+   * `keep` through `host`, of JSON that holds no token the adapter read
+   * (`holds`).
+   */
+  function extensionOf(root, host, kept, holds) {
+    const timer = root.setTimeout.bind(root);
+    const freeze = (value) => {
+      if (value !== null && typeof value === 'object') {
+        for (const v of Object.values(value)) freeze(v);
+        Object.freeze(value);
+      }
+      return value;
+    };
+    return Object.freeze({
+      wait: (ms) => new Promise((resolve) => {
+        timer(() => resolve(), Math.min(MAX_WAIT_MS, Math.max(0, Number(ms) || 0)));
+      }),
+      kept: kept === undefined ? undefined : freeze(JSON.parse(JSON.stringify(kept))),
+      async keep(value) {
+        let text;
+        try {
+          text = JSON.stringify(value);
+        } catch {
+          text = undefined;
+        }
+        if (text === undefined) throw new TypeError('ctx.extension.keep keeps JSON');
+        if (holds(text)) throw new TypeError('ctx.extension.keep would keep a token the adapter read');
+        await host.keep(JSON.parse(text));
+      },
+    });
+  }
 
   /** Loads `file` (a path in the extension) as a script of `doc`. */
   function load(doc, file) {
@@ -200,6 +245,8 @@
     return {
       host: watched,
       wrap: (run) => (ctx) => run({ ...ctx, output: output(ctx) }),
+      // Whether `text` holds a token the adapter read (what it keeps never does).
+      holds: (text) => secrets.holds(text),
       amend(result) {
         if (result && Array.isArray(result.refusals)) {
           for (const r of result.refusals) if (named.has(r.message)) r.message = named.get(r.message);
@@ -223,6 +270,9 @@
     const names = fieldNames(runtime, host, checked);
     if (message.relay === true) return names.amend(await runtime.runAdapter(checked, names.wrap(relayed.run), names.host, runOptions));
     if (!FILE.test(String(file))) return hosts.failedRun(`${String(file)} isn't an adapter file of the extension`);
+    // Made before the adapter's file loads: its timer is the realm's own.
+    const extension = extensionOf(root, host, options.kept, names.holds);
+    const withExtension = (fn) => (ctx) => fn({ ...ctx, extension });
     const wrapped = [];
     root.__ilcontoAdapterFile = (fn) => {
       wrapped.push(fn);
@@ -246,7 +296,7 @@
     } catch (error) {
       return hosts.failedRun(`adapter.js stopped as it loaded: ${error && error.message}`);
     }
-    return names.amend(await runtime.runAdapter(checked, names.wrap(run), names.host, runOptions));
+    return names.amend(await runtime.runAdapter(checked, names.wrap(withExtension(run)), names.host, runOptions));
   }
 
   /** Connects the realm in `root` to the background and runs what it sends. */
@@ -272,5 +322,5 @@
     return port;
   }
 
-  return { FILE, load, relay, fieldNames, start, connect };
+  return { FILE, MAX_WAIT_MS, load, relay, extensionOf, fieldNames, start, connect };
 });

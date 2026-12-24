@@ -295,6 +295,38 @@ export" as "Il Conto lost something", which a dormant account always is.
     still reads the whole history, and the person enters the code on the bank's site
     themselves; the extension doesn't guess a bank's limit.
 
+### Amendment, 2026-12-24: account by account
+
+The operator's Bitstamp 1.2.4 run of 2026-12-24 went back past its last export again: the
+source held `delivered` 2025-10-23 (its newest row overall, a USD card purchase), and Il
+Conto's `last_day` for bitstamp.net was 2025-10-22, the earliest of its accounts' newest days.
+Decision 15 set the newest row of any account against the earliest day of all of them, two
+unlike days: every run of a source whose accounts' last rows fall on different days looked
+behind. The coordinator's call, with Il Conto's institutions answer extended for it in
+parallel (contract fixed 2026-12-24).
+
+15. (amended) **Each account's delivered day is set against that account's day in Il Conto.**
+    Il Conto's `GET /api/v1/import/institutions` entries list `accounts: [{account_id,
+    last_day}]`: each of the institution's accounts by the id its source sent (a record's or a
+    balance's `account_id`), its own last day by `last_day`'s rule, null when it isn't mapped
+    yet or is empty. The source keeps, beside `delivered`, `deliveredBy`: the newest day of a
+    row Il Conto took for each account id (the same review batch results), each the later of
+    it and what earlier exports delivered; from nothing on a first export and after "Export
+    everything again". A run goes back past its last export only when some account Il Conto
+    lists is behind what was delivered to it, or an account delivered rows is one Il Conto has
+    nothing of (not listed, or its day null): then from a week before the earliest of those
+    accounts' days (or from the start when one has none), never before the person's first
+    day. Otherwise, however the accounts' days differ from one another (a dormant account's
+    beside an active one's), from its last export less a week. Two accounts whose last days
+    differ, each holding what was delivered to it, don't send the run back; one genuinely
+    behind does (`tests/runner-export.test.mjs`). When either side can't be compared account
+    by account (an Il Conto from before `accounts`, a source kept before `deliveredBy`, which
+    starts with its next export to Il Conto), decision 15 applies as first written. An adapter
+    that sends one account id for several currencies (Bitstamp's `bitstamp`, its EUR and USD
+    cash) is one account here: its delivered day is the newest of any currency's rows, and
+    Il Conto's day for that id must count each currency part's rows too, or the run still goes
+    back (to be checked on the operator's next run).
+
 ## Alternatives considered
 
 - **Plain batches** (`/import/batches`, the design's words): they commit a reviewed adapter's

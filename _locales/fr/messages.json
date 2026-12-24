@@ -3537,6 +3537,9 @@
       }
     }
   },
+  "error_kept_too_large": {
+    "message": "ce que le script de site garde pour sa source n’est pas du JSON d’au plus 16 Kio"
+  },
   "error_known_not_declared": {
     "message": "le script de site a demandé ce qu’Il Conto a déjà d’un type que le known de son manifeste ne déclare pas"
   },

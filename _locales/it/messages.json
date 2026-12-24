@@ -3537,6 +3537,9 @@
       }
     }
   },
+  "error_kept_too_large": {
+    "message": "ciò che lo script del sito conserva per la sua fonte non è JSON di al più 16 KiB"
+  },
   "error_known_not_declared": {
     "message": "lo script del sito ha chiesto cosa ha già Il Conto di un tipo che il known del suo manifest non dichiara"
   },

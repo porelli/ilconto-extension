@@ -431,6 +431,7 @@
   "error_files_too_large",
   "error_header_hosts",
   "error_header_path",
+  "error_kept_too_large",
   "error_known_not_declared",
   "error_local_text",
   "error_local_third_parties",

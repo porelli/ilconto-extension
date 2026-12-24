@@ -3537,6 +3537,9 @@
       }
     }
   },
+  "error_kept_too_large": {
+    "message": "what the site script keeps for its source isn't JSON of at most 16 KiB"
+  },
   "error_known_not_declared": {
     "message": "the site script asked what Il Conto already has of a kind its manifest's known doesn't declare"
   },

@@ -2453,6 +2453,131 @@ test("a dormant account's later export starts from its last export, not from its
   assert.equal(await run(), '2026-12-14', 'nothing delivered: nothing lacking');
 });
 
+test('account by account (lacksBy, accountsIn, newestTakenBy): only an account behind what was delivered to it goes back', () => {
+  const { lacksBy, accountsIn, newestTakenBy } = exporter;
+  const at = (entries) => new Map(entries);
+  // Two accounts whose newest days differ (a USD card purchase on the 23rd, the EUR cash's last row on the 22nd): none behind.
+  const delivered = { 'bitstamp': '2025-10-23', 'cash-eur': '2025-10-22' };
+  assert.deepEqual(lacksBy(delivered, at([['bitstamp', '2025-10-23'], ['cash-eur', '2025-10-22']])), { behind: false });
+  assert.deepEqual(lacksBy(delivered, at([['bitstamp', '2025-10-24'], ['cash-eur', '2025-10-22'], ['other', null]])), { behind: false }, 'more there, or an account it never delivered to');
+  // One account behind: from the earliest of the behind ones; one with nothing there (unmapped, empty, or not listed): from the start.
+  assert.deepEqual(lacksBy(delivered, at([['bitstamp', '2025-10-20'], ['cash-eur', '2025-10-22']])), { behind: true, newest: '2025-10-20' });
+  assert.deepEqual(lacksBy(delivered, at([['bitstamp', '2025-10-23'], ['cash-eur', null]])), { behind: true, newest: null });
+  assert.deepEqual(lacksBy(delivered, at([['bitstamp', '2025-10-23']])), { behind: true, newest: null });
+  // Nothing delivered (or no day): nothing lacking; not known either way: undefined, as before.
+  assert.deepEqual(lacksBy({}, at([])), { behind: false });
+  assert.deepEqual(lacksBy({ a: null, b: 'soon' }, at([])), { behind: false });
+  assert.equal(lacksBy(undefined, at([])), undefined);
+  assert.equal(lacksBy(delivered, undefined), undefined);
+  // Il Conto's accounts at the manifest's institutions, by id: the earlier of two listings, none if either has none.
+  const manifest = { institutions: [{ domain: 'bitstamp.net' }, { domain: 'bitstamp.example' }] };
+  const got = [
+    { domain: 'bitstamp.net', last_day: '2025-10-22', accounts: [{ account_id: 'bitstamp', last_day: '2025-10-23' }, { account_id: 'x', last_day: null }, { account_id: 7 }, null] },
+    { domain: 'bitstamp.example', last_day: null, accounts: [{ account_id: 'bitstamp', last_day: '2025-10-21' }, { account_id: 'x', last_day: '2025-10-01' }, { account_id: 'y', last_day: 'soon' }] },
+    { domain: 'elsewhere.example', accounts: [{ account_id: 'z', last_day: '2025-01-01' }] },
+    null,
+  ];
+  assert.deepEqual([...accountsIn(manifest, got)], [['bitstamp', '2025-10-21'], ['x', null], ['y', null]]);
+  assert.deepEqual([...accountsIn(manifest, [{ domain: 'bitstamp.net', last_day: '2025-10-22', accounts: [{ account_id: 'b', last_day: '2025-10-23' }, { account_id: 'b', last_day: null }] }])], [['b', null]]);
+  assert.equal(accountsIn(manifest, [{ domain: 'bitstamp.net', last_day: '2025-10-22' }]), undefined, 'an Il Conto from before accounts');
+  assert.deepEqual([...accountsIn(manifest, [])], []);
+  // The newest day taken of each account: not those held or refused, nor a record without a day or an id.
+  const records = [{ date: '2025-10-23T08:00:00Z', account_id: 'bitstamp' }, { date: '2025-10-20', account_id: 'bitstamp' }, { date: '2025-10-24', account_id: 'cash' }, { date: '2025-10-22', account_id: 'cash' }, { date: 'soon', account_id: 'cash' }, { date: '2025-10-25' }, null];
+  assert.deepEqual(newestTakenBy(records, [{ index: 2, status: 'held' }, null]), { bitstamp: '2025-10-23', cash: '2025-10-22' });
+  assert.deepEqual(newestTakenBy(records, undefined), { bitstamp: '2025-10-23', cash: '2025-10-24' });
+});
+
+test("Il Conto's accounts each with its own last day: two accounts whose days differ don't send the run back; one genuinely behind does", async () => {
+  // Synthetic: Bitstamp-like, one account id per currency's cash, a USD card purchase newer than the EUR cash's last row.
+  let accounts = null;
+  let rows = [['usd', '2025-10-23'], ['eur', '2025-10-22']];
+  const bank = 'example.example-bank';
+  const transaction = ([account, date], i) => ({ canonical_id: `t-${account}-${date}-${i}`, date, account_id: account, amount: '-1.00', currency: 'CAD', status: 'posted', description: 'Synthetic', institution_name: 'Example Bank', source: 'x' });
+  const institution = () => ({ domain: 'bank.example', last_day: '2025-10-22', ...(accounts === null ? {} : { accounts }) });
+  const w = world({
+    ends: { [bank]: (request) => ({ ...reportOf(request.adapter), outputs: { transactions: rows.map(transaction), balances: [] } }) },
+    server: {
+      institutions: async () => [institution()],
+      reviewBatch: async (batch) => ({ accepted: true, summary: { inserted: batch.records.length }, results: batch.records.map((_, index) => ({ index, status: 'inserted' })), balances: { kept: 0, results: [] }, review_run_id: null, run_id: 'run-c', source_run_id: 'sr-1' }),
+    },
+  });
+  await withSources(w, [bank]);
+  const source = () => w.kept[exporter.SOURCES][0];
+  const run = async () => {
+    w.runs.length = 0;
+    source().last = source().last && source().last.ilconto ? { ilconto: '2026-12-21T10:00:00.000Z', files: null } : source().last;
+    await w.exporter.start({ ilconto: true });
+    await w.exporter.settled();
+    return w.runs.at(-1).since;
+  };
+  // Its first export: what it delivered, as a whole and to each account.
+  await run();
+  assert.equal(source().delivered, '2025-10-23');
+  assert.deepEqual(source().deliveredBy, { usd: '2025-10-23', eur: '2025-10-22' });
+  w.tick(29 * 86_400_000);
+  rows = [];
+  // An Il Conto from before `accounts`: the institution's earliest day against the newest row, back every run (the bug).
+  assert.equal(await run(), '2025-10-15');
+  // Each account with its own day: both as delivered, though they differ: from the last export.
+  accounts = [{ account_id: 'eur', last_day: '2025-10-22' }, { account_id: 'usd', last_day: '2025-10-23' }];
+  assert.equal(await run(), '2026-12-14');
+  // The USD account genuinely behind (its row undone in Il Conto): from a week before its own day.
+  accounts = [{ account_id: 'eur', last_day: '2025-10-22' }, { account_id: 'usd', last_day: '2025-10-01' }];
+  assert.equal(await run(), '2025-09-24');
+  // An account it delivered to that Il Conto has nothing of (not mapped yet): from the start.
+  accounts = [{ account_id: 'eur', last_day: '2025-10-22' }, { account_id: 'usd', last_day: null }];
+  assert.equal(await run(), undefined);
+  accounts = [{ account_id: 'eur', last_day: '2025-10-22' }];
+  assert.equal(await run(), undefined);
+  // A source kept before the extension kept days per account: as before, and per account from its next export on.
+  accounts = [{ account_id: 'eur', last_day: '2025-10-22' }, { account_id: 'usd', last_day: '2025-10-23' }];
+  delete source().deliveredBy;
+  assert.equal(await run(), '2025-10-15');
+  assert.deepEqual(source().deliveredBy, {}, 'it sent nothing: nothing per account yet');
+  assert.equal(await run(), '2026-12-14', 'nothing delivered to any account since: nothing lacking');
+  // "Export everything again" counts afresh.
+  await w.exporter.again(`bundled:${bank}`);
+  assert.equal('deliveredBy' in source(), false);
+});
+
+test('what an adapter keeps for its source goes to its next run for Il Conto, kept once Il Conto took a complete run; "Export everything again" drops it', async () => {
+  const bank = 'example.example-bank';
+  let keeps = { through: '2026-11-19', subcent: { 'a EUR': 2 } };
+  let outcome = 'complete';
+  const w = world({
+    ends: { [bank]: (request) => ({ ...reportOf(request.adapter), result: { outcome, accounts: outcome === 'partial' ? [{ account_id: 'a', reason: 'x' }] : [], refusals: [], counts: {} }, ...(keeps === undefined ? {} : { kept: keeps }) }) },
+  });
+  await withSources(w, [bank]);
+  const source = () => w.kept[exporter.SOURCES][0];
+  const run = async (destinations = { ilconto: true }) => {
+    w.runs.length = 0;
+    await w.exporter.start(destinations);
+    await w.exporter.settled();
+    return w.runs.at(-1);
+  };
+  // Its first export: nothing kept to give; what it kept is kept once Il Conto took it.
+  assert.equal('kept' in await run(), false);
+  assert.deepEqual(source().kept, { through: '2026-11-19', subcent: { 'a EUR': 2 } });
+  // The next run gets it; one that keeps nothing leaves it; a partial one's isn't kept.
+  keeps = undefined;
+  assert.deepEqual((await run()).kept, { through: '2026-11-19', subcent: { 'a EUR': 2 } });
+  assert.deepEqual(source().kept, { through: '2026-11-19', subcent: { 'a EUR': 2 } });
+  outcome = 'partial';
+  keeps = { through: '2026-12-01', subcent: {} };
+  await run();
+  assert.deepEqual(source().kept, { through: '2026-11-19', subcent: { 'a EUR': 2 } });
+  outcome = 'complete';
+  // A run for files alone gets none and keeps none.
+  assert.equal('kept' in await run({ files: true }), false);
+  assert.deepEqual(source().kept, { through: '2026-11-19', subcent: { 'a EUR': 2 } });
+  // "Export everything again": dropped, and not given until Il Conto took the whole history.
+  await w.exporter.again(`bundled:${bank}`);
+  assert.equal('kept' in source(), false);
+  keeps = undefined;
+  assert.equal('kept' in await run(), false);
+  assert.equal('kept' in source(), false, 'a first export that kept nothing drops what was kept');
+});
+
 test("a store's later export: back to its newest purchase in Il Conto only when that is before the receipts it delivered", async () => {
   let known = { receipts: [{ store: 'store.example', id: 'R-1', complete: true, imported_at: '2026-12-01T10:00:00Z', date: '2026-03-02' }] };
   let capabilities = ['import.known.dates'];

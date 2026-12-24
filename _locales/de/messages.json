@@ -3537,6 +3537,9 @@
       }
     }
   },
+  "error_kept_too_large": {
+    "message": "Was das Seitenskript für seine Quelle behält, ist kein JSON von höchstens 16 KiB"
+  },
   "error_known_not_declared": {
     "message": "das Seitenskript hat gefragt, was Il Conto schon hat, von einer Art, die das known seines Manifests nicht deklariert"
   },

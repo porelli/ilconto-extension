@@ -654,6 +654,7 @@
   "error_github_unset",
   "error_header_hosts",
   "error_header_path",
+  "error_kept_too_large",
   "error_known_not_declared",
   "error_local_empty",
   "error_local_text",

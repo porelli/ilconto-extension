@@ -3537,6 +3537,9 @@
       }
     }
   },
+  "error_kept_too_large": {
+    "message": "o que o script do site guarda para a sua fonte não é JSON de no máximo 16 KiB"
+  },
   "error_known_not_declared": {
     "message": "o script do site perguntou o que o Il Conto já tem de um tipo que o known do seu manifesto não declara"
   },

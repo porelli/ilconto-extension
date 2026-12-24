@@ -12,7 +12,9 @@
 //   (`GET /api/v1/import/institutions`) and starts a week before it when
 //   that is earlier than a week before its last export and than the newest
 //   row its exports delivered (amended 2026-12-23, decision 15: a dormant
-//   account's export starts from its last export).
+//   account's export starts from its last export); account by account when
+//   Il Conto lists each account's own day (amended 2026-12-24: accounts
+//   whose days differ don't send it back, one behind does).
 
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
@@ -56,6 +58,26 @@ for (const name of BROWSERS) {
       const dormant = await exportAll(world, { keys: [key(bank)], ilconto: true });
       assert.equal(dormant.results[0].status, 'complete');
       assert.ok(dormant.results[0].reading.since > '2026-11-08', dormant.results[0].reading.since);
+      // Il Conto lists each account with its own last day (amendment of 2026-12-24): the example's accounts' newest rows
+      // fall on different days, the institution's day the earliest of them. Each holding what was delivered to it: from
+      // its last export, where the institution's day alone sent it back.
+      const domain = bank.manifest.institutions[0].domain;
+      const newest = {};
+      for (const r of [...(bank.expected.outputs.transactions || []), ...(bank.expected.outputs.investments || [])]) {
+        if (!newest[r.account_id] || r.date > newest[r.account_id]) newest[r.account_id] = r.date.slice(0, 10);
+      }
+      const days = Object.entries(newest);
+      assert.ok(new Set(days.map(([, d]) => d)).size > 1, "the accounts' last days differ");
+      const earliest = days.map(([, d]) => d).sort()[0];
+      ilconto.institutions = [{ domain, last_day: earliest, accounts: days.map(([account_id, last_day]) => ({ account_id, last_day })) }];
+      const each = await exportAll(world, { keys: [key(bank)], ilconto: true });
+      assert.equal(each.results[0].status, 'complete');
+      assert.ok(each.results[0].reading.since > '2026-11-08', each.results[0].reading.since);
+      // One account genuinely behind what was delivered to it (its rows undone there): from a week before its own day.
+      const [latest] = days.slice().sort(([, a], [, b]) => b.localeCompare(a))[0];
+      ilconto.institutions = [{ domain, last_day: earliest, accounts: days.map(([account_id, last_day]) => ({ account_id, last_day: account_id === latest ? '2026-10-08' : last_day })) }];
+      const behind = await exportAll(world, { keys: [key(bank)], ilconto: true });
+      assert.deepEqual([behind.results[0].status, behind.results[0].reading.since], ['complete', '2026-10-01']);
       // That run undone in Il Conto: the bank's accounts there end on Oct 8 (synthetic), long before its last export.
       ilconto.institutions = [{ domain: bank.manifest.institutions[0].domain, last_day: '2026-10-08' }];
       const asked = ilconto.to(INSTITUTIONS).length;

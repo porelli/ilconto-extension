@@ -24,7 +24,8 @@
 // ADR-1283, `GET /api/v1/import/known`): what a test set (`known`), nothing
 // by default; and, once a test sets them (`institutions`), the institutions
 // the person has accounts with (Il Conto's ADR-1352,
-// `GET /api/v1/import/institutions`), else 404 as an Il Conto from before it;
+// `GET /api/v1/import/institutions`, each with its accounts' own days when
+// the test lists them), else 404 as an Il Conto from before it;
 // and, once a test sets them (`adapters`), the person's adapters (Il Conto's
 // ADR-1353): those that brought data, kept as the extension says, and those
 // stopped, else 404 for each of those routes too.
@@ -74,7 +75,7 @@ export async function fakeIlConto() {
   const holding = new Map();
   /** What it already has (`GET /api/v1/import/known`'s answer): none until a test says. */
   const has = { receipts: [], item_details: [] };
-  /** The institutions the person has accounts with (`[{domain, last_day}]`), or null: no such route (an older Il Conto). */
+  /** The institutions the person has accounts with (`[{domain, last_day, accounts}]`), or null: no such route (an older Il Conto). */
   let institutions = null;
   /** The person's adapters (`{used, stopped}`), or null: no such routes (an older Il Conto). */
   let mine = null;
@@ -334,7 +335,11 @@ export async function fakeIlConto() {
     set mapped(on) {
       mapped = on === true;
     },
-    /** The institutions the person has accounts with (Il Conto's ADR-1352): `[{domain, last_day}]`, or `null` for an Il Conto without the route. */
+    /**
+     * The institutions the person has accounts with (Il Conto's ADR-1352): `[{domain, last_day, accounts}]`
+     * (`accounts`, each `{account_id, last_day}` by the id its source sent, as Il Conto lists them since
+     * 2026-12-24; left out, an Il Conto from before them), or `null` for an Il Conto without the route.
+     */
     set institutions(answer) {
       institutions = answer;
     },

@@ -3537,6 +3537,9 @@
       }
     }
   },
+  "error_kept_too_large": {
+    "message": "lo que el script del sitio conserva para su fuente no es JSON de 16 KiB como máximo"
+  },
   "error_known_not_declared": {
     "message": "el script del sitio preguntó qué tiene ya Il Conto de un tipo que el known de su manifiesto no declara"
   },

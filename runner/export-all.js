@@ -196,6 +196,53 @@
     return newest === null || newest < delivered;
   }
 
+  /**
+   * Whether Il Conto lacks something a source's exports sent it, account by
+   * account (ADR-1005 decision 15, amended 2026-12-24): `deliveredBy` is the
+   * newest day each account (by the id the adapter sends) was delivered and
+   * taken, `accounts` the last day Il Conto has of each (`GET
+   * /api/v1/import/institutions`' `accounts`, by the same ids; null: not
+   * mapped yet, or empty). Some account behind what was delivered to it, or
+   * one delivered rows that Il Conto has nothing of, is `{behind: true,
+   * newest}`, `newest` the earliest of their days (null when one has none);
+   * else `{behind: false}`, however their days differ from one another (a
+   * dormant account's beside an active one's, which the institution's
+   * earliest day took for a gap every run). Undefined when it can't tell: an
+   * Il Conto that lists no accounts, a source that kept no day per account.
+   */
+  function lacksBy(deliveredBy, accounts) {
+    if (deliveredBy === undefined || accounts === undefined) return undefined;
+    const days = [];
+    for (const [id, delivered] of Object.entries(deliveredBy)) {
+      if (!isDay(delivered)) continue;
+      const has = accounts.has(id) ? accounts.get(id) : null;
+      if (has === null) return { behind: true, newest: null };
+      if (has < delivered) days.push(has);
+    }
+    return days.length === 0 ? { behind: false } : { behind: true, newest: days.sort()[0] };
+  }
+
+  /**
+   * What each account Il Conto lists at `manifest`'s institutions has (`got`,
+   * `GET /api/v1/import/institutions`' answer): its last day by account id,
+   * the earliest when two institutions list one, none when either has none;
+   * undefined when an institution's entry lists no `accounts` (an Il Conto
+   * from before them).
+   */
+  function accountsIn(manifest, got) {
+    const domains = new Set(manifest.institutions.map((i) => i.domain));
+    const out = new Map();
+    for (const entry of got.filter((i) => i && domains.has(i.domain))) {
+      if (!Array.isArray(entry.accounts)) return undefined;
+      for (const a of entry.accounts.filter((x) => x && typeof x.account_id === 'string')) {
+        const day = isDay(a.last_day) ? a.last_day : null;
+        const before = out.has(a.account_id) ? out.get(a.account_id) : undefined;
+        out.set(a.account_id, before === undefined ? day : before === null || day === null ? null : (day < before ? day : before));
+      }
+    }
+    return out;
+  }
+
   /** Statuses of a record Il Conto didn't take: held for its account's mapping (kept on it), or refused. */
   const NOT_TAKEN = new Set(['held', 'invalid', 'forbidden']);
 
@@ -207,6 +254,21 @@
   function newestTaken(records, results) {
     const left = new Set((Array.isArray(results) ? results : []).filter((r) => r && NOT_TAKEN.has(r.status)).map((r) => r.index));
     return newestDay(records.filter((_, i) => !left.has(i)));
+  }
+
+  /**
+   * The newest day Il Conto took of each account among `records` (by its
+   * `account_id`), by `results` as newestTaken reads them: `{id: day}`.
+   */
+  function newestTakenBy(records, results) {
+    const left = new Set((Array.isArray(results) ? results : []).filter((r) => r && NOT_TAKEN.has(r.status)).map((r) => r.index));
+    const out = {};
+    records.forEach((r, i) => {
+      const day = String((r && r.date) || '').slice(0, 10);
+      if (left.has(i) || !isDay(day) || typeof r.account_id !== 'string') return;
+      out[r.account_id] = later(out[r.account_id] || null, day);
+    });
+    return out;
   }
 
   /** The newest of `rows`' days (each `date`'s YYYY-MM-DD), or null. */
@@ -840,7 +902,7 @@
         run_source: runSource,
         counts: (report.result && report.result.counts) || {},
         rows: rowsIn(report.outputs),
-        report: { adapter: report.adapter, outputs: report.outputs || {}, network: report.network || null },
+        report: { adapter: report.adapter, outputs: report.outputs || {}, network: report.network || null, ...(report.kept === undefined ? {} : { kept: report.kept }) },
         // How it ended, for its report to Il Conto (ranAs's: codes and names only).
         ran,
         why: null,
@@ -917,17 +979,19 @@
      * then starts as before. With it, `newest`: that day itself, to set
      * against what the source's exports delivered (lacks), undefined when
      * it can't be (a store's day from when Il Conto imported its receipts,
-     * not when they were bought).
+     * not when they were bought); and a bank's `accounts`, each account's
+     * own last day (accountsIn's), to set against what was delivered to
+     * each (lacksBy), undefined when Il Conto doesn't list them.
      */
     async function ilContoBack(manifest) {
       if (isStore(manifest)) {
         const known = await storeKnown(manifest);
-        if (known === null) return { back: undefined, newest: undefined };
-        return { back: known.newest === null ? null : sinceOf(known.newest), newest: known.basis === 'imported' ? undefined : known.newest };
+        if (known === null) return { back: undefined, newest: undefined, accounts: undefined };
+        return { back: known.newest === null ? null : sinceOf(known.newest), newest: known.basis === 'imported' ? undefined : known.newest, accounts: undefined };
       }
-      if (!readsAccounts(manifest)) return { back: undefined, newest: undefined };
-      const last = await accountsLastDay(manifest);
-      return { back: last === null || last === undefined ? last : sinceOf(last), newest: last };
+      if (!readsAccounts(manifest)) return { back: undefined, newest: undefined, accounts: undefined };
+      const { last, accounts } = await accountsDays(manifest);
+      return { back: last === null || last === undefined ? last : sinceOf(last), newest: last, accounts };
     }
     /**
      * The last day Il Conto has of bank `manifest`'s accounts, asked now
@@ -935,15 +999,23 @@
      * nothing of them, undefined when it didn't answer.
      */
     async function accountsLastDay(manifest) {
+      return (await accountsDays(manifest)).last;
+    }
+    /**
+     * What Il Conto has of bank `manifest`'s accounts, asked now: `last`,
+     * accountsLastDay's, and `accounts`, accountsIn's (undefined when it
+     * didn't answer, or lists no accounts).
+     */
+    async function accountsDays(manifest) {
       let got;
       try {
         got = await env.server.institutions(manifest.institutions, countriesOf(manifest));
       } catch {
-        return undefined;
+        return { last: undefined, accounts: undefined };
       }
-      if (!Array.isArray(got)) return undefined;
+      if (!Array.isArray(got)) return { last: undefined, accounts: undefined };
       const at = new Map(got.filter((i) => i && typeof i.domain === 'string').map((i) => [i.domain, isDay(i.last_day) ? i.last_day : null]));
-      return lastDayOf(manifest, at);
+      return { last: lastDayOf(manifest, at), accounts: accountsIn(manifest, got) };
     }
     /**
      * Whether a source's next export to Il Conto is its first, with no first
@@ -1149,9 +1221,14 @@
         // Any later export to Il Conto: from earlier than its last export there only when Il Conto lacks
         // something its exports sent (a run undone in Il Conto, rows deleted there), so the days in between
         // are read again; else from its last export, however old its accounts' newest rows (a dormant
-        // account's, which Bitstamp exports past 90 days only after a fresh code, 2026-12-23).
-        const { back, newest } = await ilContoBack(manifest);
-        since = startFor(since, lacks(source.delivered, newest) ? back : undefined, source.from);
+        // account's, which Bitstamp exports past 90 days only after a fresh code, 2026-12-23). Account by
+        // account when Il Conto lists them: Bitstamp's newest row (a USD card purchase) set against the
+        // earliest of its accounts' days went back every run (2026-12-24).
+        const { back, newest, accounts } = await ilContoBack(manifest);
+        const each = lacksBy(source.deliveredBy, accounts);
+        const goBack = each === undefined ? (lacks(source.delivered, newest) ? back : undefined)
+          : each.behind ? (each.newest === null ? null : sinceOf(each.newest)) : undefined;
+        since = startFor(since, goBack, source.from);
         result.reading.since = since || null;
       }
       let report;
@@ -1160,7 +1237,9 @@
         // "Export now" on the side panel's tab runs on that tab (ADR-1002 decision 28); a source, on one of its site's.
         // A sign-in tab's copy runs behind it, the person kept where they sign in (ADR-1351).
         const where = source.tabId === undefined ? await whereFrom(source, manifest) : source.behind === true ? { tabId: source.tabId, behind: true } : { tabId: source.tabId };
-        report = await env.runner.start({ ...where, adapter, since, trigger: 'all', known: knows(source, destinations) }, (p) => {
+        // What the adapter kept for the source (ADR-1002 decision 41), for a run that goes on from what Il Conto took.
+        const kept = destinations.ilconto && source.last && source.last.ilconto && source.everything !== true ? source.kept : undefined;
+        report = await env.runner.start({ ...where, adapter, since, trigger: 'all', known: knows(source, destinations), ...(kept === undefined ? {} : { kept }) }, (p) => {
           result.progress = p;
           heard(result, p);
           // The run's own tab, for "Go to its tab" (ADR-1351); the person's own, for "Reading in your tab" (ADR-1002 decision 32).
@@ -1241,7 +1320,7 @@
       await forgetUnsent(source.key);
       starts.delete(manifest.id);
       if (took(result.sent)) await used(source.adapter, report.adapter);
-      if (end.status === 'complete') await exported(source.key, 'ilconto', at, result.sent.newest);
+      if (end.status === 'complete') await exported(source.key, 'ilconto', at, result.sent.newest, result.sent.newest_by, report.kept);
       return report;
     }
 
@@ -1341,7 +1420,7 @@
       try {
         if (took(result.sent)) await used(held.adapter, held.report.adapter);
         // Its last export to Il Conto: when the run that read it ended, as if it had been sent then.
-        if (end.status === 'complete') await exported(held.key, 'ilconto', held.ended_at, result.sent.newest);
+        if (end.status === 'complete') await exported(held.key, 'ilconto', held.ended_at, result.sent.newest, result.sent.newest_by, held.report.kept);
         await ran(held.key, result);
       } catch {
         // Sent: only its row's dates weren't kept.
@@ -1391,17 +1470,27 @@
      * delivered there (`delivered`, the later of it and what earlier ones
      * did; lacks): from nothing on its first export, or after "Export
      * everything again"; not known while neither an earlier export (from
-     * before it was kept) nor this one says.
+     * before it was kept) nor this one says. `newestBy` is the same day for
+     * each account (`deliveredBy`, lacksBy's; from this export on, for a
+     * source that kept none), and `kept` what the adapter kept for the
+     * source (`kept`, given to its next run; the one before stays when it
+     * kept none).
      */
-    function exported(key, destination, at, newest = null) {
+    function exported(key, destination, at, newest = null, newestBy = {}, kept = undefined) {
       return change((list) => {
         const found = list.find((s) => s.key === key);
         if (found === undefined) return;
         if (destination === 'ilconto') {
-          const before = found.everything === true || !(found.last && found.last.ilconto) ? null : found.delivered;
+          const fresh = found.everything === true || !(found.last && found.last.ilconto);
+          const before = fresh ? null : found.delivered;
           const delivered = before === undefined ? (newest === null ? undefined : newest) : later(before, newest);
           if (delivered === undefined) delete found.delivered;
           else found.delivered = delivered;
+          const by = { ...(fresh ? {} : found.deliveredBy) };
+          for (const [id, day] of Object.entries(newestBy || {})) by[id] = later(by[id] || null, day);
+          found.deliveredBy = by;
+          if (kept !== undefined) found.kept = kept;
+          else if (fresh) delete found.kept;
           delete found.everything;
         }
         found.last = { ...found.last, [destination]: at };
@@ -1465,7 +1554,7 @@
       // Claims only to a server that takes them (ADR-1393): else nothing goes, and the run waits to be sent again.
       const { claims = [] } = report.outputs;
       if (claims.length > 0 && !takes.includes(CAPABILITIES.claims)) throw new ExportError('claims_not_taken', I18n.coded('error_claims_not_taken', { n: claims.length }));
-      const sent = { newest: null, records: null, balances_sent: 0, balances: 0, balances_review: 0, balances_refused: 0, balance_codes: [], refused: [], review_run_ids: [], run_ids: [], source_run_ids: [], grants: null, receipts: null, network: network === null ? 'none' : null, review_path: null };
+      const sent = { newest: null, newest_by: {}, records: null, balances_sent: 0, balances: 0, balances_review: 0, balances_refused: 0, balance_codes: [], refused: [], review_run_ids: [], run_ids: [], source_run_ids: [], grants: null, receipts: null, network: network === null ? 'none' : null, review_path: null };
       /** A review path Il Conto answered: kept when it says more than the one kept (pathRank). */
       const at = (p) => {
         if (typeof p === 'string' && (sent.review_path === null || pathRank(p) < pathRank(sent.review_path))) sent.review_path = p;
@@ -1536,6 +1625,7 @@
           refused(answer.results, sent.refused);
           refused(refusals, sent.balance_codes);
           sent.newest = later(sent.newest, newestTaken(batch.records, answer.results));
+          for (const [id, day] of Object.entries(newestTakenBy(batch.records, answer.results))) sent.newest_by[id] = later(sent.newest_by[id] || null, day);
           if (answer.review_run_id) sent.review_run_ids.push(answer.review_run_id);
           if (answer.run_id) sent.run_ids.push(answer.run_id);
         }
@@ -2102,9 +2192,11 @@
           found = list.find((s) => s.key === key);
           if (found === undefined) throw new ExportError('no_source', I18n.coded('error_no_source'));
           found.last = { ilconto: null, files: null };
-          // Its whole history, a store's too: not from what Il Conto has of it.
+          // Its whole history, a store's too: not from what Il Conto has of it; what its adapter kept counted afresh.
           found.everything = true;
           delete found.delivered;
+          delete found.deliveredBy;
+          delete found.kept;
         });
         return view(found);
       },
@@ -2335,5 +2427,5 @@
     };
   }
 
-  return { SOURCES, UNSENT, CHANGED, UNSENT_CHARS, CAPABILITIES, MAX_ACCOUNTS, siteAccounts, failedAccounts, ranAs, runReport, reviewUrl, storeStartOf, isStore, isClaims, readsAccounts, ROWS, problemsOf, receiptsFor, stepOf, OVERLAP_DAYS, startFor, lacks, newestTaken, lastDayOf, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, STOPPED, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
+  return { SOURCES, UNSENT, CHANGED, UNSENT_CHARS, CAPABILITIES, MAX_ACCOUNTS, siteAccounts, failedAccounts, ranAs, runReport, reviewUrl, storeStartOf, isStore, isClaims, readsAccounts, ROWS, problemsOf, receiptsFor, stepOf, OVERLAP_DAYS, startFor, lacks, lacksBy, accountsIn, newestTaken, newestTakenBy, lastDayOf, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, STOPPED, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
 });

@@ -104,6 +104,49 @@ test('the realm refuses what isn\'t a wrapped adapter of the extension', async (
   assert.match((await realm.start(globalThis, { manifest: { id: 'x' }, file: 'runner/adapters/ok.js' }, host)).reason, /invalid adapter.json/);
 });
 
+test("what the extension adds to a bundled adapter's ctx (ctx.extension, ADR-1002 decision 41): a pause, what it kept, and keeping", async () => {
+  const source = `defineAdapter(async (ctx) => {
+    const e = ctx.extension;
+    await e.wait(-5);
+    await e.wait('soon');
+    ctx.log([typeof e.wait, Object.isFrozen(e), Object.isFrozen(e.kept), Object.isFrozen(e.kept.subcent), e.kept.subcent['a EUR']].join(' '));
+    try { e.kept.through = 'x'; } catch (error) { ctx.log(error.name); }
+    await e.keep({ through: '2026-11-20', subcent: { 'a EUR': 3 } });
+    for (const bad of [undefined, 1n]) {
+      try { await e.keep(bad); } catch (error) { ctx.log(error.message); }
+    }
+    const token = await ctx.cookies.get('csrftoken');
+    try { await e.keep({ token }); } catch (error) { ctx.log(error.message); }
+  });`;
+  const { host, told } = fakeHost();
+  const kept = [];
+  host.keep = async (value) => { kept.push(value); };
+  const result = await realm.start(globalThis, { manifest: MANIFEST, file: file('extension', source), options: { kept: { through: '2026-11-19', subcent: { 'a EUR': 2 } } } }, host);
+  assert.equal(result.outcome, 'complete', JSON.stringify(result));
+  assert.deepEqual(plain(told.filter((t) => t[0] === 'log').map((t) => t[1])), [
+    'function true true true 2',
+    'TypeError',
+    'ctx.extension.keep keeps JSON',
+    'ctx.extension.keep keeps JSON',
+    'ctx.extension.keep would keep a token the adapter read',
+  ]);
+  assert.deepEqual(plain(kept), [{ through: '2026-11-20', subcent: { 'a EUR': 3 } }]);
+  // Nothing kept before: undefined; the pause never longer than a minute.
+  const later = [];
+  const root = { setTimeout: (fn, ms) => { later.push(ms); fn(); } };
+  const e = realm.extensionOf(root, {}, undefined, () => false);
+  assert.equal(e.kept, undefined);
+  await e.wait(10 * 60_000);
+  assert.deepEqual(later, [realm.MAX_WAIT_MS]);
+  // The host's keep goes to the background as its own operation.
+  const posted = [];
+  const made = hosts.createHost((m) => posted.push(m));
+  const asked = made.host.keep({ a: 1 });
+  made.answer({ id: posted[0].id, ok: true, value: null });
+  await asked;
+  assert.deepEqual(posted, [{ value: { a: 1 }, id: 1, op: 'keep' }]);
+});
+
 test("a local adapter's run: the realm holds ctx and answers the world's calls", async () => {
   const posted = [];
   const relayed = realm.relay((m) => posted.push(m), hosts.toBase64);
