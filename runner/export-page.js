@@ -685,7 +685,7 @@
     /** Sends what source `key`'s run read and Il Conto didn't take, followed as any export is. */
     async function sendAgain(key) {
       await start({ action: 'export-send-again', key });
-      if (!following) await track();
+      await trackFresh();
     }
 
     /**
@@ -950,7 +950,15 @@
       });
       return tracking;
     }
-    /** Follows an export said to have started elsewhere: after the ask going on (it may have asked before it started), again unless that one follows it. */
+    /**
+     * Follows an export that started after the ask going on, if any: one
+     * started here (its start answered) or said to have started elsewhere.
+     * That ask's answer may be from before the start, telling the export
+     * before it ended (CI's Firefox, loaded, 2026-12-23: the panel stayed on
+     * "Just this once"'s state after "Add and export" ended), so it is asked
+     * again after it, unless that answer said one runs (the next look,
+     * already set, comes after the start).
+     */
     function trackFresh() {
       return (tracking || Promise.resolve()).catch(() => null).then(() => (following ? null : track()));
     }
@@ -974,12 +982,15 @@
         throw error;
       }
       drawnAsk = n;
-      await renderState(state);
-      if (state.running) {
-        following = true;
-        env.setTimeout(guarded(later), FOLLOW_MS);
-      } else {
-        following = false;
+      // Whether it is followed, as its answer says, before it is drawn: drawing may wait (files saved, the sources read
+      // again), and an export started or said meanwhile is judged by it. The next look is set even if drawing fails.
+      following = state.running === true;
+      try {
+        await renderState(state);
+      } finally {
+        if (following) env.setTimeout(guarded(later), FOLLOW_MS);
+      }
+      if (!following) {
         if (stopping) said('');
         stopping = false;
         await loadSources(ours(state));
@@ -998,7 +1009,7 @@
      */
     async function exportHere({ tabId, adapter, ilconto, files }) {
       await start({ action: 'export-here', tabId, adapter, ilconto, files });
-      if (!following) await track();
+      await trackFresh();
     }
 
     /**
@@ -1010,10 +1021,9 @@
       const message = { action: 'export-all', ilconto: to.ilconto === true, files: to.files === true };
       if (keys !== undefined) message.keys = keys;
       await start(message);
-      if (following) return;
-      const state = await track();
+      const state = await trackFresh();
       // Nothing to export: said, with where sources come from.
-      if (keys === undefined && state.results.length === 0) sayKey('sources_no_sources');
+      if (keys === undefined && state !== null && state.results.length === 0) sayKey('sources_no_sources');
     }
 
     /** Saves source `key`'s files, one download each, each asked for part by part. */

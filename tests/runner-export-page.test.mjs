@@ -767,6 +767,83 @@ test('said to have started while the page was still asking (its answer from befo
   assert.equal(p.state.running, true);
 });
 
+/**
+ * Two exports one after the other, as the side panel's "Just this once" then
+ * "Add and export" run them: the background's answers (`now`), its words in
+ * the session storage (`said`), and the answer to `held`'s action kept back
+ * until `release()` (a loaded browser's, CI's Firefox on 2026-12-23).
+ */
+function twoExports(held) {
+  const { doc } = dom();
+  const api = fakeApi({ connected: true });
+  api.sources.push(listedSource('example.example-bank'), listedSource('example.example-broker'));
+  const listeners = [];
+  api.storage.onChanged = { addListener: (fn) => listeners.push(fn) };
+  const to = { ilconto: false, files: true };
+  const ended = (s) => ({ running: false, started_at: s, destinations: to, results: [{ ...RESULTS[1], saved: false }] });
+  let now = { running: false, destinations: null, results: [] };
+  let started = 0;
+  api.answers['export-state'] = () => now;
+  api.answers['export-all'] = () => {
+    started += 1;
+    now = { running: true, started_at: `s${started}`, destinations: to, results: [{ ...RESULTS[1], status: 'running', read: false, files: 0 }] };
+    return now;
+  };
+  let release;
+  const kept = new Promise((resolve) => { release = resolve; });
+  let holding = false;
+  const answer = api.answers[held];
+  api.answers[held] = (m) => (holding ? kept.then(() => answer(m)) : answer(m));
+  const env = fakeEnv();
+  const p = createPage(doc, api, env);
+  return {
+    api, env, p, to, release,
+    hold: () => { holding = true; },
+    started: () => started,
+    end: (s) => { now = ended(s); },
+    said: (started_at, running) => { for (const fn of listeners) fn({ [live.EXPORT_KEY]: { newValue: { started_at, running } } }, 'session'); },
+  };
+}
+
+test("an export started elsewhere while the one before's end is still drawn here (its files being saved): followed to its own end, though both its words came meanwhile", async () => {
+  const w = twoExports('export-files');
+  await w.p.show();
+  await w.p.exportThese(undefined, w.to);
+  w.said('s1', true);
+  assert.deepEqual([w.p.state.started_at, w.p.state.running], ['s1', true]);
+  // It ends: its end drawn, its files saved, their answer slow.
+  w.hold();
+  w.end('s1');
+  w.said('s1', false);
+  await eventually(() => w.api.sent.some((m) => m.action === 'export-files'));
+  // Meanwhile the next starts in another view (the popup) and ends, both said.
+  await w.api.runtime.sendMessage({ action: 'export-all', ilconto: false, files: true });
+  w.said('s2', true);
+  w.end('s2');
+  w.said('s2', false);
+  w.release();
+  await w.env.run();
+  await eventually(() => w.p.state.started_at === 's2' && w.p.state.running === false);
+});
+
+test("an export started here while the page still reads the sources after the one before ended: its own state asked for, not that ask's answer from before it started", async () => {
+  const w = twoExports('export-sources');
+  await w.p.show();
+  await w.p.exportThese(undefined, w.to);
+  w.hold();
+  w.end('s1');
+  // The look set while it ran finds its end, then reads the sources (slow).
+  const look = w.env.run();
+  await eventually(() => w.p.state.running === false);
+  // The next starts and ends before the page hears of it (no word in the session storage yet).
+  const next = w.p.exportThese(['bundled:example.example-bank'], w.to);
+  await eventually(() => w.started() === 2);
+  w.end('s2');
+  w.release();
+  await Promise.all([look, next]);
+  await eventually(() => w.p.state.started_at === 's2' && w.p.state.running === false);
+});
+
 test('sign-ins (ADR-1351): how many may ask said before Export all; a source waiting for the person says so with Go to its tab and Skip this one, one running with Go to its tab; Stop while it goes on', async () => {
   const { byId, doc } = dom();
   const api = fakeApi({ connected: true });
