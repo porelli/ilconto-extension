@@ -274,21 +274,23 @@ for (const name of BROWSERS) {
     });
 
     /**
-     * A run of Bitstamp in the person's own tab (its `run_in: own_tab`): each window of
-     * the history goes to `security(url)` (a security page's path, Bitstamp's redirect
-     * there), or answers its data when that says null; `asked` when each window was asked.
+     * A run of Bitstamp in the person's own tab (its `run_in: own_tab`): each request of
+     * its web history goes to `security(url)` (a security page's path, Bitstamp's redirect
+     * there), or answers its data when that says null: the site's own, or `answers`'s (by
+     * URL) when given; `asked` when each was asked.
      */
-    async function bitstampRun(security) {
+    async function bitstampRun(security, answers = null) {
       const a = byName('bitstamp');
       const { state } = world.sites;
-      const windows = a.site.routes.filter((r) => r.url.pathname.endsWith('/history-transactions/')).map((r) => r.url);
+      const windows = answers === null ? a.site.routes.filter((r) => r.url.pathname.endsWith('/history-transactions/')).map((r) => r.url) : Object.keys(answers).map((href) => new URL(href));
       state.hosts = new Set(hostNames(a.manifest));
       const asked = [];
       for (const url of windows) {
         state.pages.set(url.href, () => {
           asked.push(Date.now());
           const to = security(url);
-          return to === null ? a.site.respond('GET', url, '', undefined) : { status: 302, type: 'text/plain', headers: { location: `https://www.bitstamp.net${to}` }, body: Buffer.alloc(0) };
+          if (to !== null) return { status: 302, type: 'text/plain', headers: { location: `https://www.bitstamp.net${to}` }, body: Buffer.alloc(0) };
+          return answers === null ? a.site.respond('GET', url, '', undefined) : { status: 200, type: 'application/json', body: Buffer.from(JSON.stringify(answers[url.href])) };
         });
       }
       const from = world.sites.log.length;
@@ -301,7 +303,15 @@ for (const name of BROWSERS) {
       }
     }
 
-    test("bitstamp runs in the person's own tab, never navigated: its history page first, the windows two seconds apart, with the page's CSRF header", async () => {
+    // Bitstamp's web history with 1000 rows through 2026-05-01 (synthetic trades, an hour apart), as many as
+    // its request with no range gives, then the windows to the fixtures' today, newest first.
+    const HISTORY_URL = 'https://www.bitstamp.net/api-internal/users/me/history-transactions/';
+    const thousand = {
+      [`${HISTORY_URL}?limit=1000&type=all&currency=all&tradeAccount=all&sort_by=datetime&sort=asc`]: { data: Array.from({ length: 1000 }, (_, i) => ({ type: 'Buy', timestamp: String(Date.parse('2026-05-01T06:00:00Z') / 1000 - (999 - i) * 3600), amount: '0.00100000 BTC', value: '50.00 EUR', fee: '0.25 EUR', tradeAccount: 'Main Account' })) },
+      ...Object.fromEntries([['2026-08-23', '2026-11-20'], ['2026-05-25', '2026-08-22'], ['2026-05-01', '2026-05-24']].map(([f, t]) => [`${HISTORY_URL}?limit=1000&type=all&from_date=${f}&to_date=${t}&currency=all&tradeAccount=all&sort_by=datetime&sort=desc`, { data: [] }])),
+    };
+
+    test("bitstamp runs in the person's own tab, never navigated: its history page first, the card history in one request, with the page's CSRF header", async () => {
       const { a, report, log, asked } = await bitstampRun(() => null);
       assert.equal(a.ownTab, true, 'bitstamp says run_in own_tab');
       assert.deepEqual(expectedOf(report), a.expected);
@@ -309,7 +319,7 @@ for (const name of BROWSERS) {
       const navigations = log.filter((e) => e.headers && e.headers['sec-fetch-mode'] === 'navigate').map((e) => new URL(e.url).pathname);
       assert.deepEqual(navigations.filter((p) => p !== new URL(a.setup.page.url).pathname), [], 'no page opened by the run');
       const calls = log.filter((e) => new URL(e.url).pathname === '/api-internal/users/me/history-transactions/');
-      assert.ok(calls.length > 0);
+      assert.equal(calls.length, 1, 'under 1000 rows: the request with no range is the whole history');
       for (const c of calls) {
         assert.equal(c.headers['x-csrftoken'], a.setup.page.cookies.csrftoken);
         assert.equal(c.headers['x-requested-with'], 'XMLHttpRequest');
@@ -318,24 +328,31 @@ for (const name of BROWSERS) {
       // The Transaction History page first (a GET, not a navigation), then Bitstamp's strong authentication status (a run past 90 days).
       const paths = log.map((e) => new URL(e.url).pathname).filter((p) => p !== new URL(a.setup.page.url).pathname);
       assert.deepEqual(paths.slice(0, 2), ['/account/transactions/', '/api-internal/users/me/sca/']);
-      // Paced by the extension's pause (ADR-1002 decision 41): each window at least two seconds after the one before.
-      assert.equal(asked.length, 4);
-      for (let i = 1; i < asked.length; i += 1) assert.ok(asked[i] - asked[i - 1] >= 1900, `window ${i}: ${asked[i] - asked[i - 1]} ms after`);
+      assert.equal(asked.length, 1);
       // What it keeps for the source, for the balances' tolerance: counted through the day before its run.
       assert.equal(report.kept.through, '2026-11-19');
     });
 
-    test("bitstamp: a window sent to Bitstamp's security page, with its code form or without, keeps the export and says what stopped the card history", async () => {
-      const second = (to) => (url) => (url.searchParams.get('to_date') !== byName('bitstamp').setup.today ? to : null);
-      const code = await bitstampRun(second('/security/request-token/'));
+    test('bitstamp: at 1000 rows, the windows from the last row\'s day to today, each at least two seconds after the request before', async () => {
+      const { report, asked } = await bitstampRun(() => null, thousand);
+      assert.equal(report.result.outcome, 'complete', JSON.stringify(report.result));
+      // Paced by the extension's pause (ADR-1002 decision 41).
+      assert.equal(asked.length, 4);
+      for (let i = 1; i < asked.length; i += 1) assert.ok(asked[i] - asked[i - 1] >= 1900, `request ${i}: ${asked[i] - asked[i - 1]} ms after`);
+    });
+
+    test("bitstamp: a window sent to Bitstamp's security page, with its code form or without, keeps the export, says which days of the card history weren't read and keeps them to read again", async () => {
+      const second = (to) => (url) => (url.searchParams.get('to_date') === '2026-08-22' ? to : null);
+      const code = await bitstampRun(second('/security/request-token/'), thousand);
       assert.equal(code.report.result.outcome, 'partial', JSON.stringify(code.report.result));
-      assert.match(code.report.result.accounts[0].reason, /^Bitstamp asks you to confirm it's you: .* \(card purchases were read back to 2026-08-23 only\)$/);
+      assert.match(code.report.result.accounts[0].reason, /^Bitstamp asks you to confirm it's you: .* \(card purchases from 2026-05-01 to 2026-08-22 weren't read\)$/);
       assert.deepEqual(code.report.outputs.investments, code.a.expected.outputs.investments, 'the export is kept');
-      // The operator's run of 2026-12-23: sent to the security page after the first window, with no code asked.
-      const none = await bitstampRun(second('/security/check/'));
+      // The operator's run of 2026-12-23: sent to the security page with no code asked.
+      const none = await bitstampRun(second('/security/check/'), thousand);
       assert.equal(none.report.result.outcome, 'partial');
-      assert.equal(none.report.result.accounts[0].reason, "Bitstamp's security check stopped the card history read: open bitstamp.net's transaction history in this tab; it clears by itself; then run again (card purchases were read back to 2026-08-23 only)");
-      assert.equal('kept' in none.report, false, 'a partial run keeps nothing');
+      assert.equal(none.report.result.accounts[0].reason, "Bitstamp's security check stopped the card history read: open bitstamp.net's transaction history in this tab; it clears by itself; then run again (card purchases from 2026-05-01 to 2026-08-22 weren't read)");
+      // Cut only there: it keeps its count and the part to read again (ADR-1005 decision 16).
+      assert.deepEqual(none.report.kept.resumes, { cards: ['2026-05-01', '2026-08-22'] });
       assert.deepEqual(none.report.outputs.investments, none.a.expected.outputs.investments, 'the export is kept');
     });
 

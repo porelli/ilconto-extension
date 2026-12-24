@@ -1362,6 +1362,17 @@
       },
       "changes": [
         {
+          "version": "1.2.6",
+          "summary": {
+            "en": "The card history is read in one request instead of one per period, so Bitstamp's security page no longer stops a full export part way. A run that its security check still cuts sends what it read, and the next run reads only the part it missed, not everything again. Each balance's margin now counts every fee rounded below the cent over your whole history.",
+            "fr": "L'historique des cartes est lu en une seule requête au lieu d'une par période, si bien que la page de sécurité de Bitstamp n'interrompt plus un export complet en cours de route. Une exécution que sa vérification de sécurité interrompt quand même envoie ce qu'elle a lu, et la suivante ne lit que la partie manquée, et non plus tout. La marge de chaque solde compte désormais chaque frais arrondi sous le centime sur tout votre historique.",
+            "it": "La cronologia delle carte è letta con una sola richiesta invece di una per periodo, così la pagina di sicurezza di Bitstamp non interrompe più un'esportazione completa a metà. Un'esecuzione che il suo controllo di sicurezza interrompe comunque invia ciò che ha letto, e la successiva legge solo la parte mancata, non più tutto. Il margine di ogni saldo ora conta ogni commissione arrotondata sotto il centesimo in tutta la tua cronologia.",
+            "de": "Der Kartenverlauf wird mit einer einzigen Abfrage statt einer pro Zeitraum gelesen, sodass Bitstamps Sicherheitsseite einen vollständigen Export nicht mehr mittendrin stoppt. Ein Lauf, den seine Sicherheitsprüfung dennoch abbricht, sendet, was er gelesen hat, und der nächste liest nur den verpassten Teil, nicht mehr alles. Die Toleranz jedes Saldos zählt jetzt jede unter den Cent gerundete Gebühr deines ganzen Verlaufs.",
+            "es": "El historial de tarjetas se lee en una sola solicitud en lugar de una por periodo, así que la página de seguridad de Bitstamp ya no detiene una exportación completa a medias. Una ejecución que su verificación de seguridad aún corta envía lo que leyó, y la siguiente lee solo la parte que faltó, ya no todo. El margen de cada saldo cuenta ahora cada comisión redondeada por debajo del céntimo en todo tu historial.",
+            "pt": "O histórico de cartões é lido numa única solicitação em vez de uma por período, então a página de segurança da Bitstamp já não interrompe uma exportação completa no meio. Uma execução que a sua verificação de segurança ainda interrompe envia o que leu, e a seguinte lê só a parte que faltou, e não mais tudo. A margem de cada saldo agora conta cada taxa arredondada abaixo do cêntimo em todo o seu histórico."
+          }
+        },
+        {
           "version": "1.2.5",
           "summary": {
             "en": "A run first opens Bitstamp's Transaction History page, then reads. When Bitstamp's site check answers instead, the run says to open bitstamp.net in this tab, not to sign in again. Before reading more than 90 days back it asks Bitstamp whether you confirmed it's you, and if not says how. The card history is read two seconds a window, as Bitstamp sent faster reads to its security page. Each balance says the cent Bitstamp's rounding of fees may put between it and the rows, so a difference within it isn't flagged.",

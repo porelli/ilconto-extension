@@ -10,8 +10,17 @@
 // a trade priced in another crypto asset (XRP/BTC) is a conversion of one
 // into the other.
 // Card purchases ("Crypto currency purchase") aren't in the export: they
-// are read from the web history (api-internal, at most 90 days a request,
-// newest first), the fiat they paid in, net of their fee. One the export
+// are read from the web history (api-internal), the fiat they paid in, net
+// of their fee. A run whose days one window covers (90 days; Bitstamp
+// refuses a range over 99 with a 400 `validation-error`) reads that window;
+// one going further back makes one request with no range, which answers the
+// whole history oldest first, at most 1000 rows and with no paging (the
+// operator's single requests of 2026-12-24: all 42 rows, 2017 to 2025, the
+// same as 37 windows gave). Under 1000 rows that is all of it; at 1000, the
+// windows from the last row's day to today give the rest, each row once.
+// Bitstamp's security page is a rolling budget of some 40 history requests,
+// whatever the pace: "Export everything again" read 37 windows and the 38th
+// landed on /security/request-token/ (the operator's 1.2.5 run). One the export
 // does hold as a deposit of its money (its day, currency and amount, gross
 // or net of its fee) is that deposit's, sent once: two records of it would
 // leave the EUR cash above Bitstamp's (the operator's 1.1.0 run,
@@ -57,19 +66,30 @@
 // The web history is read in the person's own Bitstamp tab, with the
 // session they have open there (extension.json's `run_in: own_tab`), each
 // call with the page's same-origin headers (X-CSRFToken, its csrftoken
-// cookie, and X-Requested-With), one window at a time and at least two
-// seconds apart (the extension's `ctx.extension.wait`, ADR-1002 decision
-// 41): 37 windows read back to back in a few seconds were each sent to
-// /security/request-token/, where 37 paced two seconds apart all answered
-// (the operator's 1.2.4 run, 2026-12-24). A runner without the pause (Il
+// cookie, and X-Requested-With), one request at a time and each window at
+// least two seconds after the request before (the extension's
+// `ctx.extension.wait`, ADR-1002 decision 41): 37 windows read back to back
+// in a few seconds were each sent to /security/request-token/, where 37
+// paced two seconds apart all answered (the operator's 1.2.4 run,
+// 2026-12-24). A runner without the pause (Il
 // Conto's harness) reads them back to back. The page's per-request risk
 // token (Castle's) is never sent, nor its telemetry or its security page's
 // own POSTs let through: the run doesn't imitate or answer the site's risk
 // checks. When a call still lands on the security page, what it answered
 // says why: a form asking for a code is Bitstamp's step-up; without one,
 // its security check stopped the read, and it clears by itself.
-// The windows ask for 1000 rows: the page asks for 25, but its paging
-// isn't known, and 25 a window could leave card purchases out.
+// Every request asks for 1000 rows: the page asks for 25, and the route
+// ignores `offset` and `page`.
+//
+// A stop of the card history leaves the run partial, saying the days it
+// didn't read; the rest is sent. Such a run still keeps what it counted
+// (below), with the part to read again (`resumes.cards`, [first, last]),
+// and the extension then records it as delivered (ADR-1005 decision 16):
+// the next run reads from its since, and that part again, with the
+// export of the part's days for its deposits alone (a card purchase it
+// holds is that deposit's). A part older than 90 days waits, said so,
+// until Bitstamp says the session is strongly authenticated; the rest of
+// the run is read. Any other problem keeps nothing.
 // Today's balances: the crypto positions, and the cash in each fiat
 // currency apart, as Il Conto keeps cash in other currencies in accounts
 // of their own. A position's worth is its `counter.balance` (in the
@@ -86,14 +106,20 @@
 // keeps n with the source (`ctx.extension.kept`, written back with
 // `keep` and kept once Il Conto took the run, ADR-1002 decision 41), with
 // the day it counts through, so the week each run reads again isn't
-// counted twice; "Export everything again" counts the whole history
-// afresh. Without it (a first export, a runner that keeps nothing) n
-// counts the rows this run read.
+// counted twice, and the first day it counts from (`from`). A run reading
+// the whole history counts it afresh, whatever was kept: given a count kept
+// by an incremental run, it added only that run's rows (n = 3 where the
+// export held 21 trades with 5-decimal fees, the operator's 1.2.5 run of
+// 2026-12-24, as a whole read given such a count gives; unverified against
+// its rows). Without it (a first export, a runner that keeps nothing) n
+// counts the rows this run read; a count not from Bitstamp's start is
+// logged as such.
 //
 // A full run (no `since`) reads the export from Bitstamp's start, so the
 // account held nothing before its first row: when it read everything, it
 // sends that, a balance of 0 the day before the first row, marked
-// `opening` (ADR-1052).
+// `opening` (ADR-1052); cut by the card history's stop, the run that reads
+// its part sends it (`resumes.first`).
 
 const SOURCE = "bitstamp";
 const INSTITUTION = "Bitstamp";
@@ -101,6 +127,8 @@ const ACCOUNT = "bitstamp";
 const CURRENCY = "EUR";
 const FIAT = new Set(["EUR", "USD", "GBP", "CHF", "PLN"]);
 const WINDOW_DAYS = 90;
+// The most rows the web history answers a request (it has no paging).
+const LIMIT = 1000;
 const FIRST_DAY = "2011-08-01";
 const DAY_MS = 864e5;
 
@@ -229,18 +257,27 @@ function windowRows(answer) {
 }
 
 /**
+ * Why Bitstamp stopped a read of its history, as `api` or `exported` threw
+ * it: "site_check" for a page instead of data, "step_up" when its security
+ * page asks for a code, "sca" for its 401 `sca-required`, else "security".
+ * Any other error is thrown again.
+ */
+function stopOf(error) {
+  if (error instanceof SiteCheck) return "site_check";
+  if (error instanceof StepUp) return error.sca ? "sca" : error.asks ? "step_up" : "security";
+  throw error;
+}
+
+/**
  * The history, newest first, window by window (each asked once the one
  * before answered, and `pause` after it: at least PACE_MS), from `from`
  * (inclusive) to `to`. When Bitstamp stops it, `stopped` says why
- * ("site_check" for a page instead of data, "step_up" when its security
- * page asks for a code, "sca" for its 401 `sca-required`, else
- * "security") and `readFrom` is the oldest day read, null when no window
+ * (stopOf's) and `readFrom` is the oldest day read, null when no window
  * was.
  */
 async function history(ctx, from, to, csrf, pause) {
   const rows = [];
   let readFrom = null;
-  if (new Date(`${to}T00:00:00Z`) < new Date(`${from}T00:00:00Z`)) return { rows, readFrom, stopped: null };
   let end = new Date(`${to}T00:00:00Z`);
   const start = new Date(`${from}T00:00:00Z`);
   for (let first = true; end >= start; first = false) {
@@ -249,17 +286,64 @@ async function history(ctx, from, to, csrf, pause) {
     ctx.progress({ message: `Bitstamp's history to ${day(end)}` });
     let answer;
     try {
-      answer = await api(ctx, `users/me/history-transactions/?limit=1000&type=all&from_date=${day(begin)}&to_date=${day(end)}&currency=all&tradeAccount=all&sort_by=datetime&sort=desc`, csrf);
+      answer = await api(ctx, `users/me/history-transactions/?limit=${LIMIT}&type=all&from_date=${day(begin)}&to_date=${day(end)}&currency=all&tradeAccount=all&sort_by=datetime&sort=desc`, csrf);
     } catch (error) {
-      if (error instanceof SiteCheck) return { rows, readFrom, stopped: "site_check" };
-      if (error instanceof StepUp) return { rows, readFrom, stopped: error.sca ? "sca" : error.asks ? "step_up" : "security" };
-      throw error;
+      return { rows, readFrom, stopped: stopOf(error) };
     }
     rows.push(...windowRows(answer));
     readFrom = day(begin);
     end = new Date(begin.getTime() - DAY_MS);
   }
   return { rows, readFrom, stopped: null };
+}
+
+/** The day of a web history row (its `timestamp`, Unix seconds), or null without one. */
+const rowDay = (row) => (Number.isFinite(Number(row?.timestamp)) && String(row?.timestamp ?? "").trim() !== "" ? day(new Date(Number(row.timestamp) * 1000)) : null);
+/** What tells two answers' copies of one row apart from another row: all it states. */
+const rowKey = (row) => JSON.stringify([row.type, row.timestamp, row.amount, row.fee, row.value, row.txid ?? null]);
+const dayBefore = (d) => day(new Date(Date.parse(`${d}T00:00:00Z`) - DAY_MS));
+
+/**
+ * The card history from `from` to `to` (inclusive), in as few requests as
+ * Bitstamp allows: a span one window covers is that window; a longer one is
+ * one request with no range, which answers the history oldest first, up to
+ * LIMIT rows and with no paging (the operator's run of 2026-12-24: 42 rows,
+ * 2017 to 2025, as 37 windows gave them). Under LIMIT rows that is all of it;
+ * at LIMIT, the windows from the last row's day to `to` give the rest, newest
+ * first and paced, each row once. Bitstamp's security page budgets some 40
+ * history requests, whatever the pace, so 37 windows were nearly all of it.
+ * When Bitstamp stops it, `stopped` says why (stopOf's) and `missing` is
+ * the days not read, [first, last]; `rows` is what was.
+ */
+async function cardHistory(ctx, from, to, csrf, pause) {
+  if (to < from) return { rows: [], stopped: null, missing: null };
+  if (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`) < WINDOW_DAYS * DAY_MS) {
+    const one = await history(ctx, from, to, csrf, pause);
+    return { rows: one.rows, stopped: one.stopped, missing: one.stopped === null ? null : [from, to] };
+  }
+  ctx.progress({ message: "Bitstamp's card history" });
+  let answer;
+  try {
+    answer = await api(ctx, `users/me/history-transactions/?limit=${LIMIT}&type=all&currency=all&tradeAccount=all&sort_by=datetime&sort=asc`, csrf);
+  } catch (error) {
+    return { rows: [], stopped: stopOf(error), missing: [from, to] };
+  }
+  const rows = windowRows(answer);
+  if (rows.length < LIMIT) return { rows, stopped: null, missing: null };
+  // As many rows as it gives: the rest, from the day of the newest of them.
+  const last = rows.map(rowDay).filter((d) => d !== null).reduce((a, d) => (d > a ? d : a), from);
+  const seen = new Map();
+  for (const row of rows) {
+    if ((rowDay(row) ?? last) >= last) seen.set(rowKey(row), (seen.get(rowKey(row)) ?? 0) + 1);
+  }
+  await pause(PACE_MS);
+  const more = await history(ctx, last, to, csrf, pause);
+  for (const row of more.rows) {
+    const twice = seen.get(rowKey(row)) ?? 0;
+    if (twice > 0) seen.set(rowKey(row), twice - 1);
+    else rows.push(row);
+  }
+  return { rows, stopped: more.stopped, missing: more.stopped === null ? null : [last, more.readFrom === null ? to : dayBefore(more.readFrom)] };
 }
 
 /** Every kind of row the export can hold, as its Transaction History page asks for them. */
@@ -587,30 +671,50 @@ async function strong(ctx, csrf) {
   return !(status?.isStronglyAuthenticated === true && Number.isFinite(until) && until > 0 && until * 1000 <= Date.now());
 }
 
+const isDay = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d);
+
 /**
  * The tolerance of each currency's cash (by `${account} ${currency}`), and
- * what the source keeps for the next run: n of every row delivered before
- * (`kept.subcent`, counted through `kept.through`) and of this run's
- * roundings after that day (`marks`: each record sent, or a fee rounded to
- * none, with its roundings). The next run's count goes through yesterday
- * (`until`): today's rows may still come.
+ * what the source keeps for the next run. A run that read the whole history
+ * (`whole`) counts every row it read, afresh: what was kept counted only
+ * the rows of the runs that kept it, from the first of them (`kept.from`),
+ * and an incremental first run's count never held the rows before it.
+ * Another run counts n of every row delivered before (`kept.subcent`,
+ * counted through `kept.through`) and of this run's roundings after that
+ * day (`marks`: each record sent, or a fee rounded to none, with its
+ * roundings), and of every rounding in `fresh` whatever its day (card
+ * purchases of a part an earlier run couldn't read, never counted). The
+ * next run's count goes through yesterday (`until`): today's rows may still
+ * come. `from` is the first day the count holds, when known.
  */
-function tolerances(kept, marks, until) {
-  const through = typeof kept?.through === "string" ? kept.through : null;
-  const before = kept && typeof kept.subcent === "object" && kept.subcent !== null ? kept.subcent : {};
+function tolerances(kept, marks, fresh, until, whole, read) {
+  const known = kept !== null && typeof kept === "object" && !whole;
+  const through = known && typeof kept.through === "string" ? kept.through : null;
+  const before = known && typeof kept.subcent === "object" && kept.subcent !== null ? kept.subcent : {};
   const n = {};
   const next = {};
   for (const [key, count] of Object.entries(before)) {
     if (Number.isInteger(count) && count >= 0) n[key] = next[key] = count;
   }
-  for (const [record, roundingsOf] of marks) {
-    if (through !== null && record.date <= through) continue;
+  const add = (record, roundingsOf) => {
     const key = `${record.account_id} ${record.currency}`;
     n[key] = (n[key] ?? 0) + roundingsOf;
     if (record.date <= until) next[key] = (next[key] ?? 0) + roundingsOf;
-  }
-  return { n, kept: { through: through !== null && through > until ? through : until, subcent: next } };
+  };
+  for (const [record, roundingsOf] of marks) if (through === null || record.date > through) add(record, roundingsOf);
+  for (const [record, roundingsOf] of fresh) add(record, roundingsOf);
+  const from = whole ? FIRST_DAY : known ? (isDay(kept.from) ? kept.from : null) : read;
+  return { n, from, kept: { through: through !== null && through > until ? through : until, subcent: next, ...(from === null ? {} : { from }) } };
 }
+
+/** The card history's part a run couldn't read (`kept.resumes.cards`, [first, last]), or null. */
+function gapOf(kept) {
+  const cards = kept?.resumes?.cards;
+  return Array.isArray(cards) && cards.length === 2 && cards.every(isDay) && cards[0] <= cards[1] ? [cards[0], cards[1]] : null;
+}
+
+/** What the card history's stop said (stopOf's reason). */
+const STOP_SAID = { step_up: STEP_UP, security: STOPPED, sca: SCA_EXPORT, site_check: SITE_CHECK };
 
 defineAdapter(async (ctx) => {
   const today = day(new Date());
@@ -623,19 +727,36 @@ defineAdapter(async (ctx) => {
     // The page's CSRF header is its csrftoken cookie's value, sent back as its own calls send it.
     const csrf = await ctx.cookies.get(CSRF_COOKIE);
     const from = ctx.since ?? FIRST_DAY;
+    const whole = ctx.since === undefined;
+    const back = (d) => Date.parse(`${today}T00:00:00Z`) - Date.parse(`${d}T00:00:00Z`) > SCA_DAYS * DAY_MS;
     // More than 90 days back: only once Bitstamp says the person confirmed it's them, within the hour.
-    if (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`) > SCA_DAYS * DAY_MS && !(await strong(ctx, csrf))) {
+    if (back(from) && !(await strong(ctx, csrf))) {
       ctx.status("signed_out", { reason: SCA_EXPORT });
       return;
     }
+    // The card purchases an earlier run couldn't read (ADR-1005 decision 16): read again, from where it stopped.
+    const gap = gapOf(extension.kept);
+    const older = gap !== null && gap[0] < from ? [gap[0], gap[1] < from ? gap[1] : dayBefore(from)] : null;
+    // Past 90 days only when strongly authenticated: else that part waits, and the rest is read.
+    let skipped = older !== null && !back(from) && back(older[0]) && !(await strong(ctx, csrf)) ? "sca" : null;
     const balances = (await api(ctx, `users/me/balances/?counter=${CURRENCY}`, csrf)).data ?? {};
     await ctx.output.accounts([{ account_id: ACCOUNT, institution_name: INSTITUTION, source: SOURCE, name: "Bitstamp", currency: CURRENCY, kind: "investment" }]);
     const unknown = new Set();
     const marks = new Map();
+    const fresh = new Map();
     const investments = [];
     const transactions = [];
     const problems = [];
     const rows = (await exported(ctx, from, today)).filter((row) => String(row.Datetime ?? "").slice(0, 10) >= from);
+    // The export of the part's days, for its deposits alone (its rows were delivered): a card purchase it holds is that deposit's.
+    let olderRows = [];
+    if (older !== null && skipped === null) {
+      try {
+        olderRows = await exported(ctx, older[0], older[1]);
+      } catch (error) {
+        skipped = stopOf(error);
+      }
+    }
     // The EUR rates of the days with trades priced in another fiat currency.
     const closes = new Map();
     for (const code of new Set(rows.filter(priced).map((row) => row["Value currency"]))) {
@@ -665,13 +786,18 @@ defineAdapter(async (ctx) => {
     if (missing.size > 0) problems.push(`Bitstamp gave no EUR rate for ${[...missing].join(", ")}: those trades were sent in their own currency`);
     // Card purchases, from the web history (the export leaves them out),
     // unless the export has the purchase's money as a deposit of its own.
-    const read = await history(ctx, from, today, csrf, pause);
-    const deposits = depositsOf(rows);
+    const again = older !== null && skipped === null ? gap : null;
+    const within = (on, range) => range !== null && on !== null && on >= range[0] && on <= range[1];
+    const read = await cardHistory(ctx, again === null ? from : again[0], today, csrf, pause);
+    const deposits = depositsOf([...rows, ...olderRows]);
     let inExport = 0;
     for (const row of read.rows) {
       if (row.type !== "Crypto currency purchase") continue;
+      const on = rowDay(row);
+      // The no-range read answers the whole history: only the days this run reads.
+      if (on !== null && on < from && !within(on, again)) continue;
       if (takeDeposit(deposits, row)) inExport++;
-      else transactions.push(...cardRecords(row, marks));
+      else transactions.push(...cardRecords(row, within(on, gap) ? fresh : marks));
     }
     if (inExport > 0) ctx.log(`card purchases already in the export as deposits, left out of the web history's: ${inExport}`);
     if (investments.length > 0) await ctx.output.investments(investments);
@@ -685,26 +811,40 @@ defineAdapter(async (ctx) => {
     if (sent.length > 0) ctx.log(positionsSent(sent));
     const cashIn = (code) => total.find((b) => b.code === code);
     // Each cash balance with what Bitstamp's truncation and the rows' rounding may put between it and the rows' sum.
-    const counted = tolerances(extension.kept, marks, day(new Date(Date.parse(`${today}T00:00:00Z`) - DAY_MS)));
+    const counted = tolerances(extension.kept, marks, fresh, dayBefore(today), whole, from);
+    if (counted.from !== FIRST_DAY) ctx.log(`the balances' tolerance counts the rows since ${counted.from ?? "an earlier export"} only: Export everything again counts them all`);
     const balance = (code, extra = {}) => ({ institution_name: INSTITUTION, account_id: ACCOUNT, source: SOURCE, date: today, amount: money(cashIn(code) ? cents(cashIn(code).balance) : 0), currency: code, tolerance: toleranceOf(counted.n[`${ACCOUNT} ${code}`] ?? 0), ...extra });
     // Each other fiat currency it holds, or that the run's cash moved (its balance may be 0).
     const moved = transactions.map((t) => t.currency);
     const others = [...new Set([...total.filter((b) => !b.isCrypto).map((b) => b.code), ...moved])].filter((code) => code !== CURRENCY).sort();
     await ctx.output.balances([balance(CURRENCY, { positions }), balance(CURRENCY), ...others.map((code) => balance(code))]);
     ctx.log(`Bitstamp: ${investments.length} activities, ${transactions.length} cash movements`);
-    // What the web history gave before Bitstamp stopped it: nothing, or the card purchases back to a day.
-    const readSoFar = read.readFrom === null ? "no card purchases were read" : `card purchases were read back to ${read.readFrom} only`;
-    const said = { step_up: STEP_UP, security: STOPPED, sca: SCA_EXPORT, site_check: SITE_CHECK }[read.stopped];
-    if (said !== undefined) problems.push(`${said} (${readSoFar})`);
+    // The card history's parts Bitstamp stopped (ADR-1005 decision 16): said with the days not read, and read again next run.
+    const stops = [];
+    const unread = [];
+    if (skipped !== null) {
+      stops.push(`${STOP_SAID[skipped]} (card purchases from ${older[0]} to ${older[1]} weren't read)`);
+      unread.push(older);
+    }
+    if (read.stopped !== null) {
+      const none = read.missing[0] === (again === null ? from : again[0]) && read.missing[1] === today;
+      stops.push(`${STOP_SAID[read.stopped]} (${none ? "no card purchases were read" : `card purchases from ${read.missing[0]} to ${read.missing[1]} weren't read`})`);
+      unread.push(read.missing);
+    }
     if (unknown.size > 0) ctx.log(`rows of kinds read by their amount only: ${[...unknown].join(", ")}`);
-    if (problems.length > 0) ctx.accountFailed(ACCOUNT, problems.join("; "));
-    // Kept by the extension once Il Conto took the run (a complete one): the next run's n starts from it.
-    else if (typeof extension.keep === "function") await extension.keep(counted.kept);
-    const first = [...investments, ...transactions].reduce((a, r) => (a === null || r.date < a ? r.date : a), null);
-    if (ctx.since === undefined && problems.length === 0 && first !== null) {
-      const before = new Date(`${first}T00:00:00Z`);
-      before.setUTCDate(before.getUTCDate() - 1);
-      await ctx.output.balances({ institution_name: INSTITUTION, account_id: ACCOUNT, source: SOURCE, date: day(before), amount: "0.00", currency: CURRENCY, opening: true });
+    if (problems.length > 0 || stops.length > 0) ctx.accountFailed(ACCOUNT, [...stops, ...problems].join("; "));
+    // The account's start (ADR-1052): read whole, the day before its first row; with the card history cut, once its part is read.
+    const owed = isDay(extension.kept?.resumes?.first) ? extension.kept.resumes.first : null;
+    const first = [...investments, ...transactions].reduce((a, r) => (a === null || r.date < a ? r.date : a), owed);
+    const opens = (whole || owed !== null) && first !== null;
+    // Kept by the extension once Il Conto took the run: the next run's n starts from it. A run cut only
+    // by the card history's stop keeps it too, with the part it reads again (`resumes`, ADR-1005 decision 16).
+    if (problems.length === 0 && typeof extension.keep === "function") {
+      if (stops.length === 0) await extension.keep(counted.kept);
+      else await extension.keep({ ...counted.kept, resumes: { cards: [unread.map((m) => m[0]).sort()[0], unread.map((m) => m[1]).sort().at(-1)], ...(opens ? { first } : {}) } });
+    }
+    if (opens && problems.length === 0 && stops.length === 0) {
+      await ctx.output.balances({ institution_name: INSTITUTION, account_id: ACCOUNT, source: SOURCE, date: dayBefore(first), amount: "0.00", currency: CURRENCY, opening: true });
     }
   } catch (error) {
     if (error instanceof SignedOut || error instanceof StepUp || error instanceof SiteCheck) ctx.status("signed_out", { reason: error.message });

@@ -146,7 +146,7 @@ lists come whole only to a page you open) opens pages of its own domains in the 
 one at a time, as you would, and reads each once it loaded: the run's tab is its own copy of
 yours, so your tab stays where it was, and each page is checked as its other requests are.
 A bundled site script may also pause between its calls, for a site that wants them spaced
-(Bitstamp reads its card history one period every two seconds), and keep a little for its
+(Bitstamp reads its card history in one request, and any periods after it two seconds apart), and keep a little for its
 source between exports (ADR-1002 decision 41). Bitstamp reads more than 90 days back only
 once you confirmed it's you on Bitstamp within the hour (its Transaction History's export of a
 range older than 90 days asks for your password and authenticator code): without it the run
@@ -237,8 +237,11 @@ accounts with its own last day, each account's newest row delivered is set again
 account's day: accounts whose last rows fall on different days don't pull the export back,
 only one Il Conto is behind on (amendment of 2026-12-24). A site script may keep a little for its
 source between exports (Bitstamp keeps how many of its amounts were rounded from below the cent,
-for its balances' tolerance), kept once Il Conto took a complete export and dropped by "Export
-everything again" (ADR-1002 decision 41). Only a first day you chose under "Change the start" is kept as a bound.
+for its balances' tolerance, counted afresh each time it reads its whole history), kept once Il
+Conto took a complete export and dropped by "Export everything again" (ADR-1002 decision 41).
+An export that ends partial only because a part of it stopped (Bitstamp's security check cutting
+its card history) is kept the same way once Il Conto took it: "Export everything again" is over,
+and the next export reads from its last one, with only that part again (ADR-1005 decision 16). Only a first day you chose under "Change the start" is kept as a bound.
 Each source says what Il Conto did with its rows ("1 new, 791 already imported, 0 waiting for
 review", and why rows wait; how many receipts wait in your Inbox, with "Open your Inbox", and how many were refused), or ends failed when Il Conto couldn't import it (and why), and "Export everything again" (in Settings › Sources, and on the
 site script's Details page) makes its next export send its whole history, once you confirm

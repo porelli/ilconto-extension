@@ -17,6 +17,34 @@ const HEADER = 'ID,Account,Type,Subtype,Datetime,Amount,Amount currency,Value,Va
 const on = (pathname, answer) => (method, url) => (url.pathname === pathname ? answer(url) : undefined);
 const csv = (...rows) => text([HEADER, ...rows].join('\r\n'), 200, 'text/csv');
 const check = { ...text('<!doctype html><title>Security</title>', 200, 'text/html'), url: 'https://www.bitstamp.net/security/request-token/' };
+// The web history's request with no range (the whole history, oldest first).
+const whole = (url) => url.pathname === HISTORY && !url.searchParams.has('from_date');
+/** 1000 synthetic trades of the web history, an hour apart, the last on `last`: as many as one request gives. */
+const thousand = (last) => Array.from({ length: 1000 }, (_, i) => ({ type: 'Buy', timestamp: String(Date.parse(`${last}T06:00:00Z`) / 1000 - (999 - i) * 3600), amount: '0.00100000 BTC', value: '50.00 EUR', fee: '0.25 EUR', tradeAccount: 'Main Account' }));
+const card = (amount, fee, at) => ({ type: 'Crypto currency purchase', timestamp: String(Math.floor(Date.parse(at) / 1000)), amount, fee, tradeAccount: 'Main Account' });
+/**
+ * Bitstamp's web history over `rows` (oldest first) as the operator's single requests found it
+ * (2026-12-24): with no range, the first 1000 rows, oldest first, no paging; a window, its rows
+ * newest first, refused 400 beyond 99 days. `asked` gets each request's [from, to] (null, null
+ * for the whole one) and `refused` each window it refused.
+ */
+function cardsSite(rows, { asked = [], refused = [] } = {}) {
+  return (url) => {
+    if (whole(url)) {
+      asked.push([null, null]);
+      assert.equal(url.searchParams.get('sort'), 'asc');
+      return json({ data: rows.slice(0, 1000) });
+    }
+    const [from, to] = [url.searchParams.get('from_date'), url.searchParams.get('to_date')];
+    asked.push([from, to]);
+    if ((Date.parse(to) - Date.parse(from)) / 864e5 > 99) {
+      refused.push([from, to]);
+      return json({ code: 'validation-error', message: 'SYNTHETIC', errors: { __all__: ['Time range must be at most 99 days.'] } }, 400);
+    }
+    const on = (r) => new Date(Number(r.timestamp) * 1000).toISOString().slice(0, 10);
+    return json({ data: rows.filter((r) => on(r) >= from && on(r) <= to).reverse() });
+  };
+}
 const net = (report) => {
   const n = {};
   const add = (c, v) => { n[c] = Number(((n[c] || 0) + v).toFixed(8)); };
@@ -45,7 +73,7 @@ test('the synthetic run adds up to its balances: fees in their own currency, con
   assert.equal(report.outputs.investments.filter((i) => i.date === '2026-01-20').length, 0);
 });
 
-test('every request is a GET with the page cookies: the export once, the web history in windows of at most 90 days', async () => {
+test('every request is a GET with the page cookies: the export once, the card history further back than a window in one request with no range', async () => {
   const seen = [];
   await runAdapter(DIR, { answer: (method, url, body, headers) => { seen.push({ method, url, headers }); } });
   assert.ok(seen.every((s) => s.method === 'GET' && s.headers.authorization === undefined));
@@ -53,9 +81,62 @@ test('every request is a GET with the page cookies: the export once, the web his
   assert.equal(exp.length, 1);
   assert.equal(exp[0].url.searchParams.get('fromDate'), '2026-01-01');
   assert.equal(exp[0].url.searchParams.get('withdrawal'), 'true');
-  const windows = seen.filter((s) => s.url.pathname === HISTORY).map((s) => [s.url.searchParams.get('from_date'), s.url.searchParams.get('to_date')]);
-  assert.equal(windows.length, 4);
-  for (const [from, to] of windows) assert.ok((Date.parse(to) - Date.parse(from)) / 864e5 < 90);
+  // Under 1000 rows: that one request is the whole history (the operator's 42 rows, 2026-12-24).
+  const history = seen.filter((s) => s.url.pathname === HISTORY);
+  assert.deepEqual(history.map((s) => s.url.search), ['?limit=1000&type=all&currency=all&tradeAccount=all&sort_by=datetime&sort=asc']);
+});
+
+test("the card history: under 1000 rows one request; at 1000, the windows from the last row's day to today, paced, each row once; a since one window covers, that window", async () => {
+  // Under 1000 rows, the purchases before the run's since left out (the whole history answers them too).
+  const asked = [];
+  const few = await runAdapter(DIR, { answer: (m, url) => (url.pathname === EXPORT ? csv() : url.pathname === HISTORY ? cardsSite([card('9.00 EUR', null, '2025-12-31T10:00:00Z'), card('10.00 EUR', null, '2026-03-01T10:00:00Z')], { asked })(url) : undefined) });
+  assert.equal(few.result.outcome, 'complete');
+  assert.deepEqual(asked, [[null, null]]);
+  assert.deepEqual(few.outputs.transactions.map((t) => [t.date, t.amount]), [['2026-03-01', '10.00']]);
+  // Exactly 1000: 999 trades a day apart and a purchase on the last row's day (2026-06-15), then that day's
+  // second purchase and two more only the windows give.
+  const rows = [];
+  for (let i = 998; i >= 0; i -= 1) rows.push({ type: 'Buy', timestamp: String(Date.parse('2026-06-15T06:00:00Z') / 1000 - i * 86400), amount: '0.00100000 BTC', value: '50.00 EUR', fee: '0.25 EUR', tradeAccount: 'Main Account' });
+  rows.splice(998, 0, card('40.00 EUR', '1.00 EUR', '2026-06-15T05:00:00Z'));
+  rows.push(card('41.00 EUR', null, '2026-06-15T10:00:00Z'), card('42.00 EUR', null, '2026-07-01T10:00:00Z'), card('43.00 EUR', null, '2026-11-01T10:00:00Z'));
+  assert.equal(rows.findIndex((r) => r.amount === '41.00 EUR'), 1000);
+  const events = [];
+  const refused = [];
+  const many = await runAdapter(DIR, {
+    extension: { wait: async (ms) => { events.push(['wait', ms]); } },
+    answer: (m, url) => {
+      if (url.pathname === EXPORT) return csv();
+      if (url.pathname !== HISTORY) return undefined;
+      events.push(['read', whole(url) ? null : url.searchParams.get('from_date'), whole(url) ? null : url.searchParams.get('to_date')]);
+      return cardsSite(rows, { refused })(url);
+    },
+  });
+  assert.equal(many.result.outcome, 'complete', JSON.stringify(many.result));
+  assert.deepEqual(events, [['read', null, null], ['wait', 2000], ['read', '2026-08-23', '2026-11-20'], ['wait', 2000], ['read', '2026-06-15', '2026-08-22']]);
+  assert.deepEqual(refused, []);
+  const cards = many.outputs.transactions.filter((t) => t.sub_type === 'card').map((t) => [t.date, t.amount]).sort();
+  assert.deepEqual(cards, [['2026-06-15', '39.00'], ['2026-06-15', '41.00'], ['2026-07-01', '42.00'], ['2026-11-01', '43.00']], 'the last day\'s purchase once');
+  // An incremental run whose since one window covers: that window, nothing more.
+  const recent = [];
+  const one = await runAdapter(DIR, { since: '2026-09-01', answer: (m, url) => (url.pathname === EXPORT ? csv() : url.pathname === HISTORY ? cardsSite(rows, { asked: recent })(url) : undefined) });
+  assert.equal(one.result.outcome, 'complete');
+  assert.deepEqual(recent, [['2026-09-01', '2026-11-20']]);
+  assert.deepEqual(one.outputs.transactions.map((t) => [t.date, t.amount]), [['2026-11-01', '43.00']]);
+});
+
+test("no window the adapter asks for is over 99 days, Bitstamp's limit (its 400 validation-error is never provoked)", async () => {
+  const rows = Array.from({ length: 1000 }, (_, i) => card('1.00 EUR', null, new Date(Date.parse('2012-01-01T10:00:00Z') + i * 864e5).toISOString()));
+  for (const since of [undefined, '2026-01-01', '2026-08-23', '2026-08-22', '2026-11-20', '2026-11-21']) {
+    const asked = [];
+    const refused = [];
+    const report = await runAdapter(DIR, { since, answer: (m, url) => (url.pathname === EXPORT ? csv() : url.pathname === HISTORY ? cardsSite(rows, { asked, refused })(url) : undefined) });
+    assert.equal(report.result.outcome, 'complete', `${since}: ${JSON.stringify(report.result)}`);
+    assert.deepEqual(refused, [], `since ${since}`);
+    for (const [from, to] of asked.filter(([f]) => f !== null)) assert.ok((Date.parse(to) - Date.parse(from)) / 864e5 < 90, `${from} to ${to}`);
+  }
+  // Bitstamp's 400 itself fails the run: never taken for a stop.
+  const said = await runAdapter(DIR, { since: '2026-10-01', answer: (m, url) => (url.pathname === EXPORT ? csv() : url.pathname === HISTORY ? json({ code: 'validation-error' }, 400) : undefined) });
+  assert.equal(said.result.outcome, 'failed');
 });
 
 test("without a last import it reads from Bitstamp's start", async () => {
@@ -68,29 +149,30 @@ test("Bitstamp's security check: on the export the run asks to confirm; on the c
   const start = await runAdapter(DIR, { answer: on(EXPORT, () => check) });
   assert.equal(start.result.outcome, 'signed_out');
   assert.match(start.result.reason, /confirm it's you/);
-  const cards = await runAdapter(DIR, { answer: (m, url) => (url.pathname === HISTORY && url.searchParams.get('from_date') === '2026-01-01' ? check : undefined) });
+  const cards = await runAdapter(DIR, { answer: (m, url) => (url.pathname === HISTORY ? check : undefined) });
   assert.equal(cards.result.outcome, 'partial');
-  // The oldest day read is the start of the last window that answered, not the end of the one that didn't.
-  assert.match(cards.result.accounts[0].reason, /^Bitstamp's security check stopped the card history read: .*\(card purchases were read back to 2026-02-24 only\)$/);
+  assert.match(cards.result.accounts[0].reason, /^Bitstamp's security check stopped the card history read: .*\(no card purchases were read\)$/);
   assert.equal(cards.outputs.transactions.filter((t) => t.sub_type === 'card').length, 0);
   assert.ok(cards.outputs.investments.length > 0);
   const balances = await runAdapter(DIR, { answer: on(BALANCES, () => check) });
   assert.equal(balances.result.outcome, 'signed_out');
 });
 
-test("Bitstamp's security check on the first window of the history: no card purchases were read, and the run says so", async () => {
-  const first = await runAdapter(DIR, { answer: (m, url) => (url.pathname === HISTORY && url.searchParams.get('to_date') === '2026-11-20' ? check : undefined) });
+test("Bitstamp's security check on an incremental run's one window: no card purchases were read, and the run says so", async () => {
+  const first = await runAdapter(DIR, { since: '2026-10-01', answer: (m, url) => (url.pathname === EXPORT ? csv('1,Main Account,Market,Buy,2026-10-02T10:00:00Z,0.001,BTC,50.00,EUR,50000,EUR,0.25,EUR,1') : url.pathname === HISTORY && url.searchParams.get('to_date') === '2026-11-20' ? check : undefined) });
   assert.equal(first.result.outcome, 'partial');
   const { reason } = first.result.accounts[0];
   assert.match(reason, /^Bitstamp's security check stopped the card history read: open bitstamp\.net's transaction history in this tab; it clears by itself; then run again \(no card purchases were read\)$/);
   assert.doesNotMatch(reason, /read (back )?to/, 'it names no day as read');
-  assert.equal(first.outputs.transactions.filter((t) => t.sub_type === 'card').length, 0);
+  assert.equal(first.outputs.transactions, undefined, 'no card purchase');
   assert.ok(first.outputs.investments.length > 0, 'the export is kept');
+  assert.deepEqual(first.requests.filter((r) => new URL(r.url).pathname === HISTORY).map((r) => new URL(r.url).searchParams.get('from_date')), ['2026-10-01'], 'its one window, once');
 });
 
 test('months or years without a transaction: windows answering no rows, in any empty form, are empty and the walk goes on', async () => {
-  const card = { type: 'Crypto currency purchase', timestamp: String(Date.parse('2019-03-04T00:00:00Z') / 1000), amount: '40.00 EUR', fee: '1.00 EUR', tradeAccount: 'Main Account' };
-  // Newest first: no `data`, an empty list, null, an empty object, then every window empty but the one of 2019-03-04.
+  // 1000 rows through 2019-03-04, then windows back to that day: no `data`, an empty list, null, an empty object.
+  const old = Array.from({ length: 1000 }, (_, i) => ({ type: 'Buy', timestamp: String(Date.parse('2019-03-04T00:00:00Z') / 1000 - (999 - i) * 3600), amount: '0.00100000 BTC', value: '50.00 EUR', fee: '0.25 EUR' }));
+  const later = card('40.00 EUR', '1.00 EUR', '2020-05-06T00:00:00Z');
   const empties = [{}, { data: [] }, { data: null }, { data: {} }];
   const windows = [];
   const report = await runAdapter(DIR, {
@@ -98,18 +180,21 @@ test('months or years without a transaction: windows answering no rows, in any e
     answer: (m, url) => {
       if (url.pathname === EXPORT) return csv();
       if (url.pathname !== HISTORY) return undefined;
+      if (whole(url)) return json({ data: old });
       const [from, to] = [url.searchParams.get('from_date'), url.searchParams.get('to_date')];
       windows.push(from);
-      if (from <= '2019-03-04' && to >= '2019-03-04') return json({ data: [card] });
+      if (from <= '2020-05-06' && to >= '2020-05-06') return json({ data: [later] });
       return json(empties[(windows.length - 1) % empties.length]);
     },
   });
   assert.equal(report.result.outcome, 'complete', JSON.stringify(report.result));
-  assert.equal(windows.at(-1), '2011-08-01', "the walk reached Bitstamp's start");
-  assert.deepEqual(report.outputs.transactions.map((t) => [t.date, t.amount, t.currency, t.sub_type]), [['2019-03-04', '39.00', 'EUR', 'card']]);
-  // Rows in a form it doesn't know are no empty window: the run fails rather than drop them.
-  const odd = await runAdapter(DIR, { answer: (m, url) => (url.pathname === EXPORT ? csv() : url.pathname === HISTORY ? json({ data: 'SYNTHETIC rows' }) : undefined) });
-  assert.equal(odd.result.outcome, 'failed');
+  assert.equal(windows.at(-1), '2019-03-04', "the walk reached the last row's day");
+  assert.deepEqual(report.outputs.transactions.map((t) => [t.date, t.amount, t.currency, t.sub_type]), [['2020-05-06', '39.00', 'EUR', 'card']]);
+  // Rows in a form it doesn't know are no empty answer: the run fails rather than drop them, from a window or the whole history.
+  for (const since of ['2026-10-01', '2026-01-01']) {
+    const failed = await runAdapter(DIR, { since, answer: (m, url) => (url.pathname === EXPORT ? csv() : url.pathname === HISTORY ? json({ data: 'SYNTHETIC rows' }) : undefined) });
+    assert.equal(failed.result.outcome, 'failed', since);
+  }
 });
 
 const CSRF = 'csrf.SYNTHETIC-7f3a9c2e51d0';
@@ -126,8 +211,7 @@ test("the history is read in the person's own tab, one window after the other, e
     },
   });
   assert.equal(report.result.outcome, 'complete', JSON.stringify(report.result));
-  const windows = seen.filter((s) => s.path === HISTORY).map((s) => s.to);
-  assert.deepEqual(windows, ['2026-11-20', '2026-08-22', '2026-05-24', '2026-02-23'], 'each window once, newest first');
+  assert.deepEqual(seen.filter((s) => s.path === HISTORY).map((s) => s.to), [null], 'the whole history once');
   assert.ok(!seen.some((s) => s.navigation), 'no page opened');
   const calls = seen.filter((s) => s.path === HISTORY || s.path === BALANCES);
   assert.ok(calls.length > 0 && calls.every((s) => s.headers['x-csrftoken'] === CSRF && s.headers['x-requested-with'] === 'XMLHttpRequest'), 'the CSRF header from its cookie');
@@ -146,14 +230,20 @@ test("the history is read in the person's own tab, one window after the other, e
 });
 
 test("a call that lands on Bitstamp's security page: its code form is the step-up; without one, Bitstamp's security check stopped the read, said as such", async () => {
-  const landing = (file, pathname, when) => (method, url) => (url.pathname === HISTORY && when(url) ? security(pathname, file) : undefined);
-  // The code form, after two windows: what was read is named.
-  const code = await runAdapter(DIR, { answer: landing('security-code.html', '/security/request-token/', (url) => url.searchParams.get('to_date') === '2026-05-24') });
-  assert.equal(code.result.outcome, 'partial');
-  assert.match(code.result.accounts[0].reason, /^Bitstamp asks you to confirm it's you: .* \(card purchases were read back to 2026-05-25 only\)$/);
-  assert.ok(!code.requests.some((r) => r.navigation), 'the tab is never sent to the security page');
-  // No code form (the operator's run of 2026-12-23: sent to /security/request-token/ after the first window, no code asked).
-  const when = [[() => true, 'no card purchases were read'], [(url) => url.searchParams.get('to_date') !== '2026-11-20', 'card purchases were read back to 2026-08-23 only']];
+  // `when(url)` lands there; the whole history answers 1000 rows through 2026-05-01, so windows follow.
+  const landing = (file, pathname, when) => (method, url) => (url.pathname !== HISTORY ? undefined : when(url) ? security(pathname, file) : cardsSite(thousand('2026-05-01'))(url));
+  const second = (url) => url.searchParams.get('to_date') === '2026-08-22';
+  // The code form: on the whole history nothing was read; on a window, the days not read are named.
+  for (const [at, read] of [[whole, 'no card purchases were read'], [second, "card purchases from 2026-05-01 to 2026-08-22 weren't read"]]) {
+    const code = await runAdapter(DIR, { answer: landing('security-code.html', '/security/request-token/', at) });
+    assert.equal(code.result.outcome, 'partial');
+    assert.ok(code.result.accounts[0].reason.startsWith("Bitstamp asks you to confirm it's you: "), code.result.accounts[0].reason);
+    assert.ok(code.result.accounts[0].reason.endsWith(` (${read})`), code.result.accounts[0].reason);
+    assert.ok(!code.requests.some((r) => r.navigation), 'the tab is never sent to the security page');
+  }
+  // No code form (the operator's run of 2026-12-23: sent to /security/request-token/, no code asked; and window 38 of 2026-12-24).
+  const first = (url) => url.searchParams.get('to_date') === '2026-11-20';
+  const when = [[whole, 'no card purchases were read'], [first, "card purchases from 2026-05-01 to 2026-11-20 weren't read"], [second, "card purchases from 2026-05-01 to 2026-08-22 weren't read"]];
   for (const [at, read] of when) {
     const none = await runAdapter(DIR, { answer: landing('security-no-code.html', '/security/request-token/', at) });
     assert.equal(none.result.outcome, 'partial');
@@ -180,9 +270,9 @@ test("Bitstamp's site check: a page where the export's CSV or data was expected 
   const hist = await runAdapter(DIR, { answer: (m, url) => (url.pathname === HISTORY ? page : undefined) });
   assert.equal(hist.result.outcome, 'partial');
   assert.equal(hist.result.accounts[0].reason, `${SITE_CHECK} (no card purchases were read)`);
-  const later = await runAdapter(DIR, { answer: (m, url) => (url.pathname === HISTORY && url.searchParams.get('to_date') === '2026-05-24' ? page : undefined) });
+  const later = await runAdapter(DIR, { answer: (m, url) => (url.pathname !== HISTORY ? undefined : url.searchParams.get('to_date') === '2026-08-22' ? page : cardsSite(thousand('2026-05-01'))(url)) });
   assert.equal(later.result.outcome, 'partial');
-  assert.equal(later.result.accounts[0].reason, `${SITE_CHECK} (card purchases were read back to 2026-05-25 only)`);
+  assert.equal(later.result.accounts[0].reason, `${SITE_CHECK} (card purchases from 2026-05-01 to 2026-08-22 weren't read)`);
   const bal = await runAdapter(DIR, { answer: on(BALANCES, () => page) });
   assert.equal(bal.result.outcome, 'signed_out');
   assert.equal(bal.result.reason, SITE_CHECK);
@@ -271,11 +361,10 @@ test('export rows: a sale for another crypto asset, quoted cells, fees in the as
 });
 
 test('card purchases: with a fee in another currency or none, and a zero balance', async () => {
-  const card = (amount, fee, at) => ({ type: 'Crypto currency purchase', timestamp: String(Math.floor(Date.parse(at) / 1000)), amount, fee, tradeAccount: 'Main Account' });
   const report = await runAdapter(DIR, {
     answer: (m, url) => {
       if (url.pathname === EXPORT) return csv();
-      if (url.pathname === HISTORY) return json({ data: url.searchParams.get('from_date') === '2026-08-23' ? [card('20.00 USD', '1.00 EUR', '2026-09-01T00:00:00Z'), card('30.00 EUR', null, '2026-09-02T00:00:00Z')] : [] });
+      if (url.pathname === HISTORY) return json({ data: [card('20.00 USD', '1.00 EUR', '2026-09-01T00:00:00Z'), card('30.00 EUR', null, '2026-09-02T00:00:00Z')] });
       if (url.pathname === BALANCES) return json({ data: { total: [entry('BTC', '0.00000000', '0.00')], accounts: [] } });
       return undefined;
     },
@@ -351,7 +440,7 @@ test('a full run sends where the account starts, at 0 the day before its first r
   assert.deepEqual(full.outputs.balances.filter((b) => b.opening).map((b) => [b.date, b.amount, b.currency]), [['2017-02-28', '0.00', 'EUR']]);
   const later = await runAdapter(DIR, { since: '2017-01-01', answer: answer(() => json({ data: [] })) });
   assert.ok(!later.outputs.balances.some((b) => b.opening));
-  const cut = await runAdapter(DIR, { since: undefined, answer: answer((url) => (url.searchParams.get('to_date') < '2026-01-01' ? check : json({ data: [] }))) });
+  const cut = await runAdapter(DIR, { since: undefined, answer: answer(() => check) });
   assert.equal(cut.result.outcome, 'partial');
   assert.ok(!cut.outputs.balances.some((b) => b.opening));
   const empty = await runAdapter(DIR, { since: undefined, answer: (m, url) => (url.pathname === EXPORT ? csv() : url.pathname === HISTORY ? json({ data: [] }) : undefined) });
@@ -384,7 +473,7 @@ test("the EUR cash it sends is Bitstamp's EUR balance: a card deposit and a buy,
     answer: (m, url) => {
       if (url.pathname === EXPORT) return rows;
       if (url.pathname === BALANCES) return json(stated);
-      if (url.pathname === HISTORY) return json({ data: url.searchParams.get('from_date') === '2026-02-24' ? [alone, card] : [] });
+      if (url.pathname === HISTORY) return json({ data: [card, alone] });
       return undefined;
     },
   });
@@ -399,7 +488,7 @@ test("the EUR cash it sends is Bitstamp's EUR balance: a card deposit and a buy,
   assert.deepEqual(report.outputs.transactions.filter((t) => t.sub_type === 'card').map((t) => [t.date, t.amount]), [['2026-03-10', '29.00']]);
   assert.ok(report.logs.some((l) => /card purchases already in the export as deposits, left out of the web history's: 1/.test(typeof l === 'string' ? l : l.message)));
   // A purchase in a crypto asset's units is no deposit of money: it isn't matched (it is sent as the web history states it).
-  const units = await runAdapter(DIR, { answer: (m, url) => (url.pathname === EXPORT ? rows : url.pathname === HISTORY ? json({ data: url.searchParams.get('from_date') === '2026-02-24' ? [{ ...card, amount: '0.00400000 BTC', fee: null }] : [] }) : undefined) });
+  const units = await runAdapter(DIR, { answer: (m, url) => (url.pathname === EXPORT ? rows : url.pathname === HISTORY ? json({ data: [{ ...card, amount: '0.00400000 BTC', fee: null }] }) : undefined) });
   assert.equal(units.outputs.transactions.filter((t) => t.sub_type === 'card').length, 1);
 });
 
@@ -512,7 +601,9 @@ test("more than 90 days back: Bitstamp's own status first; not strongly authenti
   assert.ok(!recent.requests.some((r) => new URL(r.url).pathname === SCA));
 });
 
-test('the card history is read at a polite pace: one window at a time, at least 2 s after the one before (the extension\'s pause)', async () => {
+test('the card history is read at a polite pace: one request at a time, each window at least 2 s after the request before (the extension\'s pause)', async () => {
+  // 1000 rows through 2017-11-12, as many as the whole history gives: then windows to today.
+  const rows = thousand('2017-11-12');
   const events = [];
   const report = await runAdapter(DIR, {
     since: undefined,
@@ -520,15 +611,15 @@ test('the card history is read at a polite pace: one window at a time, at least 
     answer: (m, url) => {
       if (url.pathname === EXPORT) return csv();
       if (url.pathname !== HISTORY) return undefined;
-      events.push(['window', url.searchParams.get('to_date')]);
-      return json({ data: [] });
+      events.push(['read', url.searchParams.get('to_date')]);
+      return cardsSite(rows)(url);
     },
   });
   assert.equal(report.result.outcome, 'complete');
-  const windows = events.filter((e) => e[0] === 'window');
-  assert.ok(windows.length > 37, `${windows.length} windows from Bitstamp's start`);
-  // window, wait, window, wait, ... window: never two windows without a pause between, none before the first.
-  assert.equal(events[0][0], 'window');
+  const reads = events.filter((e) => e[0] === 'read');
+  assert.ok(reads.length > 37, `${reads.length} requests back to 2017-11-12`);
+  // read, wait, read, wait, ... read: never two requests without a pause between, none before the first.
+  assert.equal(events[0][0], 'read');
   for (let i = 1; i < events.length; i += 1) {
     assert.notEqual(events[i][0], events[i - 1][0], `event ${i}`);
     if (events[i][0] === 'wait') assert.ok(events[i][1] >= 2000);
@@ -540,12 +631,12 @@ test('the card history is read at a polite pace: one window at a time, at least 
     answer: (m, url) => {
       if (url.pathname !== HISTORY) return undefined;
       after.push(url.searchParams.get('to_date'));
-      return after.length === 2 ? security('/security/request-token/', 'security-no-code.html') : undefined;
+      return after.length === 3 ? security('/security/request-token/', 'security-no-code.html') : cardsSite(thousand('2026-01-10'))(url);
     },
   });
   assert.equal(stopped.result.outcome, 'partial');
-  assert.equal(after.length, 2);
-  assert.match(stopped.result.accounts[0].reason, /it clears by itself; then run again \(card purchases were read back to 2026-08-23 only\)$/);
+  assert.deepEqual(after, [null, '2026-11-20', '2026-08-22']);
+  assert.match(stopped.result.accounts[0].reason, /it clears by itself; then run again \(card purchases from 2026-01-10 to 2026-08-22 weren't read\)$/);
   // The security page's own POST is never declared: the manifest has no writes.
   assert.equal(JSON.parse(fs.readFileSync(path.join(DIR, 'adapter.json'), 'utf8')).writes, undefined);
 });
@@ -571,19 +662,23 @@ test("each cash balance's tolerance: 0.01 for Bitstamp's truncation, 0.005 for e
   const kept = [];
   const first = await runAdapter(DIR, { since: '2026-10-01', answer, extension: { keep: async (value) => { kept.push(JSON.parse(JSON.stringify(value))); } } });
   assert.deepEqual(tolerance(first), { EUR: '0.03', USD: '0.015' });
-  assert.deepEqual(kept, [{ through: '2026-11-19', subcent: { 'bitstamp EUR': 3, 'bitstamp USD': 1 } }]);
+  assert.deepEqual(kept, [{ through: '2026-11-19', subcent: { 'bitstamp EUR': 3, 'bitstamp USD': 1 }, from: '2026-10-01' }]);
+  assert.ok(first.logs.includes("the balances' tolerance counts the rows since 2026-10-01 only: Export everything again counts them all"));
   // The next run reads its week again: the rows through the kept day aren't counted twice, today's row is.
   const next = await runAdapter(DIR, { since: '2026-11-13', answer, extension: { kept: kept[0], keep: async (value) => { kept.push(JSON.parse(JSON.stringify(value))); } } });
   assert.deepEqual(tolerance(next), { EUR: '0.03', USD: '0.015' });
-  assert.deepEqual(kept[1], { through: '2026-11-19', subcent: { 'bitstamp EUR': 3, 'bitstamp USD': 1 } });
+  assert.deepEqual(kept[1], { through: '2026-11-19', subcent: { 'bitstamp EUR': 3, 'bitstamp USD': 1 }, from: '2026-10-01' });
   // Kept counts of earlier rows add to it; nothing at all is 0.01, never less.
   const older = await runAdapter(DIR, { since: '2026-11-13', answer, extension: { kept: { through: '2026-11-19', subcent: { 'bitstamp EUR': 40, 'bitstamp GBP': 'x' } } } });
   assert.deepEqual(tolerance(older), { EUR: '0.215', USD: '0.01' });
+  assert.ok(older.logs.includes("the balances' tolerance counts the rows since an earlier export only: Export everything again counts them all"), 'a count kept before 1.2.6 says no start');
   const none = await runAdapter(DIR, { answer: (m, url) => (url.pathname === EXPORT ? csv() : undefined), extension: { kept: 'nonsense' } });
   assert.ok(none.outputs.balances.every((b) => b.tolerance === '0.01'));
-  // A run with a problem keeps nothing: its rows weren't all read.
+  // A run with another problem than the card history's stop keeps nothing: its rows weren't all read as they should.
   const partial = [];
-  await runAdapter(DIR, { answer: (m, url) => (url.pathname === HISTORY ? text(SITE_PAGE, 200, 'text/html') : undefined), extension: { keep: async (v) => { partial.push(v); } } });
+  const usd = csv('3101,Main Account,Market,Buy,2026-06-20T10:00:00Z,0.01,BTC,500.00,USD,50000.00,USD,,,1');
+  const unpriced = await runAdapter(DIR, { answer: (m, url) => (url.pathname === EXPORT ? usd : url.pathname === '/api/v2/ohlc/eurusd/' ? text('oops', 500) : undefined), extension: { keep: async (v) => { partial.push(v); } } });
+  assert.equal(unpriced.result.outcome, 'partial');
   assert.deepEqual(partial, []);
   // Card purchases: a fee with digits below the cent, in the purchase's currency or apart.
   const card = (amount, fee) => ({ type: 'Crypto currency purchase', timestamp: String(Date.parse('2026-11-15T00:00:00Z') / 1000), amount, fee, tradeAccount: 'Main Account' });
@@ -592,4 +687,108 @@ test("each cash balance's tolerance: 0.01 for Bitstamp's truncation, 0.005 for e
   // The opening balance (exact, 0) says none.
   const full = await runAdapter(DIR, { since: undefined, answer: (m, url) => (url.pathname === EXPORT ? rows : url.pathname === HISTORY ? json({ data: [] }) : undefined) });
   assert.equal(full.outputs.balances.find((b) => b.opening).tolerance, undefined);
+});
+
+test("a run cut only by the card history's stop keeps what it counted and the part it reads again; the next reads that part only, then says where the account starts", async () => {
+  const exportOf = (url) => (url.searchParams.get('fromDate') === '2011-08-01' && url.searchParams.get('toDate') === '2026-11-20'
+    ? csv('1,Main Account,Deposit,,2017-03-01T08:00:00Z,100.00,EUR,,,,,,,', '2,Main Account,Market,Buy,2017-03-02T09:00:00Z,0.001,BTC,50.00,EUR,50000,EUR,0.12345,EUR,1', '3,Main Account,Deposit,,2026-11-14T08:00:00Z,30.00,EUR,,,,,,,')
+    : url.searchParams.get('fromDate') === '2026-11-13' ? csv('3,Main Account,Deposit,,2026-11-14T08:00:00Z,30.00,EUR,,,,,,,')
+      : url.searchParams.get('fromDate') === '2011-08-01' && url.searchParams.get('toDate') === '2026-11-12' ? csv('1,Main Account,Deposit,,2017-03-01T08:00:00Z,100.00,EUR,,,,,,,', '2,Main Account,Market,Buy,2017-03-02T09:00:00Z,0.001,BTC,50.00,EUR,50000,EUR,0.12345,EUR,1')
+        : assert.fail(`export ${url.search}`));
+  const cards = [card('100.00 EUR', null, '2017-03-01T08:00:00Z'), card('20.00 EUR', '0.12345 EUR', '2019-05-05T10:00:00Z'), card('10.00 EUR', null, '2026-11-15T10:00:00Z')];
+  const tolerance = (report) => report.outputs.balances.find((b) => b.currency === 'EUR' && !b.positions).tolerance;
+  // The whole history, its card history stopped by Bitstamp's security page.
+  const kept = [];
+  const cut = await runAdapter(DIR, {
+    since: undefined,
+    extension: { keep: async (v) => { kept.push(JSON.parse(JSON.stringify(v))); } },
+    answer: (m, url) => (url.pathname === EXPORT ? exportOf(url) : url.pathname === HISTORY ? security('/security/request-token/', 'security-no-code.html') : undefined),
+  });
+  assert.equal(cut.result.outcome, 'partial');
+  assert.match(cut.result.accounts[0].reason, /\(no card purchases were read\)$/);
+  assert.ok(!cut.outputs.balances.some((b) => b.opening), 'no start while card purchases may come before it');
+  assert.deepEqual(kept, [{ through: '2026-11-19', subcent: { 'bitstamp EUR': 1 }, from: '2011-08-01', resumes: { cards: ['2011-08-01', '2026-11-20'], first: '2017-03-01' } }]);
+  // The next run, from its last export: the export from its since, the part's export for its deposits, the card history from the part's start.
+  const asked = [];
+  const next = await runAdapter(DIR, {
+    since: '2026-11-13',
+    extension: { kept: kept[0], keep: async (v) => { kept.push(JSON.parse(JSON.stringify(v))); } },
+    answer: (m, url) => {
+      if (url.pathname === EXPORT) { asked.push(['export', url.searchParams.get('fromDate'), url.searchParams.get('toDate')]); return exportOf(url); }
+      if (url.pathname === HISTORY) { asked.push(['history', url.searchParams.get('from_date')]); return cardsSite(cards)(url); }
+      return undefined;
+    },
+  });
+  assert.equal(next.result.outcome, 'complete', JSON.stringify(next.result));
+  assert.deepEqual(asked, [['export', '2026-11-13', '2026-11-20'], ['export', '2011-08-01', '2026-11-12'], ['history', null]]);
+  // The 2017 purchase is the export's deposit (delivered by the cut run); the 2019 one is new, its fee's rounding counted once.
+  assert.deepEqual(next.outputs.transactions.map((t) => [t.canonical_id.startsWith('bitstamp_card_') ? 'card' : t.canonical_id, t.date, t.amount]), [['bitstamp_3', '2026-11-14', '30.00'], ['card', '2019-05-05', '19.88'], ['card', '2026-11-15', '10.00']]);
+  assert.equal(next.outputs.investments, undefined, 'the export is read from its since only');
+  assert.equal(tolerance(next), '0.02');
+  assert.deepEqual(next.outputs.balances.filter((b) => b.opening).map((b) => [b.date, b.amount]), [['2017-02-28', '0.00']]);
+  assert.deepEqual(kept[1], { through: '2026-11-19', subcent: { 'bitstamp EUR': 2 }, from: '2011-08-01' });
+  // Not strongly authenticated: the part before 90 days back waits (and the account's start with it); the rest is read.
+  const waits = [];
+  const weak = await runAdapter(DIR, {
+    since: '2026-11-13',
+    extension: { kept: kept[0], keep: async (v) => { waits.push(JSON.parse(JSON.stringify(v))); } },
+    answer: (m, url) => (url.pathname === SCA ? json({ data: { isStronglyAuthenticated: false } }) : url.pathname === EXPORT ? exportOf(url) : url.pathname === HISTORY ? cardsSite(cards)(url) : undefined),
+  });
+  assert.equal(weak.result.outcome, 'partial');
+  assert.equal(weak.result.accounts[0].reason, `${SCA_EXPORT} (card purchases from 2011-08-01 to 2026-11-12 weren't read)`);
+  assert.deepEqual(weak.outputs.transactions.map((t) => t.date), ['2026-11-14', '2026-11-15']);
+  assert.ok(!weak.requests.some((r) => new URL(r.url).searchParams.get('toDate') === '2026-11-12'), "the part's export waits too");
+  assert.deepEqual(waits[0].resumes, { cards: ['2011-08-01', '2026-11-12'], first: '2017-03-01' });
+  assert.ok(!weak.outputs.balances.some((b) => b.opening));
+  // The part's export stopped by the security page: the same.
+  const stopped = await runAdapter(DIR, {
+    since: '2026-11-13',
+    extension: { kept: kept[0], keep: async (v) => { waits.push(JSON.parse(JSON.stringify(v))); } },
+    answer: (m, url) => (url.pathname === EXPORT && url.searchParams.get('toDate') === '2026-11-12' ? check : url.pathname === EXPORT ? exportOf(url) : url.pathname === HISTORY ? cardsSite(cards)(url) : undefined),
+  });
+  assert.equal(stopped.result.outcome, 'partial');
+  assert.match(stopped.result.accounts[0].reason, /^Bitstamp's security check stopped the card history read: .*\(card purchases from 2011-08-01 to 2026-11-12 weren't read\)$/);
+  // A part within the run's own days (an incremental run's window stopped): read again with them, counted once.
+  const recent = await runAdapter(DIR, {
+    since: '2026-11-13',
+    extension: { kept: { through: '2026-11-19', subcent: { 'bitstamp EUR': 5 }, from: '2011-08-01', resumes: { cards: ['2026-11-14', '2026-11-19'] } } },
+    answer: (m, url) => (url.pathname === EXPORT ? exportOf(url) : url.pathname === HISTORY ? json({ data: [card('5.00 EUR', '0.00500 EUR', '2026-11-15T10:00:00Z')] }) : undefined),
+  });
+  assert.equal(recent.result.outcome, 'complete');
+  assert.ok(!recent.requests.some((r) => new URL(r.url).searchParams.get('toDate') === '2026-11-12'), 'no export of earlier days');
+  assert.equal(tolerance(recent), '0.04', "the kept 5 and the purchase's one rounding, its day before the kept one");
+  // What it keeps is checked: a part in another form is none.
+  for (const resumes of [{ cards: ['2026-11-19', '2026-11-14'] }, { cards: 'x' }, null]) {
+    const odd = await runAdapter(DIR, { since: '2026-11-13', extension: { kept: { through: '2026-11-19', subcent: {}, resumes } }, answer: (m, url) => (url.pathname === EXPORT ? exportOf(url) : url.pathname === HISTORY ? json({ data: [] }) : undefined) });
+    assert.equal(odd.result.outcome, 'complete');
+    assert.equal(odd.requests.filter((r) => new URL(r.url).pathname === EXPORT).length, 1);
+  }
+});
+
+test("the tolerance's n counts every rounding of a row's EUR movement on the whole history: 21 EUR trades with 5-decimal fees, a fee booked as its own row", async () => {
+  // 13 buys and 8 sells priced in EUR, each fee with digits below the cent; one fee of whole cents written with 5 decimals.
+  const trades = Array.from({ length: 21 }, (_, i) => {
+    const on = new Date(Date.parse('2018-01-01T10:00:00Z') + i * 40 * 864e5).toISOString();
+    return `${100 + i},Main Account,Market,${i < 13 ? 'Buy' : 'Sell'},${on},0.001,BTC,50.00,EUR,50000,EUR,0.${String(10000 + i * 137).slice(1)}7,EUR,${i}`;
+  });
+  const rows = [
+    '90,Main Account,Deposit,,2017-12-01T10:00:00Z,2000.00,EUR,,,,,,,',
+    ...trades,
+    '200,Main Account,Market,Buy,2020-06-01T10:00:00Z,0.001,BTC,50.00,EUR,50000,EUR,0.50000,EUR,99',
+    // A fee as a row of its own, its amount below the cent.
+    '201,Main Account,Withdrawal,,2020-07-01T10:00:00Z,0.12345,EUR,,,,,,,',
+  ];
+  assert.ok(trades.every((t) => /,0\.\d{5},EUR,/.test(t)));
+  const answer = (m, url) => (url.pathname === EXPORT ? csv(...rows) : url.pathname === HISTORY ? json({ data: [] }) : undefined);
+  const tolerance = (report) => report.outputs.balances.find((b) => b.currency === 'EUR' && !b.positions).tolerance;
+  const kept = [];
+  const report = await runAdapter(DIR, { since: undefined, answer, extension: { keep: async (v) => { kept.push(JSON.parse(JSON.stringify(v))); } } });
+  assert.equal(report.result.outcome, 'complete');
+  // 21 fees and the fee row: 0.01 + 0.005 x 22.
+  assert.equal(tolerance(report), '0.12');
+  assert.deepEqual(kept[0], { through: '2026-11-19', subcent: { 'bitstamp EUR': 22 }, from: '2011-08-01' });
+  assert.ok(!report.logs.some((l) => /tolerance counts the rows since/.test(l)));
+  // The whole history read again, with a count kept from an incremental run (3 of its rows): counted afresh, not added.
+  const again = await runAdapter(DIR, { since: undefined, answer, extension: { kept: { through: '2026-11-19', subcent: { 'bitstamp EUR': 3 }, from: '2026-10-01' } } });
+  assert.equal(tolerance(again), '0.12');
 });

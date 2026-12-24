@@ -38,23 +38,8 @@
     },
     {
       "method": "GET",
-      "url": "https://www.bitstamp.net/api-internal/users/me/history-transactions/?limit=1000&type=all&from_date=2026-08-23&to_date=2026-11-20&currency=all&tradeAccount=all&sort_by=datetime&sort=desc",
-      "file": "history-empty.json"
-    },
-    {
-      "method": "GET",
-      "url": "https://www.bitstamp.net/api-internal/users/me/history-transactions/?limit=1000&type=all&from_date=2026-05-25&to_date=2026-08-22&currency=all&tradeAccount=all&sort_by=datetime&sort=desc",
-      "file": "history-none.json"
-    },
-    {
-      "method": "GET",
-      "url": "https://www.bitstamp.net/api-internal/users/me/history-transactions/?limit=1000&type=all&from_date=2026-02-24&to_date=2026-05-24&currency=all&tradeAccount=all&sort_by=datetime&sort=desc",
-      "file": "history-empty.json"
-    },
-    {
-      "method": "GET",
-      "url": "https://www.bitstamp.net/api-internal/users/me/history-transactions/?limit=1000&type=all&from_date=2026-01-01&to_date=2026-02-23&currency=all&tradeAccount=all&sort_by=datetime&sort=desc",
-      "file": "history-4.json"
+      "url": "https://www.bitstamp.net/api-internal/users/me/history-transactions/?limit=1000&type=all&currency=all&tradeAccount=all&sort_by=datetime&sort=asc",
+      "file": "history.json"
     },
     {
       "method": "GET",

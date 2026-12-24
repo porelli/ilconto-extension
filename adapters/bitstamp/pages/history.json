@@ -1,4 +1,5 @@
 { "data": [
-  { "color": "green", "type": "Crypto currency purchase", "datetime": "Feb. 1, 2026, 08:00", "timestamp": "1769932800", "amount": "200.00 EUR", "value": null, "exchangeRate": null, "fee": "4.00 EUR", "tradeAccount": "Main Account", "txid": null },
-  { "color": "red", "type": "Buy", "datetime": "Jan. 20, 2026, 08:00", "timestamp": "1768896000", "amount": "0.00100000 BTC", "value": "50.00 EUR", "exchangeRate": "50000.00 EUR", "fee": "0.25 EUR", "tradeAccount": "Main Account", "txid": null }
+  { "color": "green", "type": "Crypto currency purchase", "datetime": "Jun. 2, 2025, 08:00", "timestamp": "1748851200", "amount": "75.00 EUR", "value": null, "exchangeRate": null, "fee": "1.50 EUR", "tradeAccount": "Main Account", "txid": null },
+  { "color": "red", "type": "Buy", "datetime": "Jan. 20, 2026, 08:00", "timestamp": "1768896000", "amount": "0.00100000 BTC", "value": "50.00 EUR", "exchangeRate": "50000.00 EUR", "fee": "0.25 EUR", "tradeAccount": "Main Account", "txid": null },
+  { "color": "green", "type": "Crypto currency purchase", "datetime": "Feb. 1, 2026, 08:00", "timestamp": "1769932800", "amount": "200.00 EUR", "value": null, "exchangeRate": null, "fee": "4.00 EUR", "tradeAccount": "Main Account", "txid": null }
 ] }

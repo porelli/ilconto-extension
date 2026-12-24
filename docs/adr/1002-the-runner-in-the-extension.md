@@ -1042,14 +1042,20 @@ no timer and no state: the coordinator's call, the extension adds them until it 
      never holding a token the adapter read (refused in the realm, as an output would be). The
      background holds the last one with the run's report (`kept`), and Export all keeps it on
      the source beside `delivered` once Il Conto took a complete run of it (ADR-1005
-     decision 15), so it says what Il Conto has; "Export everything again" drops it. It stays
-     in the browser: never sent to Il Conto, nor in the run's report to it.
+     decision 15), or a partial one whose adapter kept `resumes`, the part it reads again
+     (ADR-1005 decision 16, 2026-12-24), so it says what Il Conto has; "Export everything
+     again" drops it. It stays in the browser: never sent to Il Conto, nor in the run's report
+     to it.
    A local adapter's code (in the tab) has none of it; Il Conto's harness and apps have none
    either, so an adapter uses it only when present and says what it does without. When Il
    Conto's runtime gives these, the adapters move to its API and this goes.
 42. **Bitstamp (1.2.5) reads its card history two seconds a window** (`ctx.extension.wait`),
    one window at a time; its security page's verify POST isn't declared (no `writes`, no
-   `known_page_writes`) and stays blocked. A window still landing there stops the walk:
+   `known_page_writes`) and stays blocked. Since 1.2.6 (2026-12-24) a read further back than
+   one window is one request with no range (the whole history, oldest first, 1000 rows at
+   most), then windows from its last row's day only when it gave 1000: Bitstamp's security
+   page budgets some 40 history requests whatever the pace, and 37 windows were nearly all of
+   it. A window still landing there stops the walk:
    "Bitstamp's security check stopped the card history read: open bitstamp.net's transaction
    history in this tab; it clears by itself; then run again". The run's first request is a
    GET of the Transaction History page (`/account/transactions/`, the export's own page, as a
