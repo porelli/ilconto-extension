@@ -1,6 +1,6 @@
 {
   "name": "ilconto-extension",
-  "version": "1.0.16",
+  "version": "1.0.17",
   "description": "Il Conto browser extension: export your banks, investments and receipts to Il Conto",
   "license": "AGPL-3.0-or-later",
   "private": true,
