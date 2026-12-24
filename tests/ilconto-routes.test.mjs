@@ -88,7 +88,9 @@ describe('the institutions the person has accounts with, from Il Conto\'s releas
     for (const batch of formats.reviewBatches({ outputs: { transactions: expected.outputs.transactions } }, provenance, 'plugin_example_example-bank')) {
       await client.reviewBatch(batch);
     }
-    assert.deepEqual(await asked(), [{ domain: 'bank.example', last_day: null }]);
+    // Each account the rows name, by its id, with no day while it isn't mapped (ADR-1005 decision 15).
+    const ids = [...new Set(expected.outputs.transactions.map((t) => t.account_id))].sort();
+    assert.deepEqual(await asked(), [{ domain: 'bank.example', last_day: null, accounts: ids.map((account_id) => ({ account_id, last_day: null })) }]);
     // By its name, only in its adapter's countries (another country's Example Bank isn't this one).
     assert.deepEqual(await asked(['FR']), []);
   });
@@ -113,6 +115,12 @@ describe('the institutions the person has accounts with, from Il Conto\'s releas
     // Within the rows sent: never after the newest, never before the oldest.
     const days = expected.outputs.transactions.map((t) => t.date).sort();
     assert.ok(found.last_day <= days.at(-1) && found.last_day >= days[0], `${found.last_day} outside ${days[0]}..${days.at(-1)}`);
+    // Each account its own newest day; the institution's day is the earliest of them.
+    for (const account of found.accounts) {
+      const own = expected.outputs.transactions.filter((t) => t.account_id === account.account_id).map((t) => t.date).sort();
+      assert.equal(account.last_day, own.at(-1), JSON.stringify(account));
+    }
+    assert.equal(found.last_day, found.accounts.map((a) => a.last_day).sort()[0], JSON.stringify(found));
   });
 });
 
