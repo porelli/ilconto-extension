@@ -2469,6 +2469,10 @@ test('account by account (lacksBy, accountsIn, newestTakenBy): only an account b
   assert.deepEqual(lacksBy({ a: null, b: 'soon' }, at([])), { behind: false });
   assert.equal(lacksBy(undefined, at([])), undefined);
   assert.equal(lacksBy(delivered, undefined), undefined);
+  // The latest of the accounts' days (an upgraded source's newest row is set against it), null with none.
+  assert.equal(exporter.latestOf(at([['eur', '2025-10-22'], ['usd', '2025-10-23'], ['x', null]])), '2025-10-23');
+  assert.equal(exporter.latestOf(at([['x', null]])), null);
+  assert.equal(exporter.latestOf(at([])), null);
   // Il Conto's accounts at the manifest's institutions, by id: the earlier of two listings, none if either has none.
   const manifest = { institutions: [{ domain: 'bitstamp.net' }, { domain: 'bitstamp.example' }] };
   const got = [
@@ -2529,10 +2533,17 @@ test("Il Conto's accounts each with its own last day: two accounts whose days di
   assert.equal(await run(), undefined);
   accounts = [{ account_id: 'eur', last_day: '2025-10-22' }];
   assert.equal(await run(), undefined);
-  // A source kept before the extension kept days per account: as before, and per account from its next export on.
-  accounts = [{ account_id: 'eur', last_day: '2025-10-22' }, { account_id: 'usd', last_day: '2025-10-23' }];
+  // A source kept before the extension kept days per account: its newest row against the latest of the accounts'
+  // days, like with like (the institution's earliest sent Bitstamp's upgraded source back, 2026-12-24).
+  accounts = [{ account_id: 'eur', last_day: '2025-10-22' }, { account_id: 'usd', last_day: '2025-10-20' }];
   delete source().deliveredBy;
-  assert.equal(await run(), '2025-10-15');
+  assert.equal(await run(), '2025-10-15', 'every account before its newest row: back, from the institution\'s day');
+  delete source().deliveredBy;
+  accounts = [{ account_id: 'eur', last_day: null }];
+  assert.equal(await run(), '2025-10-15', 'none of its days there');
+  delete source().deliveredBy;
+  accounts = [{ account_id: 'eur', last_day: '2025-10-22' }, { account_id: 'usd', last_day: '2025-10-23' }];
+  assert.equal(await run(), '2026-12-14', 'the later account as its newest row: not behind');
   assert.deepEqual(source().deliveredBy, {}, 'it sent nothing: nothing per account yet');
   assert.equal(await run(), '2026-12-14', 'nothing delivered to any account since: nothing lacking');
   // "Export everything again" counts afresh.

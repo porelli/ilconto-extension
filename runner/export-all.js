@@ -223,6 +223,19 @@
   }
 
   /**
+   * The latest of the days Il Conto has of a source's accounts (`accounts`,
+   * accountsIn's), null when it has none of them: what a source that kept no
+   * day per account (its last export from before 1.0.16) set its newest
+   * delivered row against, like with like. The institution's day is the
+   * earliest of them, so Bitstamp's newest row (a USD card purchase, a day
+   * after its EUR account's newest) still took it for a gap (2026-12-24).
+   */
+  function latestOf(accounts) {
+    const days = [...accounts.values()].filter(isDay).sort();
+    return days.length === 0 ? null : days.at(-1);
+  }
+
+  /**
    * What each account Il Conto lists at `manifest`'s institutions has (`got`,
    * `GET /api/v1/import/institutions`' answer): its last day by account id,
    * the earliest when two institutions list one, none when either has none;
@@ -1226,7 +1239,8 @@
         // earliest of its accounts' days went back every run (2026-12-24).
         const { back, newest, accounts } = await ilContoBack(manifest);
         const each = lacksBy(source.deliveredBy, accounts);
-        const goBack = each === undefined ? (lacks(source.delivered, newest) ? back : undefined)
+        const all = accounts === undefined ? newest : latestOf(accounts);
+        const goBack = each === undefined ? (lacks(source.delivered, all) ? back : undefined)
           : each.behind ? (each.newest === null ? null : sinceOf(each.newest)) : undefined;
         since = startFor(since, goBack, source.from);
         result.reading.since = since || null;
@@ -2427,5 +2441,5 @@
     };
   }
 
-  return { SOURCES, UNSENT, CHANGED, UNSENT_CHARS, CAPABILITIES, MAX_ACCOUNTS, siteAccounts, failedAccounts, ranAs, runReport, reviewUrl, storeStartOf, isStore, isClaims, readsAccounts, ROWS, problemsOf, receiptsFor, stepOf, OVERLAP_DAYS, startFor, lacks, lacksBy, accountsIn, newestTaken, newestTakenBy, lastDayOf, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, STOPPED, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
+  return { SOURCES, UNSENT, CHANGED, UNSENT_CHARS, CAPABILITIES, MAX_ACCOUNTS, siteAccounts, failedAccounts, ranAs, runReport, reviewUrl, storeStartOf, isStore, isClaims, readsAccounts, ROWS, problemsOf, receiptsFor, stepOf, OVERLAP_DAYS, startFor, lacks, lacksBy, latestOf, accountsIn, newestTaken, newestTakenBy, lastDayOf, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, STOPPED, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
 });

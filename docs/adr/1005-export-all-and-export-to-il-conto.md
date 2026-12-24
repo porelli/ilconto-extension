@@ -321,7 +321,11 @@ parallel (contract fixed 2026-12-24).
     differ, each holding what was delivered to it, don't send the run back; one genuinely
     behind does (`tests/runner-export.test.mjs`). When either side can't be compared account
     by account (an Il Conto from before `accounts`, a source kept before `deliveredBy`, which
-    starts with its next export to Il Conto), decision 15 applies as first written. An adapter
+    starts with its next export to Il Conto), decision 15 applies as first written, with one
+    change: when Il Conto lists `accounts` but the source kept no `deliveredBy`, its
+    `delivered` (the newest row overall) is set against the latest of the accounts' days, not
+    the institution's earliest, like with like. The operator found Bitstamp's source, last
+    exported by 1.0.15, going back on its first 1.0.16 run for that alone (2026-12-24). An adapter
     that sends one account id for several currencies (Bitstamp's `bitstamp`, its EUR and USD
     cash) is one account here: its delivered day is the newest of any currency's rows, and
     Il Conto's day for that id is the newest of all the accounts it covers, each currency
