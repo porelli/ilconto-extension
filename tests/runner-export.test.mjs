@@ -2589,6 +2589,57 @@ test('what an adapter keeps for its source goes to its next run for Il Conto, ke
   assert.equal('kept' in source(), false, 'a first export that kept nothing drops what was kept');
 });
 
+test("a run partial only because a part of it stopped (its adapter keeps `resumes`) counts as delivered: Export everything again is over, the next run starts from since with the part kept; any other partial, or a failed run, changes nothing", async () => {
+  const bank = 'example.example-bank';
+  const transaction = (account, date) => ({ canonical_id: `t-${account}-${date}`, date, account_id: account, amount: '-1.00', currency: 'CAD', status: 'posted', description: 'Synthetic', institution_name: 'Example Bank', source: 'x' });
+  let end = { outcome: 'partial', kept: { through: '2026-11-23', subcent: { 'bitstamp EUR': 21 }, resumes: { cards: ['2011-08-01', '2017-11-11'] } } };
+  const w = world({
+    ends: { [bank]: (request) => ({ ...reportOf(request.adapter), result: { outcome: end.outcome, accounts: end.outcome === 'partial' ? [{ account_id: 'bitstamp', reason: "Bitstamp's security check stopped the card history read" }] : [], refusals: [], counts: {} }, outputs: { transactions: [transaction('bitstamp', '2026-11-20'), transaction('cash', '2026-11-18')], balances: [] }, ...(end.kept === undefined ? {} : { kept: end.kept }) }) },
+    server: {
+      institutions: async () => [{ domain: 'bank.example', last_day: '2026-11-20', accounts: [{ account_id: 'bitstamp', last_day: '2026-11-20' }, { account_id: 'cash', last_day: '2026-11-18' }] }],
+      reviewBatch: async (batch) => ({ accepted: true, summary: { inserted: batch.records.length }, results: batch.records.map((_, index) => ({ index, status: 'inserted' })), balances: { kept: 0, results: [] }, review_run_id: null, run_id: 'run-c', source_run_id: 'sr-1' }),
+    },
+  });
+  await withSources(w, [bank]);
+  const source = () => w.kept[exporter.SOURCES][0];
+  const run = async () => {
+    w.runs.length = 0;
+    await w.exporter.start({ ilconto: true });
+    await w.exporter.settled();
+    return w.runs.at(-1);
+  };
+  // "Export everything again", cut by the card history's stop (the operator's Bitstamp 1.2.5 run of 2026-12-24).
+  await run();
+  await w.exporter.again(`bundled:${bank}`);
+  assert.equal(source().everything, true);
+  const cut = await run();
+  assert.equal(cut.since, undefined, 'the whole history');
+  assert.equal(w.exporter.state().results[0].status, 'partial');
+  // Delivered as a complete run would be: everything over, what Il Conto took kept, and what the adapter counted with the part to read again.
+  assert.equal('everything' in source(), false);
+  assert.equal(source().last.ilconto, '2026-11-24T10:00:00.000Z');
+  assert.equal(source().delivered, '2026-11-20');
+  assert.deepEqual(source().deliveredBy, { bitstamp: '2026-11-20', cash: '2026-11-18' });
+  assert.deepEqual(source().kept, end.kept);
+  // The next run: from its last export less a week, given the part (it reads only that again), and no SCA for the whole history.
+  end = { outcome: 'complete', kept: { through: '2026-11-23', subcent: { 'bitstamp EUR': 22 } } };
+  const next = await run();
+  assert.equal(next.since, '2026-11-17');
+  assert.deepEqual(next.kept.resumes, { cards: ['2011-08-01', '2017-11-11'] });
+  assert.deepEqual(source().kept, end.kept);
+  // A partial for another reason (no `resumes` kept, or a failed run): nothing of the source changes, as before.
+  await w.exporter.again(`bundled:${bank}`);
+  for (const other of [{ outcome: 'partial', kept: { through: '2026-12-01', subcent: {} } }, { outcome: 'partial', kept: { resumes: null } }, { outcome: 'partial' }, { outcome: 'failed', kept: { resumes: { cards: ['2011-08-01', '2017-11-11'] } } }]) {
+    end = other;
+    assert.equal((await run()).since, undefined, JSON.stringify(other));
+    assert.equal(source().everything, true, JSON.stringify(other));
+    assert.deepEqual(source().kept, undefined);
+  }
+  assert.equal(exporter.delivers('complete', undefined), true);
+  assert.equal(exporter.delivers('partial', { resumes: {} }), true);
+  assert.equal(exporter.delivers('partial', 'resumes'), false);
+});
+
 test("a store's later export: back to its newest purchase in Il Conto only when that is before the receipts it delivered", async () => {
   let known = { receipts: [{ store: 'store.example', id: 'R-1', complete: true, imported_at: '2026-12-01T10:00:00Z', date: '2026-03-02' }] };
   let capabilities = ['import.known.dates'];

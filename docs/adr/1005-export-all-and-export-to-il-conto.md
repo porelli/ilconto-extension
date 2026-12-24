@@ -1,7 +1,7 @@
 # ADR-1005: Export all, Export to Il Conto, Save files
 
 - Status: Proposed
-- Date: 2026-11-24; amended 2026-11-28 (several browsers linked to one Il Conto, below; decisions 6 and 7 by ADR-1041) 2026-12-19 (a run for Il Conto ends once Il Conto took it, Send again, a store's first export, below) and 2026-12-21 (a later export to Il Conto starts from what Il Conto has when that is less, decision 13) and 2026-12-23 (To Il Conto alone by default once connected, decision 14; back past the last export only when Il Conto lacks what it was sent, decision 15)
+- Date: 2026-11-24; amended 2026-11-28 (several browsers linked to one Il Conto, below; decisions 6 and 7 by ADR-1041) 2026-12-19 (a run for Il Conto ends once Il Conto took it, Send again, a store's first export, below) and 2026-12-21 (a later export to Il Conto starts from what Il Conto has when that is less, decision 13) and 2026-12-23 (To Il Conto alone by default once connected, decision 14; back past the last export only when Il Conto lacks what it was sent, decision 15) and 2026-12-24 (account by account, decision 15; a run partial only because a part of it stopped, decision 16)
 - Builds on ADR-1002 (the runner in the extension), Il Conto's ADR-0050 (the OAuth server, the `ilconto-extension` client), ADR-0051 and ADR-0585 (the import API's batches and balances), ADR-0661 (review batches and per-source trust), ADR-0991 (provenance of pushed data), ADR-0952/0953 (`ilconto.receipts` and its import) and ADR-0984 (the grants import); stream X-5 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md`, the bank-adapters design's goals 4 and 5 and Decision 6
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 
@@ -330,6 +330,34 @@ parallel (contract fixed 2026-12-24).
     cash) is one account here: its delivered day is the newest of any currency's rows, and
     Il Conto's day for that id is the newest of all the accounts it covers, each currency
     part's too (Il Conto 36962312c, the pin since).
+
+### Amendment, 2026-12-24: a run partial only because a part of it stopped
+
+The operator's Bitstamp 1.2.5 "Export everything again" read 37 windows of the card history
+and the 38th landed on Bitstamp's security page: the run ended partial, the card purchases
+read back to 2017-11-12 only, everything else read and sent. As only a complete run moved the
+source on (decision 15's `delivered`, ADR-1002 decision 41's `kept`), `everything` stayed:
+every later run read the whole history again, which past 90 days needs Bitstamp's strong
+authentication, and hit the same security page. The operator's decision (2026-12-24).
+
+16. **A run partial only because a part of it stopped counts as delivered.** When a run for Il
+    Conto ends partial and its adapter kept, with what it keeps for the source, `resumes`
+    (what it reads again next run, in its own form: Bitstamp's `resumes.cards`, the days of its
+    card history not read), Export all records it once Il Conto took it as it records a
+    complete run (`delivers` in `runner/export-all.js`): `everything` cleared, `delivered` and
+    `deliveredBy` from what Il Conto took, `last.ilconto` its end, and what the adapter kept
+    (its tolerance's sub-cent counts too) given to the next run. That run starts from its last
+    export less a week, as any later export does, and the adapter reads the stopped part again
+    from where it stopped (its whole range when nothing of it was read), not the whole export.
+    Why the adapter says it, not the extension: only the adapter knows that the rest of its run
+    is whole and which days the part lacks; the outcome's reasons are words for the person, and
+    an `accounts_failed` entry says neither. Any other partial run (no `resumes` kept: a rate
+    missing, an account not read), and a failed one, keep today's behaviour: nothing of the
+    source moves, so its next run reads as this one did. Tested in
+    `tests/runner-export.test.mjs` (a partial with a stopped card history, its next run from
+    since with the part; partials without `resumes` and a failed run changing nothing) and
+    `tests/adapter-bitstamp.test.mjs` (the part read again, counted once, the account's
+    opening balance sent by the run that completes it).
 
 ## Alternatives considered
 

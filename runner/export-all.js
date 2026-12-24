@@ -104,6 +104,16 @@
   const DAY_MS = 86_400_000;
   /** Outcomes after which what the run read goes out. */
   const READ = new Set(['complete', 'partial']);
+
+  /**
+   * Whether a run that ended `status`, its adapter having kept `kept`
+   * (ADR-1002 decision 41), counts as an export of its source once Il Conto
+   * took it (ADR-1005 decision 16): a complete one, and a partial one only
+   * because a part of it stopped, which its adapter says by keeping
+   * `resumes` (what it reads again next run, in its own form). Any other
+   * partial one doesn't: its next run reads as this one did.
+   */
+  const delivers = (status, kept) => status === 'complete' || (status === 'partial' && kept !== null && typeof kept === 'object' && kept.resumes !== undefined && kept.resumes !== null);
   /** What a stopped connection to Il Conto says for every source after it. */
   const STOPS = new Set(['signed_out', 'not_connected', 'permission_missing']);
   /** The destinations, each with its own last export. */
@@ -1334,7 +1344,7 @@
       await forgetUnsent(source.key);
       starts.delete(manifest.id);
       if (took(result.sent)) await used(source.adapter, report.adapter);
-      if (end.status === 'complete') await exported(source.key, 'ilconto', at, result.sent.newest, result.sent.newest_by, report.kept);
+      if (delivers(end.status, report.kept)) await exported(source.key, 'ilconto', at, result.sent.newest, result.sent.newest_by, report.kept);
       return report;
     }
 
@@ -1434,7 +1444,7 @@
       try {
         if (took(result.sent)) await used(held.adapter, held.report.adapter);
         // Its last export to Il Conto: when the run that read it ended, as if it had been sent then.
-        if (end.status === 'complete') await exported(held.key, 'ilconto', held.ended_at, result.sent.newest, result.sent.newest_by, held.report.kept);
+        if (delivers(end.status, held.report.kept)) await exported(held.key, 'ilconto', held.ended_at, result.sent.newest, result.sent.newest_by, held.report.kept);
         await ran(held.key, result);
       } catch {
         // Sent: only its row's dates weren't kept.
@@ -2441,5 +2451,5 @@
     };
   }
 
-  return { SOURCES, UNSENT, CHANGED, UNSENT_CHARS, CAPABILITIES, MAX_ACCOUNTS, siteAccounts, failedAccounts, ranAs, runReport, reviewUrl, storeStartOf, isStore, isClaims, readsAccounts, ROWS, problemsOf, receiptsFor, stepOf, OVERLAP_DAYS, startFor, lacks, lacksBy, latestOf, accountsIn, newestTaken, newestTakenBy, lastDayOf, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, STOPPED, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
+  return { SOURCES, UNSENT, CHANGED, UNSENT_CHARS, CAPABILITIES, delivers, MAX_ACCOUNTS, siteAccounts, failedAccounts, ranAs, runReport, reviewUrl, storeStartOf, isStore, isClaims, readsAccounts, ROWS, problemsOf, receiptsFor, stepOf, OVERLAP_DAYS, startFor, lacks, lacksBy, latestOf, accountsIn, newestTaken, newestTakenBy, lastDayOf, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, STOPPED, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
 });
