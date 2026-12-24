@@ -14,7 +14,7 @@ name: CI
 #   ADR-1002 decision 16 and its amendment of 2026-11-29), kept as artifacts; the
 #   repository's root has no manifest, so no browser loads it;
 # - browsers: the runner in Chromium (Playwright's) and Firefox (the
-#   runner's, over WebDriver BiDi) against the synthetic sites, served
+#   runner's, over WebDriver BiDi), one job each against the synthetic sites, served
 #   locally: Il Conto's examples and recipe conformance cases, the bundled
 #   store adapters (their own hosts' synthetic pages, served locally), the guard
 #   (workers, popups, hosts the extension may not reach, WebRTC and
@@ -117,12 +117,29 @@ jobs:
           node scripts/submission.mjs --base "$BASE" --head "$HEAD" $ai
 
   browsers:
+    # One job per browser (ILCONTO_BROWSERS, tests/browser/browsers.mjs), each
+    # with its own limit: both in one job took 23 to 29 min on GitHub's runners
+    # (slower and more loaded than our build hosts) and the release run of
+    # 1.0.18 (206b605) was cancelled at its 30 min limit with no test failing,
+    # its release lost. Each browser's half takes about half as long, both run at
+    # once, and 45 min each leaves room for a slow runner. Every check that ran
+    # in the one job runs in one of these (each suite loops over the browsers
+    # chosen), and the release (release.yml) still needs both: a matrix job
+    # passes only when each browser's does.
     # Ubuntu 24.04, not ubuntu-latest: since 2026-11-30 that is Ubuntu 26.04, and
     # `playwright-core install --with-deps chromium` (1.58.2) refuses it ("Playwright
     # does not support chromium on ubuntu26.04-x64"), failing every run. Back to
     # ubuntu-latest with a playwright-core that supports it.
+    name: browsers (${{ matrix.browser }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
+    strategy:
+      # One browser's failure doesn't cancel the other's run: both said.
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+    env:
+      ILCONTO_BROWSERS: ${{ matrix.browser }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -134,8 +151,10 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Chromium (Playwright's build, the version playwright-core pins)
+        if: matrix.browser == 'chromium'
         run: npx playwright-core install --with-deps chromium
       - name: Firefox
+        if: matrix.browser == 'firefox'
         run: firefox --version
-      - name: Browser tests (Chromium and Firefox)
+      - name: Browser tests (${{ matrix.browser }})
         run: npm run test:browser
