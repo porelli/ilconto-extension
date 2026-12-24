@@ -10,7 +10,9 @@
 // - "Export everything again" reads everything, the first day aside;
 // - a later one asks Il Conto the last day it has of the bank's accounts
 //   (`GET /api/v1/import/institutions`) and starts a week before it when
-//   that is earlier than a week before its last export.
+//   that is earlier than a week before its last export and than the newest
+//   row its exports delivered (amended 2026-12-23, decision 15: a dormant
+//   account's export starts from its last export).
 
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
@@ -41,12 +43,19 @@ for (const name of BROWSERS) {
 
     test('after a run undone in Il Conto, from a week before the last day Il Conto has of its accounts, not a week before its last export', async () => {
       await action(world, { action: 'export-source-add', adapter: { kind: 'bundled', id: bank.manifest.id }, url: bank.setup.page.url, from: bank.setup.since });
-      // Its first export: from the person's first day (an Il Conto without the route says nothing).
+      // Its first export: from the person's first day (an Il Conto without the route says nothing), its rows taken
+      // into mapped accounts (the newest of Nov 15, synthetic).
       ilconto.institutions = null;
+      ilconto.mapped = true;
       const first = await exportAll(world, { keys: [key(bank)], ilconto: true });
       assert.deepEqual([first.results[0].status, first.results[0].reading.since], ['complete', bank.setup.since]);
       const [exported] = (await action(world, { action: 'export-sources' })).filter((s) => s.key === key(bank));
       assert.ok(exported.last.ilconto, 'it reached Il Conto');
+      // Il Conto has its newest row (a dormant account's): from its last export less a week, not from Il Conto's day.
+      ilconto.institutions = [{ domain: bank.manifest.institutions[0].domain, last_day: '2026-11-15' }];
+      const dormant = await exportAll(world, { keys: [key(bank)], ilconto: true });
+      assert.equal(dormant.results[0].status, 'complete');
+      assert.ok(dormant.results[0].reading.since > '2026-11-08', dormant.results[0].reading.since);
       // That run undone in Il Conto: the bank's accounts there end on Oct 8 (synthetic), long before its last export.
       ilconto.institutions = [{ domain: bank.manifest.institutions[0].domain, last_day: '2026-10-08' }];
       const asked = ilconto.to(INSTITUTIONS).length;
@@ -64,6 +73,7 @@ for (const name of BROWSERS) {
       const usual = await exportAll(world, { keys: [key(bank)], ilconto: true });
       assert.deepEqual([usual.results[0].status, usual.results[0].reading.since], ['complete', bank.setup.since]);
       ilconto.institutions = null;
+      ilconto.mapped = false;
     });
 
     test("a bank added with no first day: its first export starts the day after the last Il Conto has, asked as it runs, never kept", async () => {

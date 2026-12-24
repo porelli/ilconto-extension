@@ -78,6 +78,8 @@ export async function fakeIlConto() {
   let institutions = null;
   /** The person's adapters (`{used, stopped}`), or null: no such routes (an older Il Conto). */
   let mine = null;
+  /** Whether a review batch's records land in mapped accounts (inserted, ADR-1005 decision 15's rows it took), else held for the mapping. */
+  let mapped = false;
   /** Each access token's scope. */
   const scopes = new Map();
   /** The builds: what each request sent, and the scripted model's answers, in order. */
@@ -258,13 +260,13 @@ export async function fakeIlConto() {
         if (value.accounts !== undefined && (value.accounts.length > 1000 || value.accounts.some((a) => typeof a.account_id !== 'string' || typeof a.institution_name !== 'string'))) {
           return json(res, 400, { code: 'invalid_body', field: 'accounts', message: 'bad accounts' });
         }
-        const held = value.records.length;
+        const held = mapped ? 0 : value.records.length;
         const sourceRun = `00000000-0000-4000-8000-${String(requests.length).padStart(12, '0')}`;
         return json(res, 200, {
           accepted: false,
-          summary: { inserted: 0, duplicates: 0, attached: 0, replaced: 0, held, invalid: 0, forbidden: 0, review: 0 },
-          counts: { new: 0, duplicates: 0, refused: 0, unmapped: held, waiting: 0, waiting_because: [] },
-          results: value.records.map((_, index) => ({ index, status: 'held' })),
+          summary: { inserted: value.records.length - held, duplicates: 0, attached: 0, replaced: 0, held, invalid: 0, forbidden: 0, review: 0 },
+          counts: { new: value.records.length - held, duplicates: 0, refused: 0, unmapped: held, waiting: 0, waiting_because: [] },
+          results: value.records.map((_, index) => ({ index, status: mapped ? 'inserted' : 'held' })),
           balances: { kept: value.balances.length, results: value.balances.map((_, index) => ({ index, status: 'kept' })) },
           review_run_id: null,
           run_id: null,
@@ -327,6 +329,10 @@ export async function fakeIlConto() {
     set known(answer) {
       has.receipts = answer.receipts || [];
       has.item_details = answer.item_details || [];
+    },
+    /** Whether review batches' records land in mapped accounts (`inserted`), else held for their mapping (the default). */
+    set mapped(on) {
+      mapped = on === true;
     },
     /** The institutions the person has accounts with (Il Conto's ADR-1352): `[{domain, last_day}]`, or `null` for an Il Conto without the route. */
     set institutions(answer) {
