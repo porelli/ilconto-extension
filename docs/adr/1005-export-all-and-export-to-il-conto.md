@@ -1,7 +1,7 @@
 # ADR-1005: Export all, Export to Il Conto, Save files
 
 - Status: Proposed
-- Date: 2026-11-24; amended 2026-11-28 (several browsers linked to one Il Conto, below; decisions 6 and 7 by ADR-1041) 2026-12-19 (a run for Il Conto ends once Il Conto took it, Send again, a store's first export, below) and 2026-12-21 (a later export to Il Conto starts from what Il Conto has when that is less, decision 13) and 2026-12-23 (To Il Conto alone by default once connected, decision 14; back past the last export only when Il Conto lacks what it was sent, decision 15) and 2026-12-24 (account by account, decision 15; a run partial only because a part of it stopped, decision 16) and 2026-12-25 (a stop lifted by loading a page in the person's tab waits for that page, decision 17)
+- Date: 2026-11-24; amended 2026-11-28 (several browsers linked to one Il Conto, below; decisions 6 and 7 by ADR-1041) 2026-12-19 (a run for Il Conto ends once Il Conto took it, Send again, a store's first export, below) and 2026-12-21 (a later export to Il Conto starts from what Il Conto has when that is less, decision 13) and 2026-12-23 (To Il Conto alone by default once connected, decision 14; back past the last export only when Il Conto lacks what it was sent, decision 15) and 2026-12-24 (account by account, decision 15; a run partial only because a part of it stopped, decision 16) and 2026-12-25 (a stop lifted by loading a page in the person's tab waits for that page, decision 17; a site check before any read too, whatever the destinations, below)
 - Builds on ADR-1002 (the runner in the extension), Il Conto's ADR-0050 (the OAuth server, the `ilconto-extension` client), ADR-0051 and ADR-0585 (the import API's batches and balances), ADR-0661 (review batches and per-source trust), ADR-0991 (provenance of pushed data), ADR-0952/0953 (`ilconto.receipts` and its import) and ADR-0984 (the grants import); stream X-5 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md`, the bank-adapters design's goals 4 and 5 and Decision 6
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 
@@ -407,6 +407,50 @@ read only them: but nothing offered that load, and nothing retried. The designer
     both browsers `tests/browser/open-page.e2e.mjs` (a synthetic bank whose history answers its
     security page until its History page has loaded in the tab: the run stops partial, the line
     offers Open History, pressing it loads the page, and the run completes reading only the gap).
+
+#### Amendment, 2026-12-25 (later): a site check before any read
+
+The operator's live retest of 1.0.20 (Bitstamp 1.2.6), 2026-12-25: on a tab open 1.2 hours on
+Transaction History, the run's own GET of that page and the CSV export answered 200 with
+Imperva's 212-byte script page, while the balances answered. The adapter ended signed out
+(`SITE_CHECK`, no `needs_you`), so the runner waited for a sign-in ("Sign in to Bitstamp in this
+tab ... carries on by itself once you're in"): wrong, the person was signed in, and the adapter's
+words weren't shown. One ordinary load of `/account/transactions/` in the tab cleared it, and the
+waiting run then completed by itself. The designer's call:
+
+- **A stop before any read waits for its page too.** An adapter that a site check stopped before
+  it read anything ends signed out (the runtime's outcomes have none for it), with the same last
+  progress as decision 17 (`needs_you: "page"`, its words, `page`); `pageOf` hears it on a
+  signed-out end as on a partial one, under the same rules for the page. That source waits for
+  the page, never for a sign-in (no sign-in tab is opened; "Export now" waits too), **whatever
+  the destinations**: nothing was read, sent or saved, so nothing delivered is needed for the
+  run after the load to read what this one would have (the source as it was, its since and what
+  it kept). Its line and banner say "<name> stopped before reading anything (1 of 2); nothing
+  was sent. <the adapter's words>. Once <page> loads in its tab, it reads by itself."
+  (`run_waiting_page_none`, six languages), with "Open <page>" as decision 17's. Its try stopped
+  again by the check waits again; one that reads part of it and is cut by a page's stop waits as
+  decision 17 says. Skipped, its tab closed or stopped, it is skipped as a sign-in's wait is
+  ("... so nothing was read", `run_page_none_skipped`, `run_page_none_closed`), not partial: it
+  read nothing. The runner stays generic: it knows only that the adapter named a page of its
+  own hosts; Bitstamp supplies the page and the words.
+- **Bitstamp 1.2.7 stops at the page.** Its first GET of Transaction History already answers the
+  check's script page (Imperva's: its `_Incapsula_Resource` script, or a script with an empty
+  body, never Transaction History's): it stops there, before the balances and the export, with
+  "Bitstamp's site check stopped the read until its Transaction History has loaded in this tab:
+  press Open Transaction History, or open it in this tab, and the export then carries on". A
+  read that answers a page later (the balances, the export) stops the same way; in the card
+  history the site check's stop names the page as the security check's does. Nothing of the
+  check is fetched, run or answered.
+
+Tested in `tests/runner-export.test.mjs` (a signed-out run naming its page waits to files, to
+both and to Il Conto alone, opens no sign-in tab, its load reading as the run would have; a
+second stop waits again; skip, a closed tab and Stop skip it; "Export now" waits; `pageOf` on a
+signed-out end), `tests/adapter-bitstamp.test.mjs` (the check at the page stops before any read,
+its last progress naming Transaction History; at the balances, the export and the card history
+too; Transaction History's own page never taken for it), and in both browsers
+`tests/browser/open-page.e2e.mjs` (the synthetic bank's first get of its History page answers a
+script page until that page has loaded in the tab: the run, to files alone, waits with Open
+History and no sign-in; the person's own load of the page completes it, reading everything).
 
 ## Alternatives considered
 

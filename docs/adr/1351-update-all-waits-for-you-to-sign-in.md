@@ -1,7 +1,7 @@
 # ADR-1351: Update all waits for you to sign in
 
 - Status: Accepted
-- Date: 2026-12-11; amended 2026-12-19 (what the source running is doing, below) and 2026-12-24 (a step-up waits with its own words and Run again, below); a partial run waits for a page of its site to load, ADR-1005 decision 17 (2026-12-25)
+- Date: 2026-12-11; amended 2026-12-19 (what the source running is doing, below) and 2026-12-24 (a step-up waits with its own words and Run again, below); a partial run waits for a page of its site to load, ADR-1005 decision 17 (2026-12-25), and so does a site check before any read, never as a sign-in (2026-12-25, later)
 - The user's request (2026-12-11, through the coordinator): "for most of the sources we need
   to login. If the page doesn't bring me to the right tab and show me what's going on
   (including that it's waiting for me to login) then it won't work". The coordinator's six
@@ -143,3 +143,10 @@ security check). It waits on that tab with the adapter's words and "Open <page>"
 the banner (the banner's `open`, heard as its other buttons); the press loads that page there,
 and the load runs the source again as decision 3's loads do. Skipped or stopped, it ends partial,
 not skipped, as what it read was sent.
+
+Later the same day (the operator's retest of 1.0.20): a run a site check stopped before it read
+anything ends signed out, but its adapter names its page the same way (`needs_you: "page"`). It
+waits for that page, not for a sign-in: this ADR's sign-in words ("Sign in to <name> in this
+tab", `run_waiting_sign_in_here`) were wrong for it, the person being signed in. No sign-in tab
+opens for it, and it waits whatever the destinations, as nothing was read. Skipped or stopped,
+it is skipped, as a sign-in's wait is (ADR-1005 decision 17's later amendment).

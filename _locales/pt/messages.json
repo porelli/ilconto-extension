@@ -5123,6 +5123,12 @@
   "run_page_closed": {
     "message": "A aba dele foi fechada enquanto ele esperava a página carregar, então o resto não foi lido."
   },
+  "run_page_none_closed": {
+    "message": "A aba dele foi fechada enquanto ele esperava a página carregar, então nada foi lido."
+  },
+  "run_page_none_skipped": {
+    "message": "Você o pulou enquanto ele esperava a página carregar, então nada foi lido."
+  },
   "run_page_skipped": {
     "message": "Você o pulou enquanto ele esperava a página carregar, então o resto não foi lido."
   },
@@ -5474,6 +5480,26 @@
   },
   "run_waiting_page": {
     "message": "$name$ parou antes de ler tudo ($position$ de $total$); o que leu já foi enviado. $reason$. Assim que $page$ carregar na aba dele, ele lê o resto sozinho.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "position": {
+        "content": "$2"
+      },
+      "total": {
+        "content": "$3"
+      },
+      "reason": {
+        "content": "$4"
+      },
+      "page": {
+        "content": "$5"
+      }
+    }
+  },
+  "run_waiting_page_none": {
+    "message": "$name$ parou antes de ler qualquer coisa ($position$ de $total$); nada foi enviado. $reason$. Assim que $page$ carregar na aba dele, ele lê sozinho.",
     "placeholders": {
       "name": {
         "content": "$1"

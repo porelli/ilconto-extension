@@ -5123,6 +5123,12 @@
   "run_page_closed": {
     "message": "Sein Tab wurde geschlossen, während es auf das Laden seiner Seite wartete, daher wurde der Rest nicht gelesen."
   },
+  "run_page_none_closed": {
+    "message": "Sein Tab wurde geschlossen, während es auf das Laden seiner Seite wartete, daher wurde nichts gelesen."
+  },
+  "run_page_none_skipped": {
+    "message": "Du hast es übersprungen, während es auf das Laden seiner Seite wartete, daher wurde nichts gelesen."
+  },
   "run_page_skipped": {
     "message": "Du hast es übersprungen, während es auf das Laden seiner Seite wartete, daher wurde der Rest nicht gelesen."
   },
@@ -5474,6 +5480,26 @@
   },
   "run_waiting_page": {
     "message": "$name$ hat angehalten, bevor alles gelesen war ($position$ von $total$); was es gelesen hat, ist gesendet. $reason$. Sobald $page$ in seinem Tab geladen ist, liest es den Rest von selbst.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "position": {
+        "content": "$2"
+      },
+      "total": {
+        "content": "$3"
+      },
+      "reason": {
+        "content": "$4"
+      },
+      "page": {
+        "content": "$5"
+      }
+    }
+  },
+  "run_waiting_page_none": {
+    "message": "$name$ hat angehalten, bevor etwas gelesen war ($position$ von $total$); nichts wurde gesendet. $reason$. Sobald $page$ in seinem Tab geladen ist, liest es von selbst.",
     "placeholders": {
       "name": {
         "content": "$1"

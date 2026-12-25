@@ -1801,6 +1801,95 @@ test("a run partial for want of a page of its site (its last progress `needs_you
   assert.equal(result().status, 'complete');
 });
 
+test("a site check that stopped a run before it read (signed out, its last progress `needs_you: page`) waits for that page whatever the destinations, never asking to sign in; its load runs it again as the run would have gone", async () => {
+  const bank = 'example.example-bank';
+  const key = `bundled:${bank}`;
+  const SAID = "Example Bank's site check stopped the read until its History page has loaded in this tab: press Open History, and the export then carries on.";
+  const PAGE = { url: 'https://bank.example/history', title: 'History' };
+  let ends = ['check', 'complete'];
+  const w = world({
+    ends: {
+      [bank]: (request) => {
+        const end = ends.shift();
+        const check = end === 'check';
+        return {
+          ...reportOf(request.adapter, check ? 'signed_out' : 'complete'),
+          ...(check ? { result: { outcome: 'signed_out', reason: SAID, accounts: [], refusals: [], counts: {} } } : {}),
+          progress: [{ message: 'Its History page' }, ...(check ? [{ message: SAID, needs_you: 'page', page: PAGE }] : [])],
+          own_tab: 7,
+        };
+      },
+    },
+  });
+  await withSources(w, [bank]);
+  w.env.tabs = async () => [{ id: 7, url: 'https://bank.example/history' }];
+  const source = () => w.kept[exporter.SOURCES][0];
+  const result = () => w.exporter.state().results[0];
+  const words = `Example Bank stopped before reading anything (1 of 1); nothing was sent. ${SAID.slice(0, -1)}. Once History loads in its tab, it reads by itself.`;
+  // To files, to Il Conto and files, to Il Conto alone: nothing was read or delivered, so it waits all the same.
+  for (const destinations of [{ files: true }, { ilconto: true, files: true }, { ilconto: true }]) {
+    ends = ['check', 'complete'];
+    const runs = w.runs.length;
+    await w.exporter.start(destinations);
+    await until(() => result().waiting === true);
+    assert.deepEqual([result().status, result().reason, result().step_up, result().page, result().tab_id, en(result().detail)], ['waiting', null, false, 'History', 7, words], JSON.stringify(destinations));
+    assert.deepEqual(w.banners.at(-1), [7, words, 'Open History']);
+    // Never a sign-in: no tab opened for one, no "Sign in" words, nothing loaded until the press.
+    assert.deepEqual([w.signIns, w.runs.length - runs], [[], 1]);
+    assert.doesNotMatch(en(result().detail), /sign in/i);
+    await w.exporter.openPage(key);
+    assert.deepEqual(w.opened.at(-1), [7, 'https://bank.example/history']);
+    assert.equal(w.runs.length - runs, 1, 'the press loads the page; its load runs it');
+    w.exporter.tabLoaded(7, 'https://bank.example/history');
+    await w.exporter.settled();
+    // Run again as the stopped run would have gone: from the same day, given what it was given.
+    assert.deepEqual([w.runs.at(-1).tabId, w.runs.at(-1).since, w.runs.at(-1).kept], [7, w.runs.at(-2).since, w.runs.at(-2).kept]);
+    assert.deepEqual([result().status, result().waiting, result().page], ['complete', false, null]);
+    assert.deepEqual(w.banners.at(-1), [7, null]);
+  }
+  assert.ok(source().last.ilconto, 'what its run after the load read reached Il Conto');
+  // Stopped again by the check on its try: it waits on, with the same words.
+  ends = ['check', 'check', 'complete'];
+  await w.exporter.start({ ilconto: true });
+  await until(() => result().waiting === true);
+  w.exporter.tabLoaded(7, 'https://bank.example/history');
+  await until(() => w.runs.length >= 2 && result().waiting === true && ends.length === 1);
+  assert.deepEqual([result().status, result().page, en(result().detail)], ['waiting', 'History', words]);
+  w.exporter.tabLoaded(7, 'https://bank.example/history');
+  await w.exporter.settled();
+  assert.equal(result().status, 'complete');
+  // Skipped, or its tab closed: skipped, nothing read, said so in its own words, never as a sign-in's.
+  ends = ['check'];
+  await w.exporter.start({ files: true });
+  await until(() => result().waiting === true);
+  await w.exporter.skip(key);
+  await w.exporter.settled();
+  assert.deepEqual([result().status, result().waiting, result().page, result().tab_id], ['skipped', false, null, null]);
+  assert.match(en(result().detail), /^You skipped it while it waited for its page to load, so nothing was read\./);
+  ends = ['check'];
+  await w.exporter.start({ ilconto: true });
+  await until(() => result().waiting === true);
+  await w.exporter.tabClosed(7);
+  await w.exporter.settled();
+  assert.equal(result().status, 'skipped');
+  assert.match(en(result().detail), /^Its tab was closed while it waited for its page to load, so nothing was read\./);
+  // "Export now" on its tab: it waits there too.
+  ends = ['check', 'complete'];
+  await w.exporter.start({ here: { tabId: 7, url: 'https://bank.example/history', adapter: { kind: 'bundled', id: bank } }, files: true });
+  await until(() => result().waiting === true);
+  assert.deepEqual([result().page, result().tab_id], ['History', 7]);
+  w.exporter.tabLoaded(7, 'https://bank.example/history');
+  await w.exporter.settled();
+  assert.equal(result().status, 'complete');
+  // Stopped meanwhile by Stop: skipped, as a sign-in's wait is.
+  ends = ['check'];
+  await w.exporter.start({ files: true });
+  await until(() => result().waiting === true);
+  w.exporter.stop();
+  await w.exporter.settled();
+  assert.equal(result().status, 'skipped');
+});
+
 test('the page a partial run names to load (pageOf): an https page of its own hosts, with its name and words, as its last progress; anything else none', () => {
   const allowed = (host) => host === 'bank.example';
   const SAID = 'Press Open History';
@@ -1821,9 +1910,10 @@ test('the page a partial run names to load (pageOf): an https page of its own ho
     null,
   ]) assert.equal(of(page), null, JSON.stringify(page));
   assert.equal(of({ url: 'https://bank.example/history', title: 'History' }, { message: ' ' }), null, 'no words of what to do');
-  // Only a partial run's last progress.
+  // Only a partial run's last progress, or a signed-out one's (a site check before it read).
   const page = { url: 'https://bank.example/history', title: 'History' };
-  assert.equal(exporter.pageOf({ result: { outcome: 'complete' }, progress: [{ message: SAID, needs_you: 'page', page }] }, allowed), null);
+  assert.deepEqual(exporter.pageOf({ result: { outcome: 'signed_out' }, progress: [{ message: SAID, needs_you: 'page', page }] }, allowed), { ...page, reason: SAID });
+  for (const outcome of ['complete', 'failed', 'site_changed']) assert.equal(exporter.pageOf({ result: { outcome }, progress: [{ message: SAID, needs_you: 'page', page }] }, allowed), null, outcome);
   assert.equal(exporter.pageOf({ result: { outcome: 'partial' }, progress: [{ message: SAID, needs_you: 'page', page }, { message: 'after' }] }, allowed), null);
   assert.equal(exporter.pageOf({ result: { outcome: 'partial' }, progress: [{ message: SAID, needs_you: 'step_up', page }] }, allowed), null);
   for (const r of [{ result: { outcome: 'partial' } }, { result: null }, undefined]) assert.equal(exporter.pageOf(r, allowed), null);

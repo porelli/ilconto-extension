@@ -5123,6 +5123,12 @@
   "run_page_closed": {
     "message": "Su pestaña se cerró mientras esperaba a que se cargara su página, así que el resto no se leyó."
   },
+  "run_page_none_closed": {
+    "message": "Su pestaña se cerró mientras esperaba a que se cargara su página, así que no se leyó nada."
+  },
+  "run_page_none_skipped": {
+    "message": "Lo omitiste mientras esperaba a que se cargara su página, así que no se leyó nada."
+  },
   "run_page_skipped": {
     "message": "Lo omitiste mientras esperaba a que se cargara su página, así que el resto no se leyó."
   },
@@ -5474,6 +5480,26 @@
   },
   "run_waiting_page": {
     "message": "$name$ se detuvo antes de leerlo todo ($position$ de $total$); lo que leyó ya se envió. $reason$. En cuanto $page$ se cargue en su pestaña, lee el resto por sí solo.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "position": {
+        "content": "$2"
+      },
+      "total": {
+        "content": "$3"
+      },
+      "reason": {
+        "content": "$4"
+      },
+      "page": {
+        "content": "$5"
+      }
+    }
+  },
+  "run_waiting_page_none": {
+    "message": "$name$ se detuvo antes de leer nada ($position$ de $total$); no se envió nada. $reason$. En cuanto $page$ se cargue en su pestaña, lee por sí solo.",
     "placeholders": {
       "name": {
         "content": "$1"

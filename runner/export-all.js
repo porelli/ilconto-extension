@@ -548,20 +548,25 @@
   const PAGE = 'page';
   /** The most of that page's name its button shows ("Open Transaction History"). */
   const PAGE_TITLE_CHARS = 60;
+  /** The ends a page to load is heard on: a partial run, and one a site check stopped before it read (signed out). */
+  const PAGE_ENDS = new Set(['partial', 'signed_out']);
 
   /**
-   * The page an adapter's partial run `report` asks to have loaded in the
-   * person's tab before it can read the rest, as its last progress says it
-   * (`needs_you: 'page'`, its `message` what to do, and `page`: `{url,
-   * title}`): Bitstamp's card history answers its security page until its
-   * Transaction History has loaded in the tab with its own scripts (the
-   * operator's finding of 2026-12-25). `{url, title, reason}`, only for an
-   * https page on the adapter's own hosts (`allowed(hostname)`, its
-   * manifest's), with no credentials in it, a name of at most
-   * PAGE_TITLE_CHARS and words of what to do; null for any other end.
+   * The page an adapter's run `report` asks to have loaded in the person's
+   * tab before it can read the rest (a partial run), or anything (a site
+   * check that stopped it before it read: signed out, as the runtime's
+   * outcomes have none for it), as its last progress says it (`needs_you:
+   * 'page'`, its `message` what to do, and `page`: `{url, title}`):
+   * Bitstamp's card history answers its security page, and its site check
+   * a script page, until its Transaction History has loaded in the tab with
+   * its own scripts (the operator's findings of 2026-12-25). `{url, title,
+   * reason}`, only for an https page on the adapter's own hosts
+   * (`allowed(hostname)`, its manifest's), with no credentials in it, a
+   * name of at most PAGE_TITLE_CHARS and words of what to do; null for any
+   * other end.
    */
   function pageOf(report, allowed) {
-    if (!report || !report.result || report.result.outcome !== 'partial' || !Array.isArray(report.progress)) return null;
+    if (!report || !report.result || !PAGE_ENDS.has(report.result.outcome) || !Array.isArray(report.progress)) return null;
     const last = report.progress[report.progress.length - 1];
     if (!last || last.needs_you !== PAGE || !last.page || typeof last.page !== 'object') return null;
     const title = typeof last.page.title === 'string' ? last.page.title.trim() : '';
@@ -1965,8 +1970,14 @@
     let waiting = [];
     /** The person's tab each source's last run started from (its copy's, or their own), by key; null for a tab the run opened. */
     const ranFrom = new Map();
-    /** Why a source waiting for a page no longer waits, in its own words, by a sign-in's. */
-    const PAGE_SAID = { run_skipped_by_you: 'run_page_skipped', run_sign_in_closed: 'run_page_closed' };
+    /**
+     * Why a source waiting for a page no longer waits, in its own words, by a sign-in's: after a
+     * partial run (the rest not read), or after a site check stopped it before it read (nothing read).
+     */
+    const PAGE_SAID = {
+      partial: { run_skipped_by_you: 'run_page_skipped', run_sign_in_closed: 'run_page_closed' },
+      signed_out: { run_skipped_by_you: 'run_page_none_skipped', run_sign_in_closed: 'run_page_none_closed' },
+    };
     /** Wakes the export while it waits for a sign-in, a skip or a stop. */
     let wake = () => {};
     const resultOf = (key) => state.results.find((r) => r.key === key);
@@ -1980,8 +1991,9 @@
       const result = resultOf(key);
       const w = waiting.find((x) => x.source.key === key);
       const at = { name: result.name, position: state.results.indexOf(result) + 1, total: state.results.length };
-      // A page to load: the adapter's own words of what to do, its page's button, and that it carries on once it loads.
-      if (w !== undefined && w.page) return I18n.coded('run_waiting_page', { ...at, reason: w.page.reason.replace(/[.\s]+$/, ''), page: w.page.title });
+      // A page to load: the adapter's own words of what to do, its page's button, and that it carries on once it loads
+      // (reading the rest after a partial run; everything after a site check that stopped it before it read).
+      if (w !== undefined && w.page) return I18n.coded(w.ended.status === 'partial' ? 'run_waiting_page' : 'run_waiting_page_none', { ...at, reason: w.page.reason.replace(/[.\s]+$/, ''), page: w.page.title });
       // A step-up: the adapter's own words of what to do, and Run again (the site's dialog loads no page).
       if (w !== undefined && w.stepUp) return I18n.coded('run_waiting_step_up', { ...at, reason: w.stepUp.replace(/[.\s]+$/, '') });
       return I18n.coded(w !== undefined && w.own ? 'run_waiting_sign_in_here' : 'run_waiting_sign_in', at);
@@ -2021,21 +2033,26 @@
     }
 
     /**
-     * The page source `source`'s partial run `report` (its line `result`)
-     * asks to have loaded in the person's tab (pageOf), when it waits for
-     * it: only a run Il Conto alone took, counted as delivered (ADR-1005
-     * decision 16), so the run after the load reads only what it missed;
-     * else null, and it ends partial as before.
+     * The page source `source`'s run `report` (its line `result`) asks to
+     * have loaded in the person's tab (pageOf), when it waits for it: a
+     * partial run only when Il Conto alone took it, counted as delivered
+     * (ADR-1005 decision 16), so the run after the load reads only what it
+     * missed, else null and it ends partial as before; a run a site check
+     * stopped before it read (signed out) whatever the destinations, as
+     * nothing was read or sent: the run after the load reads what this one
+     * would have (ADR-1005 decision 17, amended 2026-12-25).
      */
     async function pageToOpen(source, result, report) {
-      if (result.status !== 'partial' || !state.destinations.ilconto || state.destinations.files || !result.sent || !delivers('partial', report && report.kept)) return null;
+      const partial = result.status === 'partial' && state.destinations.ilconto && !state.destinations.files && result.sent && delivers('partial', report && report.kept);
+      if (!partial && result.status !== 'signed_out') return null;
       const manifest = await manifestOf(source.adapter);
       return manifest === null ? null : pageOf(report, (host) => env.runtime.hostAllowed(manifest.hosts, host));
     }
 
     /**
-     * Source `source`'s run ended partial, sent, and its adapter names `page`
-     * to load in the person's tab before it reads the rest (pageToOpen): it
+     * Source `source`'s run ended partial, sent (or a site check stopped it
+     * before it read), and its adapter names `page` to load in the person's
+     * tab before it reads the rest, or anything (pageToOpen): it
      * waits, on that tab (its own, or the one its run copied), until the
      * person presses "Open <page>" there or in its line (`openPage`), or
      * loads a page of its hosts in it themselves; that load runs it again
@@ -2056,8 +2073,9 @@
      * Waiting source `w` is done waiting (`said`: why it was skipped, with
      * what its signed-out run said, else its run read): its banner gone,
      * the next to the front when it was first, unless all stop (`front`
-     * false). One waiting for a page ends as its run did (partial, its
-     * part sent), with why it no longer waits.
+     * false). One waiting for a page after a partial run ends as that run
+     * did (partial, its part sent), with why it no longer waits; one a
+     * site check stopped before it read is skipped, as a sign-in's is.
      */
     async function doneWaiting(w, said, front = true) {
       const first = waiting[0] === w;
@@ -2071,9 +2089,11 @@
       result.page = null;
       if (said !== undefined) {
         // One waiting for a page: why in its own words (a skip or a closed tab, not while it waited for a sign-in).
-        const why = (w.page && PAGE_SAID[said]) || said;
+        const why = (w.page && PAGE_SAID[w.ended.status] && PAGE_SAID[w.ended.status][said]) || said;
         const detail = w.ended.detail ? I18n.list([I18n.coded(why), w.ended.detail]) : I18n.coded(why);
-        Object.assign(result, { status: w.page ? w.ended.status : 'skipped', reason: w.page ? w.ended.reason : null, detail, tab_id: null });
+        // After a partial run it ends as that run did (its part sent); stopped before it read, skipped as a sign-in's is.
+        const partial = Boolean(w.page) && w.ended.status === 'partial';
+        Object.assign(result, { status: partial ? w.ended.status : 'skipped', reason: partial ? w.ended.reason : null, detail, tab_id: null });
         await ran(w.source.key, w.ended);
       }
       if (w.tabId !== null) await env.banner(w.tabId, null).catch(() => {});
@@ -2084,12 +2104,13 @@
     async function runOne(source, destinations, stop) {
       const report = await exportSource(source, destinations, stop);
       const result = resultOf(source.key);
-      if (result.status === 'signed_out' && source.tabId === undefined && !state.stopped) {
+      // Partial, or stopped before it read, until a page of its site loads in the person's tab: it waits
+      // for that load ("Export now" too, on its tab), never asking to sign in.
+      const page = state.stopped ? null : await pageToOpen(source, result, report);
+      if (page === null && result.status === 'signed_out' && source.tabId === undefined && !state.stopped) {
         await askSignIn(source, result, report);
         return;
       }
-      // Partial until a page of its site loads in the person's tab: it waits for that load ("Export now" too, on its tab).
-      const page = state.stopped ? null : await pageToOpen(source, result, report);
       if (page !== null) {
         await askPage(source, result, report, page);
         return;
@@ -2115,7 +2136,7 @@
       const before = unreported.get(w.source.key);
       /** A try that ran nothing of its own (its tab had left its page, or closed): the report is still the signed-out try's. */
       const keepReport = () => (before === undefined ? unreported.delete(w.source.key) : unreported.set(w.source.key, before));
-      // After a page's wait, the source as its partial run left it (delivered, with the part to read again), not as the export began.
+      // After a page's wait, the source as its runs left it (a partial one delivered, with the part to read again), not as the export began.
       const stored = w.page ? (await kept()).find((s) => s.key === w.source.key) : undefined;
       const report = await exportSource({ ...(stored || w.source), tabId: w.tabId, behind: true }, destinations, stop);
       w.trying = false;
@@ -2137,10 +2158,11 @@
         return;
       }
       if (result.status === 'signed_out' && !state.stopped) {
-        // Asked again: a step-up still, or now a sign-in (its words and banner follow).
-        w.stepUp = stepUpOf(report);
-        w.page = null;
-        Object.assign(result, { status: 'waiting', reason: waitReason(w), detail: waitingWords(w.source.key), tab_id: w.tabId, step_up: Boolean(w.stepUp), page: null });
+        // Asked again: its page still (a site check before it read), a step-up, or now a sign-in (its words and banner follow).
+        const page = w.skipped !== undefined ? null : await pageToOpen(w.source, result, report);
+        w.page = page;
+        w.stepUp = page === null ? stepUpOf(report) : null;
+        Object.assign(result, { status: 'waiting', reason: waitReason(w), detail: waitingWords(w.source.key), tab_id: w.tabId, step_up: Boolean(w.stepUp), page: page === null ? null : page.title });
         if (waiting[0] === w) await bannerOf(w);
         return;
       }

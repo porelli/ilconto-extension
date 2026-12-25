@@ -5123,6 +5123,12 @@
   "run_page_closed": {
     "message": "Son onglet a été fermé pendant qu'il attendait le chargement de sa page, donc le reste n'a pas été lu."
   },
+  "run_page_none_closed": {
+    "message": "Son onglet a été fermé pendant qu'il attendait le chargement de sa page, donc rien n'a été lu."
+  },
+  "run_page_none_skipped": {
+    "message": "Vous l'avez ignoré pendant qu'il attendait le chargement de sa page, donc rien n'a été lu."
+  },
   "run_page_skipped": {
     "message": "Vous l'avez ignoré pendant qu'il attendait le chargement de sa page, donc le reste n'a pas été lu."
   },
@@ -5474,6 +5480,26 @@
   },
   "run_waiting_page": {
     "message": "$name$ s'est arrêté avant de tout lire ($position$ sur $total$) ; ce qu'il a lu est envoyé. $reason$. Dès que $page$ se charge dans son onglet, il lit le reste tout seul.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "position": {
+        "content": "$2"
+      },
+      "total": {
+        "content": "$3"
+      },
+      "reason": {
+        "content": "$4"
+      },
+      "page": {
+        "content": "$5"
+      }
+    }
+  },
+  "run_waiting_page_none": {
+    "message": "$name$ s'est arrêté avant de rien lire ($position$ sur $total$) ; rien n'a été envoyé. $reason$. Dès que $page$ se charge dans son onglet, il lit tout seul.",
     "placeholders": {
       "name": {
         "content": "$1"
