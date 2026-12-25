@@ -1056,8 +1056,9 @@ no timer and no state: the coordinator's call, the extension adds them until it 
    most), then windows from its last row's day only when it gave 1000: Bitstamp's security
    page budgets some 40 history requests whatever the pace, and 37 windows were nearly all of
    it. A window still landing there stops the walk:
-   "Bitstamp's security check stopped the card history read: open bitstamp.net's transaction
-   history in this tab; it clears by itself; then run again". The run's first request is a
+   "Bitstamp's security check holds back the card history until its Transaction History has
+   loaded in this tab: press Open Transaction History, or open it in this tab, and the export
+   then carries on" (reworded 2026-12-25, ADR-1005 decision 17). The run's first request is a
    GET of the Transaction History page (`/account/transactions/`, the export's own page, as a
    browser asks for it; the tab is still never navigated, 32), then Bitstamp's strong
    authentication status when it reads more than 90 days back, then the reads. A page where
