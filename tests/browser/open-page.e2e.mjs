@@ -63,6 +63,9 @@ for (const name of BROWSERS) {
         }
         return { status: 404, type: 'text/plain', body: Buffer.from('not found') };
       });
+      // A page of its site first, as the person's browser has (the other export suites sign in first): the
+      // background is up before the connection starts (Firefox's lost a connection asked for at once).
+      await world.browser.closeTab(await world.browser.open(HOME));
       await connect(world, ilconto);
     });
     after(async () => {
