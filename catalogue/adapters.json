@@ -1362,6 +1362,17 @@
       },
       "changes": [
         {
+          "version": "1.2.8",
+          "summary": {
+            "en": "While it waits for Transaction History to load, Bitstamp's message now says once that the export carries on, instead of twice.",
+            "fr": "Pendant qu'il attend le chargement de l'« Historique des transactions », le message de Bitstamp ne dit plus qu'une fois que l'export continue, au lieu de deux.",
+            "it": "Mentre aspetta che la «Cronologia delle transazioni» si carichi, il messaggio di Bitstamp dice ora una sola volta che l'esportazione prosegue, invece di due.",
+            "de": "Während auf das Laden des Transaktionsverlaufs gewartet wird, sagt die Meldung von Bitstamp nur noch einmal statt zweimal, dass der Export weiterläuft.",
+            "es": "Mientras espera a que se cargue el Historial de transacciones, el mensaje de Bitstamp dice ahora una sola vez que la exportación continúa, en lugar de dos.",
+            "pt": "Enquanto espera que o Histórico de transações carregue, a mensagem da Bitstamp diz agora só uma vez que a exportação continua, em vez de duas."
+          }
+        },
+        {
           "version": "1.2.7",
           "summary": {
             "en": "When Bitstamp's security check holds back the card history until its Transaction History has loaded in your tab (as it does after a fresh sign-in), the run says so and the extension offers Open Transaction History: press it, or open that page in the tab yourself, and the export carries on by itself, reading only the days it missed. When Bitstamp's site check answers instead of its pages (as on a tab left open for hours), the run stops before reading anything and waits the same way, whether it sends to Il Conto or saves files, never asking you to sign in. Bitstamp's request to confirm it's you no longer says to run it again twice.",
