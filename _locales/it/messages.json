@@ -5120,6 +5120,12 @@
       }
     }
   },
+  "run_page_closed": {
+    "message": "La sua scheda è stata chiusa mentre aspettava che la sua pagina si caricasse, quindi il resto non è stato letto."
+  },
+  "run_page_skipped": {
+    "message": "L'hai saltato mentre aspettava che la sua pagina si caricasse, quindi il resto non è stato letto."
+  },
   "run_seconds_left_one": {
     "message": "$n$ secondo rimasto",
     "placeholders": {
@@ -5463,6 +5469,26 @@
     "placeholders": {
       "name": {
         "content": "$1"
+      }
+    }
+  },
+  "run_waiting_page": {
+    "message": "$name$ si è fermato prima di leggere tutto ($position$ di $total$); ciò che ha letto è stato inviato. $reason$. Appena $page$ si carica nella sua scheda, legge il resto da solo.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "position": {
+        "content": "$2"
+      },
+      "total": {
+        "content": "$3"
+      },
+      "reason": {
+        "content": "$4"
+      },
+      "page": {
+        "content": "$5"
       }
     }
   },
@@ -6237,6 +6263,9 @@
   "sources_live_next": {
     "message": "In coda"
   },
+  "sources_live_page": {
+    "message": "In attesa che tu apra una pagina"
+  },
   "sources_live_sign_in": {
     "message": "Aspetta che tu acceda"
   },
@@ -6265,6 +6294,25 @@
   },
   "sources_open_inbox": {
     "message": "Apri la tua casella In arrivo"
+  },
+  "sources_open_page": {
+    "message": "Apri $page$",
+    "placeholders": {
+      "page": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_open_page_label": {
+    "message": "Apri $page$ nella scheda di $name$",
+    "placeholders": {
+      "page": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
   },
   "sources_permission": {
     "message": "l’estensione ha bisogno del tuo permesso per raggiungere $origin$",

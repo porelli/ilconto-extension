@@ -608,7 +608,9 @@
       // A source waiting for the person to sign in (ADR-1351): its tab, in front, with its banner in the browser's language.
       signInTab: env.signInTab,
       front: env.front,
-      banner: (tabId, said, retry = false) => env.banner(tabId, said === null ? null : bannerWords(said, retry)),
+      banner: (tabId, said, retry = false, page = null) => env.banner(tabId, said === null ? null : bannerWords(said, retry, page)),
+      // A source waiting for a page of its site (its adapter's, on its hosts): that page in its tab, at the person's press.
+      openIn: (tabId, url) => api.tabs.update(tabId, { url, active: true }),
       // The person's open tabs, for a source's run to copy one on its site.
       tabs: () => api.tabs.query({}),
       sha256: (text) => env.sha256(new TextEncoder().encode(text)),
@@ -619,10 +621,10 @@
       // An export started or ended, wherever it was started: every open page follows it (runner/live-line.js).
       changed: (said) => api.storage.session.set({ [root.IlContoExport.CHANGED]: said }),
     });
-    /** The sign-in banner's words for line `said` (coded), with "Run again" for a step-up's wait (`retry`). */
-    function bannerWords(said, retry) {
+    /** The sign-in banner's words for line `said` (coded), with "Run again" for a step-up's wait (`retry`), "Open <page>" for a page's (`page`, its name). */
+    function bannerWords(said, retry, page) {
       const t = root.IlContoI18n.words();
-      return { lang: t.langOf('run_waiting_sign_in'), label: t('signin_banner_label'), text: t.word(said), ...(retry ? { retry: t('sources_run_again') } : {}), skip: t('sources_skip_one'), stop: t('sources_stop'), stop_label: t('sources_stop_label') };
+      return { lang: t.langOf('run_waiting_sign_in'), label: t('signin_banner_label'), text: t.word(said), ...(retry ? { retry: t('sources_run_again') } : {}), ...(page ? { open: t('sources_open_page', { page }) } : {}), skip: t('sources_skip_one'), stop: t('sources_stop'), stop_label: t('sources_stop_label') };
     }
     // Building and repairing adapters with the household's AI (ADR-1180): off until the person turns it on.
     env.ai = root.IlContoAi.createAi({ local: api.storage.local, now: env.ms, connected: async () => (await env.server.state()).connected, scopes: () => env.server.scopes() });
@@ -858,9 +860,9 @@
       env.browsing.page(sender.tab.id, String(sender.url), message.entries, message.full === true);
       return undefined;
     });
-    // The sign-in banner's "Skip this one", "Stop" and a step-up's "Run again" (runner/sign-in-banner.js), from a tab's top frame only: heard only from a waiting source's tab.
+    // The sign-in banner's "Skip this one", "Stop", a step-up's "Run again" and a page's "Open <page>" (runner/sign-in-banner.js), from a tab's top frame only: heard only from a waiting source's tab.
     api.runtime.onMessage.addListener((message, sender) => {
-      if (!message || !['skip', 'stop', 'retry'].includes(message.ilcontoSignIn) || sender.id !== api.runtime.id || !sender.tab || sender.frameId !== 0) return undefined;
+      if (!message || !['skip', 'stop', 'retry', 'open'].includes(message.ilcontoSignIn) || sender.id !== api.runtime.id || !sender.tab || sender.frameId !== 0) return undefined;
       env.exporter.fromBanner(sender.tab.id, message.ilcontoSignIn).catch(() => {});
       return undefined;
     });
@@ -985,6 +987,11 @@
       // A step-up's "Run again" (its site's confirmation loads no page to wake it).
       'export-retry': async (m) => {
         await env.exporter.retry(m.key);
+        return env.exporter.state();
+      },
+      // A page's "Open <page>": the page its adapter named, in the tab the source waits on, at the person's press.
+      'export-open-page': async (m) => {
+        await env.exporter.openPage(m.key);
         return env.exporter.state();
       },
       'export-front': async (m) => {

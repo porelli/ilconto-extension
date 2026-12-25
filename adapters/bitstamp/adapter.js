@@ -82,7 +82,16 @@
 // own POSTs let through: the run doesn't imitate or answer the site's risk
 // checks. When a call still lands on the security page, what it answered
 // says why: a form asking for a code is Bitstamp's step-up; without one,
-// its security check stopped the read, and it clears by itself.
+// its security check stopped the read. After a fresh sign-in that check
+// holds the card history (/security/request-token/ for every call) until
+// the person's tab has loaded Transaction History once with its own
+// scripts; the run's own fetch of that page doesn't count, and after an
+// ordinary load of it in the tab the same call answers data (the
+// operator's check of 2026-12-25). So that stop's last progress names the
+// page (`needs_you: "page"`, `page`: its URL and name), and the extension
+// offers "Open Transaction History", loads it in the tab at the person's
+// press, and runs the source again once it loaded (ADR-1005 decision 16,
+// amended 2026-12-25). The adapter never loads it itself.
 // Every request asks for 1000 rows: the page asks for 25, and the route
 // ignores `offset` and `page`.
 //
@@ -153,11 +162,14 @@ const STEP_UP = "Bitstamp asks you to confirm it's you: open your transaction hi
 // operator's 1.2.3 and 1.2.4 runs, 2026-12-23 and 2026-12-24).
 const SCA_REQUIRED = "sca-required";
 const SCA_EXPORT = "Bitstamp asks you to confirm it's you to read more than 90 days back: on its Transaction History, open the export options, pick a start date more than 90 days ago and press Export selection, then enter your password and authenticator code. It lasts an hour: run this again within it";
-// Its security page without a code to enter: Bitstamp's security check stopped the read.
-const STOPPED = "Bitstamp's security check stopped the card history read: open bitstamp.net's transaction history in this tab; it clears by itself; then run again";
+// Its security page without a code to enter: Bitstamp's security check
+// stopped the read, until Transaction History loads in the person's tab.
+const STOPPED = "Bitstamp's security check holds back the card history until its Transaction History has loaded in this tab: press Open Transaction History, or open it in this tab, and the export then carries on";
 const ORIGIN = "https://www.bitstamp.net";
 // The page the export belongs to, loaded before any read.
 const HISTORY_PAGE = `${ORIGIN}/account/transactions/`;
+// Its name on Bitstamp, for the extension's "Open Transaction History".
+const HISTORY_TITLE = "Transaction History";
 const CSRF_COOKIE = "csrftoken";
 const SECURITY = /^https:\/\/www\.bitstamp\.net\/security\//;
 // Days Bitstamp serves on the session alone; older needs strong authentication.
@@ -850,6 +862,10 @@ defineAdapter(async (ctx) => {
       unread.push(read.missing);
     }
     if (unknown.size > 0) ctx.log(`rows of kinds read by their amount only: ${[...unknown].join(", ")}`);
+    // Stopped by the security check: its last progress names the page whose load in the tab lifts it, for the extension's button.
+    if (problems.length === 0 && (read.stopped === "security" || skipped === "security")) {
+      ctx.progress({ message: STOPPED, needs_you: "page", page: { url: HISTORY_PAGE, title: HISTORY_TITLE } });
+    }
     if (problems.length > 0 || stops.length > 0) ctx.accountFailed(ACCOUNT, [...stops, ...problems].join("; "));
     // The account's start (ADR-1052): read whole, the day before its first row; with the card history cut, once its part is read.
     const owed = isDay(extension.kept?.resumes?.first) ? extension.kept.resumes.first : null;

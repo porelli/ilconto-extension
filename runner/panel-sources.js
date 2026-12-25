@@ -229,7 +229,7 @@
         return ['live', t('home_running', { time: minutes(r.started_at ? clock() - Date.parse(r.started_at) : 0) }), t.langOf('home_running')];
       }
       if (r !== undefined && r.waiting === true) {
-        const said = r.step_up === true ? 'sources_live_step_up' : 'sources_live_sign_in';
+        const said = r.step_up === true ? 'sources_live_step_up' : typeof r.page === 'string' ? 'sources_live_page' : 'sources_live_sign_in';
         return ['you', t(said), t.langOf(said)];
       }
       if (r !== undefined && r.status === 'waiting') return ['next', t('sources_live_next'), t.langOf('sources_live_next')];
@@ -464,7 +464,7 @@
       const r = liveOf(sub.key);
       const kind = kindOf(r);
       const onTab = sub.adapter !== null;
-      const from = JSON.stringify([sub.key, kind, kind === 'idle' ? [sub.source, sub.adapter, state !== null && state.running, page.connected, destinations(), onTab && [here.ai, here.fixes, [...checked]]] : [Number.isInteger(r.tab_id), r.waiting, LiveLine.inOwnTab(r)]]);
+      const from = JSON.stringify([sub.key, kind, kind === 'idle' ? [sub.source, sub.adapter, state !== null && state.running, page.connected, destinations(), onTab && [here.ai, here.fixes, [...checked]]] : [Number.isInteger(r.tab_id), r.waiting, LiveLine.inOwnTab(r), r.step_up, r.page]]);
       const status = $('be-screen-status');
       if (from !== nowFrom) {
         nowFrom = from;
@@ -475,9 +475,13 @@
           // "Reading in your tab": its own tab must stay open, on its site, until the run ends.
           out.push(nowLines.read, ...(LiveLine.inOwnTab(r) ? [ownTabNote(doc, t)] : []), el('div', { class: 'be-now-actions' }, ...(Number.isInteger(r.tab_id) ? [page.goButton(r)] : []), stopButton()));
         } else if (kind === 'you') {
+          // Waiting for a page of its site: "Open <page>" first, its press loading it in that tab.
+          const opens = typeof r.page === 'string' ? page.openPageButton(r) : null;
           const go = page.goButton(r);
-          go.setAttribute('class', 'be-action-btn primary');
-          out.push(...(Number.isInteger(r.tab_id) ? [go] : []), el('div', { class: 'be-now-actions' }, ...(r.step_up === true ? [page.retryButton(r)] : []), page.skipButton(r), stopButton()));
+          (opens || go).setAttribute('class', 'be-action-btn primary');
+          const first = opens !== null ? [opens] : Number.isInteger(r.tab_id) ? [go] : [];
+          const more = opens !== null && Number.isInteger(r.tab_id) ? [go] : [];
+          out.push(...first, el('div', { class: 'be-now-actions' }, ...more, ...(r.step_up === true ? [page.retryButton(r)] : []), page.skipButton(r), stopButton()));
         } else if (kind === 'next') {
           out.push(el('div', { class: 'be-now-actions' }, stopButton()));
         } else {

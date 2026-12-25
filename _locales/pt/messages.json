@@ -5120,6 +5120,12 @@
       }
     }
   },
+  "run_page_closed": {
+    "message": "A aba dele foi fechada enquanto ele esperava a página carregar, então o resto não foi lido."
+  },
+  "run_page_skipped": {
+    "message": "Você o pulou enquanto ele esperava a página carregar, então o resto não foi lido."
+  },
   "run_seconds_left_one": {
     "message": "Falta $n$ segundo",
     "placeholders": {
@@ -5463,6 +5469,26 @@
     "placeholders": {
       "name": {
         "content": "$1"
+      }
+    }
+  },
+  "run_waiting_page": {
+    "message": "$name$ parou antes de ler tudo ($position$ de $total$); o que leu já foi enviado. $reason$. Assim que $page$ carregar na aba dele, ele lê o resto sozinho.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "position": {
+        "content": "$2"
+      },
+      "total": {
+        "content": "$3"
+      },
+      "reason": {
+        "content": "$4"
+      },
+      "page": {
+        "content": "$5"
       }
     }
   },
@@ -6237,6 +6263,9 @@
   "sources_live_next": {
     "message": "A seguir"
   },
+  "sources_live_page": {
+    "message": "Aguardando você abrir uma página"
+  },
   "sources_live_sign_in": {
     "message": "Aguardando você entrar"
   },
@@ -6265,6 +6294,25 @@
   },
   "sources_open_inbox": {
     "message": "Abrir a sua Caixa de entrada"
+  },
+  "sources_open_page": {
+    "message": "Abrir $page$",
+    "placeholders": {
+      "page": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_open_page_label": {
+    "message": "Abrir $page$ na aba de $name$",
+    "placeholders": {
+      "page": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
   },
   "sources_permission": {
     "message": "a extensão precisa da sua permissão para alcançar $origin$",

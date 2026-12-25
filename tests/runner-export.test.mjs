@@ -154,7 +154,9 @@ function world({ ends = {}, connected = true, server = {} } = {}) {
       return { id: 100 + signIns.length };
     },
     front: async (tabId) => fronted.push(tabId),
-    banner: async (tabId, words, retry = false) => banners.push([tabId, words === null ? null : en(words), ...(retry ? ['Run again'] : [])]),
+    banner: async (tabId, words, retry = false, page = null) => banners.push([tabId, words === null ? null : en(words), ...(retry ? ['Run again'] : []), ...(page ? [`Open ${page}`] : [])]),
+    // A page loaded in a tab at the person's press ("Open <page>").
+    openIn: async (tabId, url) => opened.push([tabId, url]),
     sha256: async (text) => createHash('sha256').update(text).digest('hex'),
     uuid: () => {
       exports += 1;
@@ -1691,6 +1693,143 @@ test("a step-up (the adapter signed in, asked for a code: its last progress `nee
     assert.equal(exporter.stepUpOf(r), null);
   }
   assert.deepEqual(exporter.stepOf({ needs_you: 'step_up' }), { message: null, done: null, total: null, needs_you: 'step_up' });
+});
+
+test("a run partial for want of a page of its site (its last progress `needs_you: page`) waits on the person's tab with Open <page>, loaded only at their press; that load runs it again from what was delivered, so it reads only the part it missed", async () => {
+  const bank = 'example.example-bank';
+  const key = `bundled:${bank}`;
+  const SAID = "Example Bank's check holds back the history until its History page has loaded in this tab: press Open History, and the export then carries on.";
+  const PAGE = { url: 'https://bank.example/history', title: 'History' };
+  const GAP = { resumes: { history: ['2026-01-01', '2026-06-30'] } };
+  let ends = ['page', 'page', 'complete'];
+  let tab = 7;
+  const w = world({
+    ends: {
+      [bank]: (request) => {
+        const end = ends.shift();
+        const base = reportOf(request.adapter);
+        const page = end === 'page';
+        return {
+          ...base,
+          result: { outcome: page ? 'partial' : 'complete', accounts: page ? [{ account_id: 'chq-1001', reason: SAID }] : [], refusals: [], counts: {} },
+          progress: [{ message: 'Reading' }, ...(page ? [{ message: SAID, needs_you: 'page', page: PAGE }] : [])],
+          ...(tab === null ? {} : { own_tab: tab }),
+          kept: page ? GAP : { through: '2026-11-23' },
+        };
+      },
+    },
+    server: {
+      institutions: async () => [{ domain: 'bank.example', last_day: '2026-11-20' }],
+      reviewBatch: async (batch) => ({ accepted: true, summary: { inserted: batch.records.length }, results: batch.records.map((_, index) => ({ index, status: 'inserted' })), balances: { kept: 0, results: [] }, review_run_id: null, run_id: 'run-c', source_run_id: 'sr-1' }),
+    },
+  });
+  await withSources(w, [bank]);
+  w.env.tabs = async () => [{ id: 7, url: 'https://bank.example/accounts' }];
+  const source = () => w.kept[exporter.SOURCES][0];
+  const result = () => w.exporter.state().results[0];
+  await w.exporter.start({ ilconto: true });
+  await until(() => result().waiting === true);
+  const words = `Example Bank stopped before reading everything (1 of 1); what it read is sent. ${SAID.slice(0, -1)}. Once History loads in its tab, it reads the rest by itself.`;
+  assert.deepEqual([result().status, result().reason, result().step_up, result().page, result().tab_id, en(result().detail)], ['waiting', null, false, 'History', 7, words]);
+  assert.deepEqual(w.banners.at(-1), [7, words, 'Open History'], 'its banner with Open History');
+  // What it read went to Il Conto and counts as delivered (ADR-1005 decision 16), the part to read again kept.
+  assert.ok(source().last.ilconto);
+  assert.deepEqual(source().kept, GAP);
+  // Nothing loads by itself: no page opened, no run, until the person presses.
+  assert.deepEqual([w.runs.length, w.opened, w.signIns], [1, [], []]);
+  await w.exporter.openPage(key);
+  assert.deepEqual(w.opened, [[7, 'https://bank.example/history']]);
+  assert.equal(w.fronted.at(-1), 7);
+  assert.equal(w.runs.length, 1, 'the press loads the page; its load runs it');
+  // Its load: run again from that tab, from its last export less a week, given the part it missed.
+  w.exporter.tabLoaded(7, 'https://bank.example/history');
+  await until(() => w.runs.length === 2 && result().waiting === true);
+  assert.deepEqual([w.runs[1].tabId, w.runs[1].since, w.runs[1].kept], [7, '2026-11-17', GAP]);
+  // Cut again: it waits again, its banner's Open heard from its tab only, never another page or host's load.
+  assert.equal(result().page, 'History');
+  await w.exporter.fromBanner(8, 'open');
+  assert.equal(w.opened.length, 1);
+  await w.exporter.fromBanner(7, 'open');
+  assert.deepEqual(w.opened.at(-1), [7, 'https://bank.example/history']);
+  w.exporter.tabLoaded(7, 'https://elsewhere.example/history');
+  w.exporter.tabLoaded(8, 'https://bank.example/history');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(w.runs.length, 2);
+  w.exporter.tabLoaded(7, 'https://bank.example/history');
+  await w.exporter.settled();
+  assert.deepEqual([w.runs.length, result().status, result().waiting, result().page], [3, 'complete', false, null]);
+  assert.deepEqual(w.banners.at(-1), [7, null]);
+  await assert.rejects(w.exporter.openPage(key), { code: 'not_waiting' });
+
+  // Skipped (or stopped), it ends as its run did: partial, what it read sent, and why it no longer waits.
+  ends = ['page'];
+  await w.exporter.start({ ilconto: true });
+  await until(() => result().waiting === true);
+  await w.exporter.skip(key);
+  await w.exporter.settled();
+  assert.deepEqual([result().status, result().waiting, result().page, result().tab_id], ['partial', false, null, null]);
+  assert.match(en(result().detail), /^You skipped it while it waited for its page to load/);
+  assert.match(en(result().detail), /Example Bank's check holds back the history/);
+  assert.equal(source().last_run.outcome, 'partial');
+  ends = ['page'];
+  await w.exporter.start({ ilconto: true });
+  await until(() => result().waiting === true);
+  await w.exporter.tabClosed(7);
+  await w.exporter.settled();
+  assert.equal(result().status, 'partial');
+  assert.match(en(result().detail), /^Its tab was closed while it waited for its page to load/);
+
+  // For files too, nothing it delivered would make the next run read only the part: it ends partial, no wait.
+  ends = ['page'];
+  await w.exporter.start({ ilconto: true, files: true });
+  await w.exporter.settled();
+  assert.deepEqual([result().status, result().waiting, result().page], ['partial', false, null]);
+
+  // Run in a tab it opened (no tab of the person's on the site): it waits on none, and the press opens the page in a new one.
+  ends = ['page', 'complete'];
+  tab = null;
+  w.env.tabs = async () => [];
+  const banners = w.banners.length;
+  await w.exporter.start({ ilconto: true });
+  await until(() => result().waiting === true);
+  assert.deepEqual([result().tab_id, w.banners.length, w.signIns.length], [null, banners, 0], 'no tab, no banner, nothing opened');
+  await w.exporter.openPage(key);
+  assert.deepEqual(w.signIns, [{ url: 'https://bank.example/history', active: true }]);
+  assert.equal(result().tab_id, 101);
+  w.exporter.tabLoaded(101, 'https://bank.example/history');
+  await w.exporter.settled();
+  assert.equal(result().status, 'complete');
+});
+
+test('the page a partial run names to load (pageOf): an https page of its own hosts, with its name and words, as its last progress; anything else none', () => {
+  const allowed = (host) => host === 'bank.example';
+  const SAID = 'Press Open History';
+  const of = (page, extra = {}) => exporter.pageOf({ result: { outcome: 'partial' }, progress: [{ message: 'Reading' }, { message: SAID, needs_you: 'page', page, ...extra }] }, allowed);
+  assert.deepEqual(of({ url: 'https://bank.example/history?x=1', title: ' History ' }), { url: 'https://bank.example/history?x=1', title: 'History', reason: SAID });
+  // Off its hosts, not https, with credentials, unnamed, named too long, not a URL: refused.
+  for (const page of [
+    { url: 'https://elsewhere.example/history', title: 'History' },
+    { url: 'https://bank.example.elsewhere.example/', title: 'History' },
+    { url: 'http://bank.example/history', title: 'History' },
+    { url: 'javascript:alert(1)', title: 'History' },
+    { url: 'https://user:pw@bank.example/history', title: 'History' },
+    { url: 'https://bank.example/history', title: '' },
+    { url: 'https://bank.example/history', title: 'x'.repeat(exporter.PAGE_TITLE_CHARS + 1) },
+    { url: 'https://bank.example/history' },
+    { url: 'not a url', title: 'History' },
+    { url: 7, title: 'History' },
+    null,
+  ]) assert.equal(of(page), null, JSON.stringify(page));
+  assert.equal(of({ url: 'https://bank.example/history', title: 'History' }, { message: ' ' }), null, 'no words of what to do');
+  // Only a partial run's last progress.
+  const page = { url: 'https://bank.example/history', title: 'History' };
+  assert.equal(exporter.pageOf({ result: { outcome: 'complete' }, progress: [{ message: SAID, needs_you: 'page', page }] }, allowed), null);
+  assert.equal(exporter.pageOf({ result: { outcome: 'partial' }, progress: [{ message: SAID, needs_you: 'page', page }, { message: 'after' }] }, allowed), null);
+  assert.equal(exporter.pageOf({ result: { outcome: 'partial' }, progress: [{ message: SAID, needs_you: 'step_up', page }] }, allowed), null);
+  for (const r of [{ result: { outcome: 'partial' } }, { result: null }, undefined]) assert.equal(exporter.pageOf(r, allowed), null);
+  // While the run goes on it waits for no one: the page is asked for once it ended.
+  assert.equal(exporter.stepOf({ needs_you: 'page' }), null);
+  assert.deepEqual(exporter.stepOf({ message: SAID, needs_you: 'page' }), { message: SAID, done: null, total: null, needs_you: null });
 });
 
 test('waiting sources (ADR-1351): the second waits behind the first, Skip and a closed tab skip them, the banner\'s buttons are heard only from their tabs, Stop skips what is left', async () => {

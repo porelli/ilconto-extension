@@ -743,6 +743,8 @@
       }
       // A step-up's wait (the site asks for a code in its page, which loads nothing): Run again, at the person's press.
       if (r.waiting === true && r.step_up === true) actions.push(retryButton(r));
+      // A page of its site to load in its tab (its adapter's, on its hosts): "Open <page>", loaded at the person's press.
+      if (r.waiting === true && typeof r.page === 'string') actions.push(openPageButton(r));
       if (r.waiting === true) actions.push(skipButton(r));
       if (r.status === 'signed_out' && r.step_up !== true) actions.push(inWords(button(t('sources_sign_in', { name: r.name }), guarded(() => ask({ action: 'export-sign-in', key: r.key }))), 'sources_sign_in'));
       // Again where that export sent it; a changed site only once a newer adapter came (it would fail the same way).
@@ -901,8 +903,21 @@
       return retry;
     }
 
+    /** "Open <page>" of result `r`, waiting for that page of its site: loaded in its tab, which then runs it again by itself. */
+    function openPageButton(r) {
+      const t = words();
+      const open = inWords(button(t('sources_open_page', { page: r.page }), guarded(async () => {
+        const mark = asked;
+        const state = await ask({ action: 'export-open-page', key: r.key });
+        if (drawnAsk <= mark) await renderState(state);
+        await trackFresh();
+      })), 'sources_open_page');
+      open.setAttribute('aria-label', t('sources_open_page_label', { page: r.page, name: r.name }));
+      return open;
+    }
+
     /** What a result's line is drawn from. */
-    const drawnFrom = (r) => JSON.stringify([r.detail, Boolean(r.reading && r.reading.sending), r.sent_line, r.review_url, r.send_error, r.send_code, r.unsent, r.notice, r.files, r.tab_id, r.waiting, r.step_up,
+    const drawnFrom = (r) => JSON.stringify([r.detail, Boolean(r.reading && r.reading.sending), r.sent_line, r.review_url, r.send_error, r.send_code, r.unsent, r.notice, r.files, r.tab_id, r.waiting, r.step_up, r.page,
       r.status === 'site_changed' || r.stopped ? [changedHelp.get(adapterOf(r.key)), changedChecks.get(adapterOf(r.key))] : null, r.stopped]);
 
     /** A result still to come in the export going on. */
@@ -1121,6 +1136,7 @@
       goButton,
       skipButton,
       retryButton,
+      openPageButton,
       stepText: (reading) => LiveLine.stepText(reading, words()),
       elapsed: (r) => elapsed(r, words()),
       signIn: guarded((key) => ask({ action: 'export-sign-in', key })),

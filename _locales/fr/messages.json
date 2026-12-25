@@ -5120,6 +5120,12 @@
       }
     }
   },
+  "run_page_closed": {
+    "message": "Son onglet a été fermé pendant qu'il attendait le chargement de sa page, donc le reste n'a pas été lu."
+  },
+  "run_page_skipped": {
+    "message": "Vous l'avez ignoré pendant qu'il attendait le chargement de sa page, donc le reste n'a pas été lu."
+  },
   "run_seconds_left_one": {
     "message": "$n$ seconde restante",
     "placeholders": {
@@ -5463,6 +5469,26 @@
     "placeholders": {
       "name": {
         "content": "$1"
+      }
+    }
+  },
+  "run_waiting_page": {
+    "message": "$name$ s'est arrêté avant de tout lire ($position$ sur $total$) ; ce qu'il a lu est envoyé. $reason$. Dès que $page$ se charge dans son onglet, il lit le reste tout seul.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "position": {
+        "content": "$2"
+      },
+      "total": {
+        "content": "$3"
+      },
+      "reason": {
+        "content": "$4"
+      },
+      "page": {
+        "content": "$5"
       }
     }
   },
@@ -6237,6 +6263,9 @@
   "sources_live_next": {
     "message": "À suivre"
   },
+  "sources_live_page": {
+    "message": "En attente que vous ouvriez une page"
+  },
   "sources_live_sign_in": {
     "message": "Attend que vous vous connectiez"
   },
@@ -6265,6 +6294,25 @@
   },
   "sources_open_inbox": {
     "message": "Ouvrir votre boîte de réception"
+  },
+  "sources_open_page": {
+    "message": "Ouvrir $page$",
+    "placeholders": {
+      "page": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_open_page_label": {
+    "message": "Ouvrir $page$ dans l'onglet de $name$",
+    "placeholders": {
+      "page": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
   },
   "sources_permission": {
     "message": "l’extension a besoin de votre permission pour atteindre $origin$",

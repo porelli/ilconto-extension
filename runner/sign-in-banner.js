@@ -6,7 +6,9 @@
 // It shows the background's words ("Waiting for you to sign in to <name>
 // (2 of 6) ...") in a strip at the top of the page, with "Skip this one" and
 // "Stop" (and "Run again" first while it waits on a step-up, the site asking
-// for a code in a dialog that loads no page), in a closed shadow root the page can't read into. It reads nothing
+// for a code in a dialog that loads no page; or "Open <page>" first while it
+// waits for a page of the site its adapter named to load in the tab), in a
+// closed shadow root the page can't read into. It reads nothing
 // of the page and sends nothing of it: the background hears only which
 // button the person pressed (a real click: `isTrusted`, so the page can't
 // press them), and knows the tab from the message's sender. The background
@@ -70,13 +72,13 @@
     }
 
     /**
-     * Shows `words` ({lang, label, text, retry, skip, stop, stop_label,
+     * Shows `words` ({lang, label, text, retry, open, skip, stop, stop_label,
      * countdown}; without skip, no button; `retry`, a step-up's "Run again",
-     * first), in place of what it showed; the same words
+     * or `open`, a page's "Open <page>", first), in place of what it showed; the same words
      * with another countdown only change the countdown.
      */
     function show(words) {
-      const same = JSON.stringify([words.lang, words.label, words.text, words.retry, words.skip, words.stop, words.stop_label]);
+      const same = JSON.stringify([words.lang, words.label, words.text, words.retry, words.open, words.skip, words.stop, words.stop_label]);
       if (host !== null && same === shown && countdown !== null && words.countdown !== undefined) {
         countdown.textContent = String(words.countdown);
         return null;
@@ -108,7 +110,8 @@
       // A run in the person's own tab only says so: no button.
       if (words.skip !== undefined) {
         if (words.retry !== undefined) bar.append(button(String(words.retry), 'retry', null, false));
-        bar.append(button(String(words.skip), 'skip', null, words.retry !== undefined), button(String(words.stop), 'stop', String(words.stop_label), true));
+        else if (words.open !== undefined) bar.append(button(String(words.open), 'open', null, false));
+        bar.append(button(String(words.skip), 'skip', null, words.retry !== undefined || words.open !== undefined), button(String(words.stop), 'stop', String(words.stop_label), true));
       }
       shadow.append(style, bar);
       doc.documentElement.append(host);

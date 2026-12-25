@@ -1362,6 +1362,17 @@
       },
       "changes": [
         {
+          "version": "1.2.7",
+          "summary": {
+            "en": "When Bitstamp's security check holds back the card history until its Transaction History has loaded in your tab (as it does after a fresh sign-in), the run says so and the extension offers Open Transaction History: press it, or open that page in the tab yourself, and the export carries on by itself, reading only the days it missed.",
+            "fr": "Quand la vérification de sécurité de Bitstamp retient l'historique des cartes jusqu'à ce que son « Historique des transactions » se soit chargé dans votre onglet (comme après une nouvelle connexion), l'exécution le dit et l'extension propose Ouvrir Transaction History : appuyez dessus, ou ouvrez vous-même cette page dans l'onglet, et l'export continue tout seul, en ne lisant que les jours manqués.",
+            "it": "Quando il controllo di sicurezza di Bitstamp trattiene la cronologia delle carte finché la sua cronologia delle transazioni non si è caricata nella tua scheda (come dopo un nuovo accesso), l'esecuzione lo dice e l'estensione offre Apri Transaction History: premilo, o apri tu quella pagina nella scheda, e l'esportazione prosegue da sola, leggendo solo i giorni mancati.",
+            "de": "Wenn Bitstamps Sicherheitsprüfung den Kartenverlauf zurückhält, bis sein Transaktionsverlauf in deinem Tab geladen ist (wie nach einer neuen Anmeldung), sagt der Lauf das, und die Erweiterung bietet „Transaction History öffnen“ an: Drück darauf oder öffne die Seite selbst im Tab, und der Export geht von selbst weiter und liest nur die verpassten Tage.",
+            "es": "Cuando la verificación de seguridad de Bitstamp retiene el historial de tarjetas hasta que su historial de transacciones se haya cargado en tu pestaña (como tras un nuevo inicio de sesión), la ejecución lo dice y la extensión ofrece Abrir Transaction History: púlsalo, o abre tú esa página en la pestaña, y la exportación sigue por sí sola, leyendo solo los días que faltaron.",
+            "pt": "Quando a verificação de segurança da Bitstamp retém o histórico de cartões até que o seu histórico de transações tenha carregado na sua aba (como após um novo login), a execução diz isso e a extensão oferece Abrir Transaction History: toque nele, ou abra você mesmo essa página na aba, e a exportação continua sozinha, lendo só os dias que faltaram."
+          }
+        },
+        {
           "version": "1.2.6",
           "summary": {
             "en": "The card history is read in one request instead of one per period, so Bitstamp's security page no longer stops a full export part way. A run that its security check still cuts sends what it read, and the next run reads only the part it missed, not everything again. Each balance's margin now counts every fee rounded below the cent over your whole history.",

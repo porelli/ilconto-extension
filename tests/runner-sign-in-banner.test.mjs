@@ -91,6 +91,14 @@ test('the sign-in banner: shown with its words in a closed shadow root, again in
     await new Promise((resolve) => setImmediate(resolve));
     assert.deepEqual(w.sent.at(-1), { ilcontoSignIn: 'retry' });
     assert.equal(w.host(), null);
+    // A page's wait: "Open <page>" first (its press loads the page its adapter named), Skip quiet beside it.
+    w.say({ ilcontoSignIn: 'show', ...WORDS, open: 'Open Transaction History' });
+    const [open, skipBeside] = w.inside().querySelectorAll('button');
+    assert.deepEqual([open.textContent, open.className, skipBeside.className], ['Open Transaction History', '', 'quiet']);
+    w.click(open);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(w.sent.at(-1), { ilcontoSignIn: 'open' });
+    assert.equal(w.host(), null);
     // A run in the person's own tab: its words only, no button.
     w.say({ ilcontoSignIn: 'show', lang: 'en', label: 'Il Conto', text: 'Il Conto is reading Example Bank in this tab.' });
     assert.deepEqual([w.inside().querySelectorAll('button').length, w.inside().querySelector('.bar').textContent], [0, 'Il ContoIl Conto is reading Example Bank in this tab.']);

@@ -10,6 +10,7 @@ import path from 'node:path';
 import { ADAPTERS, json, runAdapter, text } from './helpers/harness-x3b.mjs';
 
 const DIR = path.join(ADAPTERS, 'bitstamp');
+const STOPPED = "Bitstamp's security check holds back the card history until its Transaction History has loaded in this tab: press Open Transaction History, or open it in this tab, and the export then carries on";
 const EXPORT = '/account/transactions/csv/export/';
 const HISTORY = '/api-internal/users/me/history-transactions/';
 const BALANCES = '/api-internal/users/me/balances/';
@@ -151,7 +152,9 @@ test("Bitstamp's security check: on the export the run asks to confirm; on the c
   assert.match(start.result.reason, /confirm it's you/);
   const cards = await runAdapter(DIR, { answer: (m, url) => (url.pathname === HISTORY ? check : undefined) });
   assert.equal(cards.result.outcome, 'partial');
-  assert.match(cards.result.accounts[0].reason, /^Bitstamp's security check stopped the card history read: .*\(no card purchases were read\)$/);
+  assert.match(cards.result.accounts[0].reason, /^Bitstamp's security check holds back the card history until .*\(no card purchases were read\)$/);
+  // Its last progress names the page whose load in the tab lifts the check, for the extension's "Open Transaction History".
+  assert.deepEqual(cards.progress.at(-1), { message: STOPPED, needs_you: 'page', page: { url: 'https://www.bitstamp.net/account/transactions/', title: 'Transaction History' } });
   assert.equal(cards.outputs.transactions.filter((t) => t.sub_type === 'card').length, 0);
   assert.ok(cards.outputs.investments.length > 0);
   const balances = await runAdapter(DIR, { answer: on(BALANCES, () => check) });
@@ -162,7 +165,7 @@ test("Bitstamp's security check on an incremental run's one window: no card purc
   const first = await runAdapter(DIR, { since: '2026-10-01', answer: (m, url) => (url.pathname === EXPORT ? csv('1,Main Account,Market,Buy,2026-10-02T10:00:00Z,0.001,BTC,50.00,EUR,50000,EUR,0.25,EUR,1') : url.pathname === HISTORY && url.searchParams.get('to_date') === '2026-11-20' ? check : undefined) });
   assert.equal(first.result.outcome, 'partial');
   const { reason } = first.result.accounts[0];
-  assert.match(reason, /^Bitstamp's security check stopped the card history read: open bitstamp\.net's transaction history in this tab; it clears by itself; then run again \(no card purchases were read\)$/);
+  assert.match(reason, new RegExp(`^${STOPPED.replace(/[.()]/g, '\\$&')} \\(no card purchases were read\\)$`));
   assert.doesNotMatch(reason, /read (back )?to/, 'it names no day as read');
   assert.equal(first.outputs.transactions, undefined, 'no card purchase');
   assert.ok(first.outputs.investments.length > 0, 'the export is kept');
@@ -240,6 +243,7 @@ test("a call that lands on Bitstamp's security page: its code form is the step-u
     assert.ok(code.result.accounts[0].reason.startsWith("Bitstamp asks you to confirm it's you: "), code.result.accounts[0].reason);
     assert.ok(code.result.accounts[0].reason.endsWith(` (${read})`), code.result.accounts[0].reason);
     assert.ok(!code.requests.some((r) => r.navigation), 'the tab is never sent to the security page');
+    assert.ok(!code.progress.some((p) => p.needs_you === 'page'), 'a code to enter names no page to open');
   }
   // No code form (the operator's run of 2026-12-23: sent to /security/request-token/, no code asked; and window 38 of 2026-12-24).
   const first = (url) => url.searchParams.get('to_date') === '2026-11-20';
@@ -247,7 +251,8 @@ test("a call that lands on Bitstamp's security page: its code form is the step-u
   for (const [at, read] of when) {
     const none = await runAdapter(DIR, { answer: landing('security-no-code.html', '/security/request-token/', at) });
     assert.equal(none.result.outcome, 'partial');
-    assert.equal(none.result.accounts[0].reason, `Bitstamp's security check stopped the card history read: open bitstamp.net's transaction history in this tab; it clears by itself; then run again (${read})`);
+    assert.equal(none.result.accounts[0].reason, `${STOPPED} (${read})`);
+    assert.equal(none.progress.at(-1).needs_you, 'page');
     assert.doesNotMatch(none.result.accounts[0].reason, /confirm it's you|didn't let/);
     assert.ok(none.outputs.investments.length > 0, 'the export is kept');
     assert.ok(!none.requests.some((r) => r.navigation));
@@ -636,7 +641,7 @@ test('the card history is read at a polite pace: one request at a time, each win
   });
   assert.equal(stopped.result.outcome, 'partial');
   assert.deepEqual(after, [null, '2026-11-20', '2026-08-22']);
-  assert.match(stopped.result.accounts[0].reason, /it clears by itself; then run again \(card purchases from 2026-01-10 to 2026-08-22 weren't read\)$/);
+  assert.match(stopped.result.accounts[0].reason, /and the export then carries on \(card purchases from 2026-01-10 to 2026-08-22 weren't read\)$/);
   // The security page's own POST is never declared: the manifest has no writes.
   assert.equal(JSON.parse(fs.readFileSync(path.join(DIR, 'adapter.json'), 'utf8')).writes, undefined);
 });
@@ -747,7 +752,7 @@ test("a run cut only by the card history's stop keeps what it counted and the pa
     answer: (m, url) => (url.pathname === EXPORT && url.searchParams.get('toDate') === '2026-11-12' ? check : url.pathname === EXPORT ? exportOf(url) : url.pathname === HISTORY ? cardsSite(cards)(url) : undefined),
   });
   assert.equal(stopped.result.outcome, 'partial');
-  assert.match(stopped.result.accounts[0].reason, /^Bitstamp's security check stopped the card history read: .*\(card purchases from 2011-08-01 to 2026-11-12 weren't read\)$/);
+  assert.match(stopped.result.accounts[0].reason, /^Bitstamp's security check holds back the card history until .*\(card purchases from 2011-08-01 to 2026-11-12 weren't read\)$/);
   // A part within the run's own days (an incremental run's window stopped): read again with them, counted once.
   const recent = await runAdapter(DIR, {
     since: '2026-11-13',

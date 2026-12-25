@@ -915,6 +915,33 @@ test("a step-up's wait: the adapter's words on its line, Run again retrying that
   assert.ok(Object.keys(after).includes('Export Example Bank again'));
 });
 
+test("a page's wait: the adapter's words on its line, Open <page> asking the background to load it in that source's tab, and the line as its run ended once skipped", async () => {
+  const { byId, doc } = dom();
+  const api = fakeApi({ connected: true });
+  api.sources.push(listedSource('example.example-bank'));
+  const params = { name: 'Example Bank', position: 1, total: 1, reason: 'Press Open History', page: 'History' };
+  const waiting = { ...RESULTS[0], status: 'waiting', reason: null, detail: { word: 'run_waiting_page', params }, tab_id: 101, waiting: true, step_up: false, page: 'History' };
+  const going = { running: true, started_at: 's', destinations: { ilconto: true, files: false }, results: [waiting] };
+  const ended = { running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [{ ...waiting, status: 'partial', detail: null, waiting: false, page: null, tab_id: null }] };
+  const states = [{ running: false, destinations: null, results: [] }, going, going];
+  api.answers['export-state'] = () => states.shift() || ended;
+  api.answers['export-open-page'] = () => going;
+  const env = fakeEnv();
+  const p = createPage(doc, api, env);
+  await p.show();
+  await byId['be-export-all'].listeners.click[0]();
+  assert.match(byId['be-results'].textContent, /Example Bank stopped before reading everything \(1 of 1\); what it read is sent\. Press Open History\. Once History loads in its tab, it reads the rest by itself\./);
+  const line = buttons(byId['be-results'].children[0].children[2].children[0]);
+  assert.deepEqual(Object.keys(line).filter((b) => /^(Go|Run|Open|Skip)/.test(b)), ['Go to its tab', 'Open History', 'Skip this one']);
+  assert.equal(line['Open History'].attrs['aria-label'], "Open History in Example Bank's tab");
+  await line['Open History'].click();
+  assert.deepEqual(api.sent.at(-1), { action: 'export-open-page', key: 'bundled:example.example-bank' });
+  await env.run();
+  await env.run();
+  const after = buttons(byId['be-results'].children[0].children[2].children[0]);
+  assert.ok(!Object.keys(after).some((b) => b.startsWith('Open')), JSON.stringify(Object.keys(after)));
+});
+
 test("Skip this one answered after the export's end was drawn: that older state isn't drawn over it (a skipped source's screen said Export all still ran, Firefox, 2026-12-20)", async () => {
   const { byId, doc } = dom();
   const api = fakeApi({ connected: true });

@@ -1,7 +1,7 @@
 # ADR-1351: Update all waits for you to sign in
 
 - Status: Accepted
-- Date: 2026-12-11; amended 2026-12-19 (what the source running is doing, below) and 2026-12-24 (a step-up waits with its own words and Run again, below)
+- Date: 2026-12-11; amended 2026-12-19 (what the source running is doing, below) and 2026-12-24 (a step-up waits with its own words and Run again, below); a partial run waits for a page of its site to load, ADR-1005 decision 17 (2026-12-25)
 - The user's request (2026-12-11, through the coordinator): "for most of the sources we need
   to login. If the page doesn't bring me to the right tab and show me what's going on
   (including that it's waiting for me to login) then it won't work". The coordinator's six
@@ -134,3 +134,12 @@ which loads no page. The coordinator's decision: no polling of Bitstamp; a "Run 
    `tests/runner-sign-in-banner.test.mjs`, `tests/runner-background.test.mjs`,
    `tests/adapter-bitstamp.test.mjs` (its step-up's progress), and in both browsers
    `tests/browser/sign-in.e2e.mjs` (the banner walked: its words and Run again, pressed).
+
+## Note, 2026-12-25: a wait for a page
+
+ADR-1005 decision 17 adds a third kind of wait to this one: a partial run whose adapter names a
+page of its site to load in the person's tab (Bitstamp's Transaction History, which lifts its
+security check). It waits on that tab with the adapter's words and "Open <page>" on the line and
+the banner (the banner's `open`, heard as its other buttons); the press loads that page there,
+and the load runs the source again as decision 3's loads do. Skipped or stopped, it ends partial,
+not skipped, as what it read was sent.

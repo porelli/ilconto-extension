@@ -1,0 +1,11 @@
+{
+  "manifest_version": 1,
+  "id": "test.open-page",
+  "name": "Test: a bank whose history needs its page loaded in your tab",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "maintainer": { "name": "Il Conto contributors" },
+  "institutions": [{ "name": "History Bank", "domain": "history.example" }],
+  "hosts": ["history.example"],
+  "outputs": ["accounts", "transactions"]
+}

@@ -87,6 +87,7 @@ function fakePage({ connected = true, answers = {}, list = [], to = { ilconto: f
   page.goButton = (r) => made(globalThis.doc, 'Go to its tab', () => did.push(['front', r.key]));
   page.skipButton = (r) => made(globalThis.doc, 'Skip this one', () => did.push(['skip', r.key]));
   page.retryButton = (r) => made(globalThis.doc, 'Run again', () => did.push(['retry', r.key]));
+  page.openPageButton = (r) => made(globalThis.doc, `Open ${r.page}`, () => did.push(['open', r.key]));
   page.resultExtra = (r) => [made(globalThis.doc, 'Review in Il Conto', () => did.push(['review', r.key]))];
   page.unsentNote = (u) => Object.assign(globalThis.doc.createElement('div'), { textContent: `kept ${u.rows}` });
   page.sendAgainButton = (s) => made(globalThis.doc, `Send ${s.name} again`, () => did.push(['send', s.key]));
@@ -389,6 +390,17 @@ test('waiting for you: said, Go to its tab the one main action, Skip this one, S
   assert.deepEqual(buttonsOf($('be-now')).map(text), ['Go to its tab', 'Run again', 'Skip this one', 'Stop']);
   await buttonsOf($('be-now'))[1].click();
   assert.deepEqual(page.did.at(-1), ['retry', 'bundled:bank']);
+  // A page's wait: the adapter's words, "Open <page>" the one main action, then Go to its tab.
+  const opens = I18n.coded('run_waiting_page', { name: 'Example Bank', position: 1, total: 2, reason: 'Press Open History', page: 'History' });
+  state({ running: true, started_at: 'a', results: [result(BANK, { waiting: true, page: 'History', tab_id: 4, detail: opens }), result(STORE)] });
+  assert.equal(text($('be-screen-status')), I18n.say('en', 'screen_waiting', { what: I18n.word('en', opens) }));
+  assert.equal(buttonsOf($('be-now'))[0].getAttribute('class'), 'be-action-btn primary');
+  assert.deepEqual(buttonsOf($('be-now')).map(text), ['Open History', 'Go to its tab', 'Skip this one', 'Stop']);
+  await buttonsOf($('be-now'))[0].click();
+  assert.deepEqual(page.did.at(-1), ['open', 'bundled:bank']);
+  // Its run opened its own tab: no tab yet, Open first alone.
+  state({ running: true, started_at: 'a', results: [result(BANK, { waiting: true, page: 'History', tab_id: null, detail: opens }), result(STORE)] });
+  assert.deepEqual(buttonsOf($('be-now')).map(text), ['Open History', 'Skip this one', 'Stop']);
   ui.show('bundled:store', { person: true });
   assert.equal(text($('be-screen-status')), I18n.say('en', 'screen_next', { n: 2, total: 2 }));
   assert.deepEqual(buttonsOf($('be-now')).map(text), ['Stop']);

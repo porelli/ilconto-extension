@@ -1,7 +1,7 @@
 # ADR-1005: Export all, Export to Il Conto, Save files
 
 - Status: Proposed
-- Date: 2026-11-24; amended 2026-11-28 (several browsers linked to one Il Conto, below; decisions 6 and 7 by ADR-1041) 2026-12-19 (a run for Il Conto ends once Il Conto took it, Send again, a store's first export, below) and 2026-12-21 (a later export to Il Conto starts from what Il Conto has when that is less, decision 13) and 2026-12-23 (To Il Conto alone by default once connected, decision 14; back past the last export only when Il Conto lacks what it was sent, decision 15) and 2026-12-24 (account by account, decision 15; a run partial only because a part of it stopped, decision 16)
+- Date: 2026-11-24; amended 2026-11-28 (several browsers linked to one Il Conto, below; decisions 6 and 7 by ADR-1041) 2026-12-19 (a run for Il Conto ends once Il Conto took it, Send again, a store's first export, below) and 2026-12-21 (a later export to Il Conto starts from what Il Conto has when that is less, decision 13) and 2026-12-23 (To Il Conto alone by default once connected, decision 14; back past the last export only when Il Conto lacks what it was sent, decision 15) and 2026-12-24 (account by account, decision 15; a run partial only because a part of it stopped, decision 16) and 2026-12-25 (a stop lifted by loading a page in the person's tab waits for that page, decision 17)
 - Builds on ADR-1002 (the runner in the extension), Il Conto's ADR-0050 (the OAuth server, the `ilconto-extension` client), ADR-0051 and ADR-0585 (the import API's batches and balances), ADR-0661 (review batches and per-source trust), ADR-0991 (provenance of pushed data), ADR-0952/0953 (`ilconto.receipts` and its import) and ADR-0984 (the grants import); stream X-5 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md`, the bank-adapters design's goals 4 and 5 and Decision 6
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 
@@ -358,6 +358,55 @@ authentication, and hit the same security page. The operator's decision (2026-12
     since with the part; partials without `resumes` and a failed run changing nothing) and
     `tests/adapter-bitstamp.test.mjs` (the part read again, counted once, the account's
     opening balance sent by the run that completes it).
+
+### Amendment, 2026-12-25: a stop lifted by loading a page in the person's tab
+
+The operator's finding on Bitstamp (adapter 1.2.6, verified live on 2026-12-25): after a fresh
+sign-in, its card history (`/api-internal/users/me/history-transactions/`) answers
+`/security/request-token/` until the person's tab has loaded Transaction History
+(`/account/transactions/`) once with its own scripts. The run's own fetch of that page doesn't
+count; after an ordinary load of it in the tab, the same read answers data. The run then ended
+partial with the security-stop words, and decision 16 kept the missed card days, so a retry
+read only them: but nothing offered that load, and nothing retried. The designer's call.
+
+17. **A stop a page load lifts waits for that load, at the person's press.** An adapter whose
+    run ends partial because its site wants a page of its own loaded in the person's tab says
+    so by its last progress: `needs_you: "page"`, its `message` what to do, and `page`: `{url,
+    title}`, the page and its name on the site (Bitstamp: `https://www.bitstamp.net/account/transactions/`,
+    "Transaction History"). Only an https page of the adapter's own hosts counts, without
+    credentials in it and with a name of at most 60 characters (`pageOf` in
+    `runner/export-all.js`); anything else, and any partial without it, ends as before. When
+    such a run went to Il Conto alone and counts as delivered (decision 16, `resumes` kept),
+    the source waits as a sign-in does (ADR-1351, "Export now" too, on its tab), on the
+    person's tab the run read in or copied. Its line (the panel's screen and the sources'
+    rows) and its banner say "<name> stopped before reading everything (1 of 2); what it read
+    is sent. <the adapter's words>. Once <page> loads in its tab, it reads the rest by
+    itself." (`run_waiting_page`, the six languages), with "Open <page>" first
+    (`export-open-page`; the banner's `open`, heard only from that tab's top frame), and "Go
+    to its tab", "Skip this one" and "Stop"; the panel's home says "Waiting for you to open a
+    page". The press loads that page in that tab (`tabs.update`), in front; a run that opened
+    its own tab (no tab of the person's on the site) waits on none, and the press opens the
+    page in a new tab. The load, or any page of the adapter's hosts the person loads there
+    themselves, runs the source again from that tab as a sign-in's wait does (ADR-1351 decision
+    3), from the source as its partial run left it: its last export less a week, with the part
+    the adapter kept to read again, so it reads only what it missed. Cut again, it waits again;
+    complete, it ends. Skipped, its tab closed, or stopped, it ends partial as its run did,
+    with why it no longer waits. Why so: the person's own load is what lifts the check, and
+    the hard rules forbid the extension loading a site's page by itself to get past a check, so
+    the page loads only at the press (or the person's own); and a wait, not a bare button, as
+    the same load that lifts the check already resumes a waiting source, nothing polls, and the
+    line can say honestly what happens next. Not for files: a run saved as files isn't
+    delivered (decision 16 is Il Conto's), so its retry would read everything again; it ends
+    partial with the adapter's words. Tested in `tests/runner-export.test.mjs` (the wait, the
+    press loading only that page in that tab, its load reading from what was delivered with the
+    part, a second cut, skip and a closed tab ending partial, files not waiting, no tab of the
+    person's; `pageOf` refusing other hosts, http, credentials, no name or words),
+    `tests/runner-export-page.test.mjs`, `tests/runner-panel-sources.test.mjs`,
+    `tests/runner-sign-in-banner.test.mjs`, `tests/runner-background.test.mjs`,
+    `tests/adapter-bitstamp.test.mjs` (the stop's last progress, never on a code form), and in
+    both browsers `tests/browser/open-page.e2e.mjs` (a synthetic bank whose history answers its
+    security page until its History page has loaded in the tab: the run stops partial, the line
+    offers Open History, pressing it loads the page, and the run completes reading only the gap).
 
 ## Alternatives considered
 

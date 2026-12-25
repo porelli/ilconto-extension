@@ -655,6 +655,9 @@ test("Export all's sign-in waits (ADR-1351): its tab opened and brought to the f
     // A step-up's wait: Run again on it too.
     await exporterEnv.banner(1, said, true);
     assert.equal(plain(last(1)[0])[2].retry, 'Run again');
+    // A page's wait: "Open <page>", in the browser's language, and no Run again.
+    await exporterEnv.banner(1, said, false, 'Transaction History');
+    assert.deepEqual([plain(last(1)[0])[2].open, plain(last(1)[0])[2].retry], ['Open Transaction History', undefined]);
     await exporterEnv.banner(1, null);
     assert.deepEqual(last(1)[0], ['send', 1, { ilcontoSignIn: 'hide' }, { frameId: 0 }]);
     // A run in the person's own tab says so there, with no button; then hides it.
@@ -664,7 +667,8 @@ test("Export all's sign-in waits (ADR-1351): its tab opened and brought to the f
       text: 'Il Conto is reading Example Bank in this tab, with your session. Keep it open until the run ends. If nothing happens, open one of your accounts here.',
     }, { frameId: 0 }]);
     await env.runBanner(1, null);
-    assert.deepEqual(last(1)[0], ['send', 1, { ilcontoSignIn: 'hide' }, { frameId: 0 }]);
+    // (The watcher a supported page's load puts in may come between: the banner's own message is the last sent.)
+    assert.deepEqual(api.calls.filter((c) => c[0] === 'send').at(-1), ['send', 1, { ilcontoSignIn: 'hide' }, { frameId: 0 }]);
     // Its captured headers late (ADR-1002 decision 39): open any account there, with the seconds left.
     for (const [n, left] of [[57, '57 seconds left'], [1, '1 second left']]) {
       await env.waitBanner(1, 'Example Bank', n);
@@ -679,7 +683,7 @@ test("Export all's sign-in waits (ADR-1351): its tab opened and brought to the f
     // The tabs' loads and closes, told the exporter.
     const told = [];
     const ex = bg.env.exporter;
-    const kept = { tabLoaded: ex.tabLoaded, tabClosed: ex.tabClosed, fromBanner: ex.fromBanner, stop: ex.stop, skip: ex.skip, retry: ex.retry, front: ex.front, signIns: ex.signIns };
+    const kept = { tabLoaded: ex.tabLoaded, tabClosed: ex.tabClosed, fromBanner: ex.fromBanner, stop: ex.stop, skip: ex.skip, retry: ex.retry, openPage: ex.openPage, front: ex.front, signIns: ex.signIns };
     ex.tabLoaded = (...a) => told.push(['loaded', ...a]);
     ex.tabClosed = async (...a) => { told.push(['closed', ...a]); throw new Error('gone'); };
     ex.fromBanner = async (...a) => { told.push(['banner', ...a]); throw new Error('gone'); };
@@ -696,22 +700,32 @@ test("Export all's sign-in waits (ADR-1351): its tab opened and brought to the f
       [{ ilcontoSignIn: 'skip' }, { id: 'ext', tab, frameId: 0 }],
       [{ ilcontoSignIn: 'stop' }, { id: 'ext', tab, frameId: 0 }],
       [{ ilcontoSignIn: 'retry' }, { id: 'ext', tab, frameId: 0 }],
+      [{ ilcontoSignIn: 'open' }, { id: 'ext', tab, frameId: 0 }],
+      // Never from a frame, nor another extension, nor a word it doesn't know.
+      [{ ilcontoSignIn: 'open' }, { id: 'ext', tab, frameId: 3 }],
+      [{ ilcontoSignIn: 'open' }, { id: 'other', tab, frameId: 0 }],
+      [{ ilcontoSignIn: 'navigate' }, { id: 'ext', tab, frameId: 0 }],
     ]) api.runtime.onMessage.fire(message, sender, () => {});
     await tick();
-    assert.deepEqual(told, [['loaded', 1, 'https://bank.example/accounts'], ['closed', 1], ['banner', 70, 'skip'], ['banner', 70, 'stop'], ['banner', 70, 'retry']]);
+    assert.deepEqual(told, [['loaded', 1, 'https://bank.example/accounts'], ['closed', 1], ['banner', 70, 'skip'], ['banner', 70, 'stop'], ['banner', 70, 'retry'], ['banner', 70, 'open']]);
     // The panel's: how many may ask, Stop, Skip this one, Go to its tab.
     ex.signIns = async (keys) => ({ asks: keys === undefined ? 2 : keys.length, of: 3 });
     ex.stop = () => told.push(['stop']);
     ex.skip = async (key) => told.push(['skip', key]);
     ex.retry = async (key) => told.push(['retry', key]);
+    ex.openPage = async (key) => told.push(['open', key]);
     ex.front = async (key) => told.push(['front', key]);
     assert.deepEqual((await ask({ action: 'export-sign-ins' })).value, { asks: 2, of: 3 });
     assert.deepEqual((await ask({ action: 'export-sign-ins', keys: ['a'] })).value, { asks: 1, of: 3 });
     assert.equal((await ask({ action: 'export-stop' })).value.running, false);
     assert.equal((await ask({ action: 'export-skip', key: 'k' })).value.running, false);
     assert.equal((await ask({ action: 'export-retry', key: 'k' })).value.running, false);
+    assert.equal((await ask({ action: 'export-open-page', key: 'k' })).value.running, false);
     assert.deepEqual(await ask({ action: 'export-front', key: 'k' }), { ok: true, value: null });
-    assert.deepEqual(told.slice(5), [['stop'], ['skip', 'k'], ['retry', 'k'], ['front', 'k']]);
+    assert.deepEqual(told.slice(6), [['stop'], ['skip', 'k'], ['retry', 'k'], ['open', 'k'], ['front', 'k']]);
+    // A page's "Open <page>": that page in the tab the source waits on, in front.
+    await exporterEnv.openIn(1, 'https://bank.example/history');
+    assert.deepEqual(api.calls.filter((c) => c[0] === 'update').at(-1), ['update', 1, { url: 'https://bank.example/history', active: true }]);
     Object.assign(ex, kept);
   }
 });

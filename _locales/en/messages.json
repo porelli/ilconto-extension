@@ -5120,6 +5120,12 @@
       }
     }
   },
+  "run_page_closed": {
+    "message": "Its tab was closed while it waited for its page to load, so the rest wasn't read."
+  },
+  "run_page_skipped": {
+    "message": "You skipped it while it waited for its page to load, so the rest wasn't read."
+  },
   "run_seconds_left_one": {
     "message": "$n$ second left",
     "placeholders": {
@@ -5463,6 +5469,26 @@
     "placeholders": {
       "name": {
         "content": "$1"
+      }
+    }
+  },
+  "run_waiting_page": {
+    "message": "$name$ stopped before reading everything ($position$ of $total$); what it read is sent. $reason$. Once $page$ loads in its tab, it reads the rest by itself.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "position": {
+        "content": "$2"
+      },
+      "total": {
+        "content": "$3"
+      },
+      "reason": {
+        "content": "$4"
+      },
+      "page": {
+        "content": "$5"
       }
     }
   },
@@ -6237,6 +6263,9 @@
   "sources_live_next": {
     "message": "Up next"
   },
+  "sources_live_page": {
+    "message": "Waiting for you to open a page"
+  },
   "sources_live_sign_in": {
     "message": "Waiting for you to sign in"
   },
@@ -6265,6 +6294,25 @@
   },
   "sources_open_inbox": {
     "message": "Open your Inbox"
+  },
+  "sources_open_page": {
+    "message": "Open $page$",
+    "placeholders": {
+      "page": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_open_page_label": {
+    "message": "Open $page$ in $name$'s tab",
+    "placeholders": {
+      "page": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
   },
   "sources_permission": {
     "message": "the extension needs your permission to reach $origin$",

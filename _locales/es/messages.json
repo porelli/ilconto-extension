@@ -5120,6 +5120,12 @@
       }
     }
   },
+  "run_page_closed": {
+    "message": "Su pestaña se cerró mientras esperaba a que se cargara su página, así que el resto no se leyó."
+  },
+  "run_page_skipped": {
+    "message": "Lo omitiste mientras esperaba a que se cargara su página, así que el resto no se leyó."
+  },
   "run_seconds_left_one": {
     "message": "Queda $n$ segundo",
     "placeholders": {
@@ -5463,6 +5469,26 @@
     "placeholders": {
       "name": {
         "content": "$1"
+      }
+    }
+  },
+  "run_waiting_page": {
+    "message": "$name$ se detuvo antes de leerlo todo ($position$ de $total$); lo que leyó ya se envió. $reason$. En cuanto $page$ se cargue en su pestaña, lee el resto por sí solo.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "position": {
+        "content": "$2"
+      },
+      "total": {
+        "content": "$3"
+      },
+      "reason": {
+        "content": "$4"
+      },
+      "page": {
+        "content": "$5"
       }
     }
   },
@@ -6237,6 +6263,9 @@
   "sources_live_next": {
     "message": "A continuación"
   },
+  "sources_live_page": {
+    "message": "Esperando a que abras una página"
+  },
   "sources_live_sign_in": {
     "message": "Espera a que inicies sesión"
   },
@@ -6265,6 +6294,25 @@
   },
   "sources_open_inbox": {
     "message": "Abrir tu Bandeja de entrada"
+  },
+  "sources_open_page": {
+    "message": "Abrir $page$",
+    "placeholders": {
+      "page": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_open_page_label": {
+    "message": "Abrir $page$ en la pestaña de $name$",
+    "placeholders": {
+      "page": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
   },
   "sources_permission": {
     "message": "la extensión necesita tu permiso para llegar a $origin$",

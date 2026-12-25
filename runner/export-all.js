@@ -544,6 +544,39 @@
     return said === '' ? null : said.slice(0, 2 * MESSAGE_CHARS);
   }
 
+  /** What an adapter's last progress says when its partial run needs a page of its site loaded in the person's tab (pageOf). */
+  const PAGE = 'page';
+  /** The most of that page's name its button shows ("Open Transaction History"). */
+  const PAGE_TITLE_CHARS = 60;
+
+  /**
+   * The page an adapter's partial run `report` asks to have loaded in the
+   * person's tab before it can read the rest, as its last progress says it
+   * (`needs_you: 'page'`, its `message` what to do, and `page`: `{url,
+   * title}`): Bitstamp's card history answers its security page until its
+   * Transaction History has loaded in the tab with its own scripts (the
+   * operator's finding of 2026-12-25). `{url, title, reason}`, only for an
+   * https page on the adapter's own hosts (`allowed(hostname)`, its
+   * manifest's), with no credentials in it, a name of at most
+   * PAGE_TITLE_CHARS and words of what to do; null for any other end.
+   */
+  function pageOf(report, allowed) {
+    if (!report || !report.result || report.result.outcome !== 'partial' || !Array.isArray(report.progress)) return null;
+    const last = report.progress[report.progress.length - 1];
+    if (!last || last.needs_you !== PAGE || !last.page || typeof last.page !== 'object') return null;
+    const title = typeof last.page.title === 'string' ? last.page.title.trim() : '';
+    const reason = typeof last.message === 'string' ? last.message.trim() : '';
+    if (title === '' || title.length > PAGE_TITLE_CHARS || reason === '' || typeof last.page.url !== 'string') return null;
+    let url;
+    try {
+      url = new URL(last.page.url);
+    } catch {
+      return null;
+    }
+    if (url.protocol !== 'https:' || url.username !== '' || url.password !== '' || !allowed(url.hostname)) return null;
+    return { url: url.href, title, reason: reason.slice(0, 2 * MESSAGE_CHARS) };
+  }
+
   /**
    * What a running source does now, from its adapter's latest progress
    * (`ctx.progress`, any object): its message (`Account 3 of 7`), else
@@ -551,7 +584,9 @@
    * what it waits for the person to do in the run's tab (`needs_you`:
    * `sign_in`, `check` for a puzzle or a check the site shows, `step_up`
    * for a code the site asks for though signed in (stepUpOf), or
-   * `you` for anything else it names). Null for nothing it can say.
+   * `you` for anything else it names). Null for nothing it can say. A
+   * page to load (pageOf) waits for no one while the run goes on: the
+   * export asks for it once the run ended.
    */
   function stepOf(progress) {
     if (progress === null || typeof progress !== 'object') return null;
@@ -559,7 +594,7 @@
     const count = (v) => (Number.isInteger(v) && v >= 0 ? v : null);
     const [done, total] = [count(progress.done), count(progress.total)];
     const steps = done !== null && total !== null && total > 0;
-    const needs = NEEDS.has(progress.needs_you) ? progress.needs_you : progress.needs_you ? 'you' : null;
+    const needs = NEEDS.has(progress.needs_you) ? progress.needs_you : progress.needs_you && progress.needs_you !== PAGE ? 'you' : null;
     if (message === null && !steps && needs === null) return null;
     return { message, done: steps ? Math.min(done, total) : null, total: steps ? total : null, needs_you: needs };
   }
@@ -1277,6 +1312,8 @@
         // "Export now" on the side panel's tab runs on that tab (ADR-1002 decision 28); a source, on one of its site's.
         // A sign-in tab's copy runs behind it, the person kept where they sign in (ADR-1351).
         const where = source.tabId === undefined ? await whereFrom(source, manifest) : source.behind === true ? { tabId: source.tabId, behind: true } : { tabId: source.tabId };
+        // The person's tab it ran from, if any: where a page its adapter names is opened at their press (pageToOpen).
+        ranFrom.set(source.key, Number.isInteger(where.tabId) ? where.tabId : null);
         // What the adapter kept for the source (ADR-1002 decision 41), for a run that goes on from what Il Conto took.
         const kept = destinations.ilconto && source.last && source.last.ilconto && source.everything !== true ? source.kept : undefined;
         report = await env.runner.start({ ...where, adapter, since, trigger: 'all', known: knows(source, destinations), ...(kept === undefined ? {} : { kept }) }, (p) => {
@@ -1430,7 +1467,7 @@
     }
 
     /** A source's line before its run: waiting, nothing read. */
-    const blankResult = (key, name) => ({ key, name, status: 'waiting', reason: null, detail: null, read: false, counts: {}, files: 0, saved: false, sent: null, sent_line: null, send_error: null, send_code: null, unsent: null, notice: null, logs: [], tab_id: null, own_tab: false, waiting: false, step_up: false, started_at: null, ended_at: null, reading: null, review_url: null });
+    const blankResult = (key, name) => ({ key, name, status: 'waiting', reason: null, detail: null, read: false, counts: {}, files: 0, saved: false, sent: null, sent_line: null, send_error: null, send_code: null, unsent: null, notice: null, logs: [], tab_id: null, own_tab: false, waiting: false, step_up: false, page: null, started_at: null, ended_at: null, reading: null, review_url: null });
 
     /**
      * "Send again": what source `held.key`'s run read and Il Conto didn't
@@ -1926,6 +1963,10 @@
      * whether that tab loaded a page of its hosts since it was last tried.
      */
     let waiting = [];
+    /** The person's tab each source's last run started from (its copy's, or their own), by key; null for a tab the run opened. */
+    const ranFrom = new Map();
+    /** Why a source waiting for a page no longer waits, in its own words, by a sign-in's. */
+    const PAGE_SAID = { run_skipped_by_you: 'run_page_skipped', run_sign_in_closed: 'run_page_closed' };
     /** Wakes the export while it waits for a sign-in, a skip or a stop. */
     let wake = () => {};
     const resultOf = (key) => state.results.find((r) => r.key === key);
@@ -1939,21 +1980,23 @@
       const result = resultOf(key);
       const w = waiting.find((x) => x.source.key === key);
       const at = { name: result.name, position: state.results.indexOf(result) + 1, total: state.results.length };
+      // A page to load: the adapter's own words of what to do, its page's button, and that it carries on once it loads.
+      if (w !== undefined && w.page) return I18n.coded('run_waiting_page', { ...at, reason: w.page.reason.replace(/[.\s]+$/, ''), page: w.page.title });
       // A step-up: the adapter's own words of what to do, and Run again (the site's dialog loads no page).
       if (w !== undefined && w.stepUp) return I18n.coded('run_waiting_step_up', { ...at, reason: w.stepUp.replace(/[.\s]+$/, '') });
       return I18n.coded(w !== undefined && w.own ? 'run_waiting_sign_in_here' : 'run_waiting_sign_in', at);
     }
 
     /** Why waiting source `w` waits, as the shared line says it: a sign-in's `needs_you` ("to sign in"); a step-up's none, its words saying it. */
-    const waitReason = (w) => (w.stepUp ? null : 'needs_you');
+    const waitReason = (w) => (w.stepUp || w.page ? null : 'needs_you');
 
-    /** Waiting source `w`'s banner: its words, and Run again on a step-up's. */
-    const bannerOf = (w) => env.banner(w.tabId, waitingWords(w.source.key), Boolean(w.stepUp)).catch(() => {});
+    /** Waiting source `w`'s banner: its words, Run again on a step-up's, its page's button on a page's (none before it has a tab). */
+    const bannerOf = (w) => (w.tabId === null ? Promise.resolve() : env.banner(w.tabId, waitingWords(w.source.key), Boolean(w.stepUp), w.page ? w.page.title : null).catch(() => {}));
 
     /** The first source waiting: its tab to the front, with its banner. */
     async function frontWaiting() {
       const [first] = waiting;
-      if (first === undefined) return;
+      if (first === undefined || first.tabId === null) return;
       await env.front(first.tabId).catch(() => {});
       await bannerOf(first);
     }
@@ -1972,8 +2015,40 @@
       // A step-up asks for a code on the site's page, signed in: its page, not its sign-in page.
       const stepUp = stepUpOf(report);
       const tab = own ? { id: report.own_tab } : await env.signInTab((!stepUp && manifest && manifest.sign_in_url) || source.url, waiting.length === 0);
-      waiting.push({ source, tabId: tab.id, own, stepUp, hosts: manifest.hosts, ended: { status: result.status, reason: result.reason, detail: result.detail }, loaded: false, trying: false, skipped: undefined });
+      waiting.push({ source, tabId: tab.id, own, stepUp, page: null, hosts: manifest.hosts, ended: { status: result.status, reason: result.reason, detail: result.detail }, loaded: false, trying: false, skipped: undefined });
       Object.assign(result, { status: 'waiting', reason: stepUp ? null : 'needs_you', detail: waitingWords(source.key), tab_id: tab.id, waiting: true, step_up: Boolean(stepUp) });
+      if (waiting.length === 1) await frontWaiting();
+    }
+
+    /**
+     * The page source `source`'s partial run `report` (its line `result`)
+     * asks to have loaded in the person's tab (pageOf), when it waits for
+     * it: only a run Il Conto alone took, counted as delivered (ADR-1005
+     * decision 16), so the run after the load reads only what it missed;
+     * else null, and it ends partial as before.
+     */
+    async function pageToOpen(source, result, report) {
+      if (result.status !== 'partial' || !state.destinations.ilconto || state.destinations.files || !result.sent || !delivers('partial', report && report.kept)) return null;
+      const manifest = await manifestOf(source.adapter);
+      return manifest === null ? null : pageOf(report, (host) => env.runtime.hostAllowed(manifest.hosts, host));
+    }
+
+    /**
+     * Source `source`'s run ended partial, sent, and its adapter names `page`
+     * to load in the person's tab before it reads the rest (pageToOpen): it
+     * waits, on that tab (its own, or the one its run copied), until the
+     * person presses "Open <page>" there or in its line (`openPage`), or
+     * loads a page of its hosts in it themselves; that load runs it again
+     * (`tabLoaded`). Nothing loads before: a run whose tab it opened itself
+     * waits on none, and the press opens the page in a new tab.
+     */
+    async function askPage(source, result, report, page) {
+      const manifest = await manifestOf(source.adapter);
+      const own = report !== undefined && Number.isInteger(report.own_tab);
+      const tabId = own ? report.own_tab : Number.isInteger(source.tabId) ? source.tabId : ranFrom.get(source.key) ?? null;
+      waiting.push({ source, tabId, own, stepUp: null, page, hosts: manifest.hosts, ended: { status: result.status, reason: result.reason, detail: result.detail }, loaded: false, trying: false, skipped: undefined });
+      Object.assign(result, { status: 'waiting', reason: null, tab_id: tabId, waiting: true, step_up: false, page: page.title });
+      result.detail = waitingWords(source.key);
       if (waiting.length === 1) await frontWaiting();
     }
 
@@ -1981,7 +2056,8 @@
      * Waiting source `w` is done waiting (`said`: why it was skipped, with
      * what its signed-out run said, else its run read): its banner gone,
      * the next to the front when it was first, unless all stop (`front`
-     * false).
+     * false). One waiting for a page ends as its run did (partial, its
+     * part sent), with why it no longer waits.
      */
     async function doneWaiting(w, said, front = true) {
       const first = waiting[0] === w;
@@ -1992,12 +2068,15 @@
       const result = resultOf(w.source.key);
       result.waiting = false;
       result.step_up = false;
+      result.page = null;
       if (said !== undefined) {
-        const detail = w.ended.detail ? I18n.list([I18n.coded(said), w.ended.detail]) : I18n.coded(said);
-        Object.assign(result, { status: 'skipped', reason: null, detail, tab_id: null });
+        // One waiting for a page: why in its own words (a skip or a closed tab, not while it waited for a sign-in).
+        const why = (w.page && PAGE_SAID[said]) || said;
+        const detail = w.ended.detail ? I18n.list([I18n.coded(why), w.ended.detail]) : I18n.coded(why);
+        Object.assign(result, { status: w.page ? w.ended.status : 'skipped', reason: w.page ? w.ended.reason : null, detail, tab_id: null });
         await ran(w.source.key, w.ended);
       }
-      await env.banner(w.tabId, null).catch(() => {});
+      if (w.tabId !== null) await env.banner(w.tabId, null).catch(() => {});
       if (first && front) await frontWaiting();
     }
 
@@ -2007,6 +2086,12 @@
       const result = resultOf(source.key);
       if (result.status === 'signed_out' && source.tabId === undefined && !state.stopped) {
         await askSignIn(source, result, report);
+        return;
+      }
+      // Partial until a page of its site loads in the person's tab: it waits for that load ("Export now" too, on its tab).
+      const page = state.stopped ? null : await pageToOpen(source, result, report);
+      if (page !== null) {
+        await askPage(source, result, report, page);
         return;
       }
       reportDue(source.key);
@@ -2030,7 +2115,9 @@
       const before = unreported.get(w.source.key);
       /** A try that ran nothing of its own (its tab had left its page, or closed): the report is still the signed-out try's. */
       const keepReport = () => (before === undefined ? unreported.delete(w.source.key) : unreported.set(w.source.key, before));
-      const report = await exportSource({ ...w.source, tabId: w.tabId, behind: true }, destinations, stop);
+      // After a page's wait, the source as its partial run left it (delivered, with the part to read again), not as the export began.
+      const stored = w.page ? (await kept()).find((s) => s.key === w.source.key) : undefined;
+      const report = await exportSource({ ...(stored || w.source), tabId: w.tabId, behind: true }, destinations, stop);
       w.trying = false;
       const result = resultOf(w.source.key);
       // Its tab closed while it tried, before the browser said so: the try failed on it, and it is skipped as closed.
@@ -2052,7 +2139,16 @@
       if (result.status === 'signed_out' && !state.stopped) {
         // Asked again: a step-up still, or now a sign-in (its words and banner follow).
         w.stepUp = stepUpOf(report);
-        Object.assign(result, { status: 'waiting', reason: waitReason(w), detail: waitingWords(w.source.key), tab_id: w.tabId, step_up: Boolean(w.stepUp) });
+        w.page = null;
+        Object.assign(result, { status: 'waiting', reason: waitReason(w), detail: waitingWords(w.source.key), tab_id: w.tabId, step_up: Boolean(w.stepUp), page: null });
+        if (waiting[0] === w) await bannerOf(w);
+        return;
+      }
+      // Partial again for want of its page (its new part sent): it waits for the page again, with what this run said.
+      const page = state.stopped || w.skipped !== undefined ? null : await pageToOpen(w.source, result, report);
+      if (page !== null) {
+        Object.assign(w, { page, stepUp: null, ended: { status: result.status, reason: result.reason, detail: result.detail } });
+        Object.assign(result, { status: 'waiting', reason: null, detail: waitingWords(w.source.key), tab_id: w.tabId, waiting: true, step_up: false, page: page.title });
         if (waiting[0] === w) await bannerOf(w);
         return;
       }
@@ -2468,6 +2564,25 @@
         wake();
       },
 
+      /**
+       * "Open <page>" of source `key`, waiting for a page of its site (pageOf): that page in the tab it
+       * waits on, in front (a new tab of the person's when its run opened its own), at the person's
+       * press only; its load then runs the source again, as any page of its hosts loaded there does.
+       * Only the page pageOf let through (an https page of its adapter's hosts), never one the press names.
+       */
+      async openPage(key) {
+        const w = waiting.find((x) => x.source.key === key);
+        if (w === undefined || !w.page) throw new ExportError('not_waiting', I18n.coded('error_not_waiting'));
+        if (w.tabId === null) {
+          const tab = await env.signInTab(w.page.url, true);
+          w.tabId = tab.id;
+          resultOf(key).tab_id = tab.id;
+          return;
+        }
+        await env.openIn(w.tabId, w.page.url);
+        await env.front(w.tabId).catch(() => {});
+      },
+
       /** "Stop": nothing more starts; what runs now ends, those waiting or left are skipped. */
       stop() {
         if (!state.running) return;
@@ -2480,6 +2595,7 @@
         const w = waiting.find((x) => x.tabId === tabId);
         if (w === undefined) return;
         if (what === 'retry' && w.stepUp) await this.retry(w.source.key);
+        if (what === 'open' && w.page) await this.openPage(w.source.key);
         if (what === 'skip') await skipWaiting(w, 'run_skipped_by_you');
         if (what === 'stop') this.stop();
       },
@@ -2497,5 +2613,5 @@
     };
   }
 
-  return { SOURCES, UNSENT, CHANGED, UNSENT_CHARS, CAPABILITIES, delivers, stepUpOf, MAX_ACCOUNTS, siteAccounts, failedAccounts, ranAs, runReport, reviewUrl, storeStartOf, isStore, isClaims, readsAccounts, ROWS, problemsOf, receiptsFor, stepOf, OVERLAP_DAYS, startFor, lacks, lacksBy, latestOf, accountsIn, newestTaken, newestTakenBy, lastDayOf, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, STOPPED, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
+  return { SOURCES, UNSENT, CHANGED, UNSENT_CHARS, CAPABILITIES, delivers, stepUpOf, pageOf, PAGE_TITLE_CHARS, MAX_ACCOUNTS, siteAccounts, failedAccounts, ranAs, runReport, reviewUrl, storeStartOf, isStore, isClaims, readsAccounts, ROWS, problemsOf, receiptsFor, stepOf, OVERLAP_DAYS, startFor, lacks, lacksBy, latestOf, accountsIn, newestTaken, newestTakenBy, lastDayOf, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, STOPPED, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
 });

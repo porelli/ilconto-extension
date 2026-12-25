@@ -5120,6 +5120,12 @@
       }
     }
   },
+  "run_page_closed": {
+    "message": "Sein Tab wurde geschlossen, während es auf das Laden seiner Seite wartete, daher wurde der Rest nicht gelesen."
+  },
+  "run_page_skipped": {
+    "message": "Du hast es übersprungen, während es auf das Laden seiner Seite wartete, daher wurde der Rest nicht gelesen."
+  },
   "run_seconds_left_one": {
     "message": "Noch $n$ Sekunde",
     "placeholders": {
@@ -5463,6 +5469,26 @@
     "placeholders": {
       "name": {
         "content": "$1"
+      }
+    }
+  },
+  "run_waiting_page": {
+    "message": "$name$ hat angehalten, bevor alles gelesen war ($position$ von $total$); was es gelesen hat, ist gesendet. $reason$. Sobald $page$ in seinem Tab geladen ist, liest es den Rest von selbst.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "position": {
+        "content": "$2"
+      },
+      "total": {
+        "content": "$3"
+      },
+      "reason": {
+        "content": "$4"
+      },
+      "page": {
+        "content": "$5"
       }
     }
   },
@@ -6237,6 +6263,9 @@
   "sources_live_next": {
     "message": "Als Nächstes"
   },
+  "sources_live_page": {
+    "message": "Wartet, bis du eine Seite öffnest"
+  },
   "sources_live_sign_in": {
     "message": "Wartet auf deine Anmeldung"
   },
@@ -6265,6 +6294,25 @@
   },
   "sources_open_inbox": {
     "message": "Deinen Eingang öffnen"
+  },
+  "sources_open_page": {
+    "message": "$page$ öffnen",
+    "placeholders": {
+      "page": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_open_page_label": {
+    "message": "$page$ im Tab von $name$ öffnen",
+    "placeholders": {
+      "page": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
   },
   "sources_permission": {
     "message": "Die Erweiterung braucht deine Erlaubnis, $origin$ zu erreichen",
