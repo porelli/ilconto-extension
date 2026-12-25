@@ -378,7 +378,10 @@ for (const name of BROWSERS) {
         let said = '';
         await settled(async () => /whole history/.test(said = await world.browser.evaluate(page, "document.getElementById('be-status').textContent")));
         assert.equal(said, "Example Bank's next export sends its whole history.");
-        assert.match(await world.browser.evaluate(page, "document.getElementById('be-src-list').textContent"), /Not exported yet/);
+        // Its row says its whole history goes on its next export, not "Not exported yet" under its completed last run.
+        let row = '';
+        await settled(async () => /Sends its whole history again on its next export/.test(row = await world.browser.evaluate(page, "document.getElementById('be-src-list').textContent")));
+        assert.doesNotMatch(row, /Not exported yet/);
       } finally {
         await world.browser.closeTab(page);
       }
