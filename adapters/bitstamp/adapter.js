@@ -51,9 +51,17 @@
 // then reads. On a tab open for hours the export answered a 212-byte page
 // of Bitstamp's site check (Imperva's) instead of its CSV, and answered
 // CSV again once that page had been loaded (the operator's 1.2.4 run,
-// 2026-12-24). Nothing of the check is run, fetched or answered by the
-// adapter: if the export still answers a page, the run stops and says to
-// open bitstamp.net in the tab, never to sign in.
+// 2026-12-24). On a tab open 1.2 hours on Transaction History, the run's
+// own GET of that page already answered the check's script page (200, 212
+// bytes), the export too, while the balances answered; one ordinary load
+// of the page in the tab cleared it (the operator's 1.0.20 retest,
+// 2026-12-25). Nothing of the check is run, fetched or answered by the
+// adapter: when the page answers the check's, the run stops there, before
+// any read; when a read answers a page, it stops at that read. Either way
+// it never says to sign in: its last progress names Transaction History
+// (`needs_you: "page"`), so the extension waits with "Open Transaction
+// History" and runs it again once the page loaded in the tab, at the
+// person's press or by their own load (ADR-1005 decision 17).
 //
 // Bitstamp serves more than 90 days of history (the export, and the web
 // history's windows) only to a session strongly authenticated within the
@@ -150,18 +158,19 @@ class SignedOut extends Error {}
 // A page where data or the export's CSV was expected: Bitstamp's site
 // check (an HTML body, as Imperva's 212-byte page), never a sign-in.
 class SiteCheck extends Error {}
-const SITE_CHECK = "Bitstamp's site check stopped the read: open bitstamp.net in this tab, then run it again";
+const SITE_CHECK = "Bitstamp's site check stopped the read until its Transaction History has loaded in this tab: press Open Transaction History, or open it in this tab, and the export then carries on";
 // Bitstamp asks for a security code again before it shows the history
 // (it redirects to /security/request-token/).
 class StepUp extends Error {}
-const STEP_UP = "Bitstamp asks you to confirm it's you: open your transaction history on bitstamp.net, enter the code it asks for, then run it again";
+// Said without "run it again": the extension's wait adds its own "Then press Run again".
+const STEP_UP = "Bitstamp asks you to confirm it's you: open your transaction history on bitstamp.net and enter the code it asks for";
 // Bitstamp's own answer to a request it serves only after a fresh code: a
 // 401 or 403 whose JSON says `"code": "sca-required"`. Its export and its
 // web history answer a fromDate within the last 90 days on the session
 // alone and ask for strong authentication for anything older (the
 // operator's 1.2.3 and 1.2.4 runs, 2026-12-23 and 2026-12-24).
 const SCA_REQUIRED = "sca-required";
-const SCA_EXPORT = "Bitstamp asks you to confirm it's you to read more than 90 days back: on its Transaction History, open the export options, pick a start date more than 90 days ago and press Export selection, then enter your password and authenticator code. It lasts an hour: run this again within it";
+const SCA_EXPORT = "Bitstamp asks you to confirm it's you to read more than 90 days back: on its Transaction History, open the export options, pick a start date more than 90 days ago and press Export selection, then enter your password and authenticator code. It lasts an hour";
 // Its security page without a code to enter: Bitstamp's security check
 // stopped the read, until Transaction History loads in the person's tab.
 const STOPPED = "Bitstamp's security check holds back the card history until its Transaction History has loaded in this tab: press Open Transaction History, or open it in this tab, and the export then carries on";
@@ -656,17 +665,28 @@ const cardCommon = (row) => ({
 });
 
 /**
+ * Whether `html` is Bitstamp's site check's page (Imperva's, some 212
+ * bytes): its script and an empty body, never Transaction History's.
+ */
+const checkPage = (html) => /_Incapsula_Resource/.test(String(html ?? "")) || (/<script\b/i.test(String(html ?? "")) && /<body\b[^>]*>\s*<\/body>/i.test(String(html ?? "")));
+
+/**
  * Loads the Transaction History page, the export's own (HISTORY_PAGE), as
- * the browser asks for a page: its markup isn't read. Landing on the
- * security page is the step-up; another answer than the page is logged,
- * and the export says what it gives.
+ * the browser asks for a page: its markup is only told apart from the
+ * site check's. Landing on the security page is the step-up; the site
+ * check's page (SiteCheck) stops the run before any read; another answer
+ * than the page is logged, and the export says what it gives.
  */
 async function historyPage(ctx) {
   ctx.progress({ message: "Bitstamp's Transaction History page" });
   const page = await ctx.fetch(HISTORY_PAGE, { headers: { accept: "text/html,application/xhtml+xml" } });
   if (SECURITY.test(String(page.url ?? ""))) throw new StepUp(STEP_UP);
+  if (checkPage(page.text())) throw new SiteCheck(SITE_CHECK);
   if (!page.ok) ctx.log(`Bitstamp's Transaction History page answered ${page.status}`);
 }
+
+/** The progress naming Transaction History, whose load in the person's tab lifts the stop `said` (ADR-1005 decision 17). */
+const pageWait = (ctx, said) => ctx.progress({ message: said, needs_you: "page", page: { url: HISTORY_PAGE, title: HISTORY_TITLE } });
 
 /**
  * Whether Bitstamp says the session is strongly authenticated now (its
@@ -862,10 +882,9 @@ defineAdapter(async (ctx) => {
       unread.push(read.missing);
     }
     if (unknown.size > 0) ctx.log(`rows of kinds read by their amount only: ${[...unknown].join(", ")}`);
-    // Stopped by the security check: its last progress names the page whose load in the tab lifts it, for the extension's button.
-    if (problems.length === 0 && (read.stopped === "security" || skipped === "security")) {
-      ctx.progress({ message: STOPPED, needs_you: "page", page: { url: HISTORY_PAGE, title: HISTORY_TITLE } });
-    }
+    // Stopped by the security check or the site check: its last progress names the page whose load in the tab lifts it, for the extension's button.
+    const lifted = [read.stopped, skipped].find((stop) => stop === "security" || stop === "site_check");
+    if (problems.length === 0 && lifted !== undefined) pageWait(ctx, STOP_SAID[lifted]);
     if (problems.length > 0 || stops.length > 0) ctx.accountFailed(ACCOUNT, [...stops, ...problems].join("; "));
     // The account's start (ADR-1052): read whole, the day before its first row; with the card history cut, once its part is read.
     const owed = isDay(extension.kept?.resumes?.first) ? extension.kept.resumes.first : null;
@@ -882,7 +901,11 @@ defineAdapter(async (ctx) => {
     }
   } catch (error) {
     if (error instanceof StepUp) stepUp(ctx, error.message);
-    else if (error instanceof SignedOut || error instanceof SiteCheck) ctx.status("signed_out", { reason: error.message });
+    else if (error instanceof SiteCheck) {
+      // Stopped before the export was read, signed in: it waits for Transaction History to load in the tab, never for a sign-in.
+      pageWait(ctx, error.message);
+      ctx.status("signed_out", { reason: error.message });
+    } else if (error instanceof SignedOut) ctx.status("signed_out", { reason: error.message });
     else throw error;
   }
 });

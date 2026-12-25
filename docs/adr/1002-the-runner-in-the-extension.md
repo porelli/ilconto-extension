@@ -1062,9 +1062,12 @@ no timer and no state: the coordinator's call, the extension adds them until it 
    GET of the Transaction History page (`/account/transactions/`, the export's own page, as a
    browser asks for it; the tab is still never navigated, 32), then Bitstamp's strong
    authentication status when it reads more than 90 days back, then the reads. A page where
-   the export's CSV or data was expected (its site check's, Imperva's) stops the run saying
-   "open bitstamp.net in this tab, then run it again", never to sign in; nothing of the check
-   is run, fetched or answered, and nothing is retried.
+   the export's CSV or data was expected (its site check's, Imperva's) stops the run, never
+   saying to sign in; nothing of the check is run, fetched or answered, and nothing is retried.
+   Since 1.2.7 the page's own GET answering the check's script page stops the run there,
+   before any read, and every site check's stop names Transaction History, so the extension
+   waits for it with "Open Transaction History" (ADR-1005 decision 17, amended later on
+   2026-12-25).
 
 ## Alternatives considered
 ## Alternatives considered

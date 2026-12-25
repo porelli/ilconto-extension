@@ -262,7 +262,7 @@ test("a call that lands on Bitstamp's security page: its code form is the step-u
 // Bitstamp's site check (Imperva) as the export answered it on a tab open for hours (the operator's
 // 1.2.4 run, 2026-12-24): a page of some 212 bytes, synthetic here.
 const SITE_PAGE = '<html><head><META NAME="robots" CONTENT="noindex,nofollow"><script src="/_Incapsula_Resource?SYNTHETIC=1"></script></head><body></body></html>';
-const SITE_CHECK = "Bitstamp's site check stopped the read: open bitstamp.net in this tab, then run it again";
+const SITE_CHECK = "Bitstamp's site check stopped the read until its Transaction History has loaded in this tab: press Open Transaction History, or open it in this tab, and the export then carries on";
 
 test("Bitstamp's site check: a page where the export's CSV or data was expected stops the run, never saying sign in; in the history it keeps the rest", async () => {
   const page = text(SITE_PAGE, 200, 'text/html');
@@ -281,6 +281,32 @@ test("Bitstamp's site check: a page where the export's CSV or data was expected 
   const bal = await runAdapter(DIR, { answer: on(BALANCES, () => page) });
   assert.equal(bal.result.outcome, 'signed_out');
   assert.equal(bal.result.reason, SITE_CHECK);
+});
+
+test("Bitstamp's site check on the Transaction History page itself (the operator's 1.0.20 retest, 2026-12-25): the run stops there, before any read, and waits for that page to load in the tab, never for a sign-in", async () => {
+  const HISTORY_PAGE = { url: 'https://www.bitstamp.net/account/transactions/', title: 'Transaction History' };
+  const seen = [];
+  const report = await runAdapter(DIR, { answer: (m, url) => { seen.push(url.pathname); return url.pathname === '/account/transactions/' ? text(SITE_PAGE, 200, 'text/html') : undefined; } });
+  assert.equal(report.result.outcome, 'signed_out');
+  assert.equal(report.result.reason, SITE_CHECK);
+  assert.deepEqual(seen, ['/account/transactions/'], 'nothing read after the page: no balances, no export, no history');
+  assert.deepEqual(report.progress.at(-1), { message: SITE_CHECK, needs_you: 'page', page: HISTORY_PAGE });
+  assert.ok(!report.requests.some((r) => r.navigation || /_Incapsula_Resource/.test(r.url) || r.method !== 'GET'), 'the check is neither loaded, fetched nor answered');
+  assert.deepEqual(report.outputs.accounts ?? [], []);
+  // Later, at the export or the balances: the same wait, its words saying the same.
+  for (const at of [EXPORT, BALANCES]) {
+    const later = await runAdapter(DIR, { answer: on(at, () => text(SITE_PAGE, 200, 'text/html')) });
+    assert.equal(later.result.outcome, 'signed_out');
+    assert.deepEqual(later.progress.at(-1), { message: SITE_CHECK, needs_you: 'page', page: HISTORY_PAGE }, at);
+  }
+  // In the card history, the rest kept: partial, its last progress naming the page with the site check's words.
+  const cut = await runAdapter(DIR, { answer: (m, url) => (url.pathname === HISTORY ? text(SITE_PAGE, 200, 'text/html') : undefined) });
+  assert.equal(cut.result.outcome, 'partial');
+  assert.deepEqual(cut.progress.at(-1), { message: SITE_CHECK, needs_you: 'page', page: HISTORY_PAGE });
+  // Transaction History's own page, whatever its size, is never taken for the check's.
+  const small = await runAdapter(DIR, { answer: on('/account/transactions/', () => text('<!doctype html><title>Transaction History</title><body><main>Transaction History</main><script src="/app.js"></script></body>', 200, 'text/html')) });
+  assert.equal(small.result.outcome, 'complete');
+  assert.ok(!small.progress.some((p) => p.needs_you === 'page'));
 });
 
 test('the Transaction History page is loaded first, the export after it, and nothing retried', async () => {
@@ -313,7 +339,7 @@ test('a refused session ends the run signed out; another failure fails it', asyn
   assert.equal((await runAdapter(DIR, { answer: on(BALANCES, () => text('{nope')) })).result.outcome, 'failed');
 });
 
-const SCA_EXPORT = "Bitstamp asks you to confirm it's you to read more than 90 days back: on its Transaction History, open the export options, pick a start date more than 90 days ago and press Export selection, then enter your password and authenticator code. It lasts an hour: run this again within it";
+const SCA_EXPORT = "Bitstamp asks you to confirm it's you to read more than 90 days back: on its Transaction History, open the export options, pick a start date more than 90 days ago and press Export selection, then enter your password and authenticator code. It lasts an hour";
 const SCA = '/api-internal/users/me/sca/';
 const scaStatus = (data) => on(SCA, () => json({ data }));
 
@@ -796,6 +822,13 @@ test("the tolerance's n counts every rounding of a row's EUR movement on the who
   // The whole history read again, with a count kept from an incremental run (3 of its rows): counted afresh, not added.
   const again = await runAdapter(DIR, { since: undefined, answer, extension: { kept: { through: '2026-11-19', subcent: { 'bitstamp EUR': 3 }, from: '2026-10-01' } } });
   assert.equal(tolerance(again), '0.12');
+});
+
+test("a step-up's words leave the retry to the extension, which adds \"Then press Run again.\" (the operator's nit of 2026-12-25)", async () => {
+  const weak = await runAdapter(DIR, { answer: scaStatus({ isStronglyAuthenticated: false }) });
+  assert.match(weak.result.reason, /then enter your password and authenticator code\. It lasts an hour$/);
+  const page = await runAdapter(DIR, { answer: on('/account/transactions/', () => ({ ...text('<html></html>', 200, 'text/html'), url: 'https://www.bitstamp.net/security/request-token/' })) });
+  for (const said of [weak.result.reason, page.result.reason]) assert.doesNotMatch(said, /run (it|this) again|Run again/i, said);
 });
 
 test("a step-up ends the run signed out with its last progress saying so (needs_you step_up, its words), so the extension asks for no sign-in; a refused session or the site check don't", async () => {
