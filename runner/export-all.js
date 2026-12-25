@@ -1184,6 +1184,8 @@
         url: source.url,
         from: source.from || null,
         last: { ilconto: (source.last && source.last.ilconto) || null, files: (source.last && source.last.files) || null },
+        // "Export everything again" pressed, its whole history not yet reached Il Conto (ADR-1052).
+        again: source.everything === true,
         gone: manifest === null,
         // A store's first export to Il Conto: where it starts, by what Il Conto has of it.
         start: manifest !== null && firstToIlConto(source) ? await startOf(manifest, mayAsk) : null,

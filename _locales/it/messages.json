@@ -6253,6 +6253,9 @@
   "sources_ilconto_title": {
     "message": "Il tuo Il Conto"
   },
+  "sources_last_again": {
+    "message": "Invia di nuovo tutta la sua cronologia alla prossima esportazione"
+  },
   "sources_last_both": {
     "message": "Ultimo invio a Il Conto: $ilconto$; ultimo salvataggio come file: $files$",
     "placeholders": {
@@ -6282,6 +6285,9 @@
   },
   "sources_last_none": {
     "message": "Non ancora esportata"
+  },
+  "sources_last_unsent": {
+    "message": "La sua ultima esecuzione ha letto, ma non è ancora stato inviato nulla a Il Conto né salvato come file"
   },
   "sources_list_title": {
     "message": "Fonti"

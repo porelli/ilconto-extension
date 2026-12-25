@@ -66,13 +66,24 @@
   /** The words of a language (`t`), English when none is given. */
   const english = () => I18n.words(I18n.BASE);
 
-  /** When a source last reached each destination, said plainly. */
-  function lastText(last, t = english()) {
+  /** The outcomes of a run that read: one shown beside "Not exported yet" would contradict it (the operator's nit of 2026-12-25). */
+  const READ_OUTCOMES = new Set(['complete', 'partial']);
+
+  /**
+   * When a source last reached each destination, said plainly. Reaching
+   * none, it agrees with its last run shown beside it (`run`, {outcome}):
+   * after "Export everything again" (`again`) its whole history goes on its
+   * next export; after a run that read, that run was read but not sent or
+   * saved; only before any run is it "Not exported yet".
+   */
+  function lastText(last, t = english(), { run = null, again = false } = {}) {
     const ilconto = last.ilconto ? last.ilconto.slice(0, 10) : null;
     const files = last.files ? last.files.slice(0, 10) : null;
     if (ilconto && files) return t('sources_last_both', { ilconto, files });
     if (ilconto) return t('sources_last_ilconto', { date: ilconto });
-    return files ? t('sources_last_files', { date: files }) : t('sources_last_none');
+    if (files) return t('sources_last_files', { date: files });
+    if (again) return t('sources_last_again');
+    return run !== null && READ_OUTCOMES.has(run.outcome) ? t('sources_last_unsent') : t('sources_last_none');
   }
 
   /** What "Export everything again" does to a source, said before the person confirms it (ADR-1052). */
@@ -380,7 +391,7 @@
         el('span', { className: 'be-adapter-name', textContent: s.name }),
         inWords(el('label', { className: 'be-source-pick' }, pick, el('span', { textContent: t('sources_pick') })), 'sources_pick'));
       const where = inWords(el('p', { className: 'be-adapter-meta be-source-extra', textContent: t('settings_source_page', { url: s.url }) }), 'settings_source_page');
-      const last = inWords(el('p', { className: 'be-adapter-meta', textContent: lastText(s.last, t) }), 'sources_last_none');
+      const last = inWords(el('p', { className: 'be-adapter-meta', textContent: lastText(s.last, t, { run: s.row.last_run, again: s.again === true }) }), 'sources_last_none');
       // Before its first export to Il Conto, a store's says where it starts (the operator's finding of 2026-12-19).
       const start = AddSources.startText(s.start, s.name, t, now());
       const first = start === null ? [] : [inWords(el('p', { className: 'be-adapter-meta be-source-start', textContent: start[0] }), start[1])];
@@ -1141,7 +1152,7 @@
       elapsed: (r) => elapsed(r, words()),
       signIn: guarded((key) => ask({ action: 'export-sign-in', key })),
       openDetails: guarded(openDetails),
-      lastText: (last) => lastText(last, words()),
+      lastText: (last, more) => lastText(last, words(), more),
       /** What result `r`'s line is drawn from: drawn again when it changed. */
       resultFrom: (r) => drawnFrom(r),
       /** The shared progress model of export `state` (its sources' lines, in the shared words). */

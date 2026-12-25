@@ -529,7 +529,7 @@
       const ended = r !== null && !TO_GO.includes(r.status);
       const record = lastRecord(sub.id);
       // An ended result as the page draws its line (what may be done of a changed site comes later, page.resultFrom).
-      const from = JSON.stringify([sub.key, ended ? [page.resultFrom(r), state.results.indexOf(r), page.url] : null, sub.source && [sub.source.row.last_run, sub.source.last], sub.adapter && sub.adapter.last_run, record && [record.started, record.blocked], kept && kept.past ? kept.past[sub.id] : null]);
+      const from = JSON.stringify([sub.key, ended ? [page.resultFrom(r), state.results.indexOf(r), page.url] : null, sub.source && [sub.source.row.last_run, sub.source.last, sub.source.again], sub.adapter && sub.adapter.last_run, record && [record.started, record.blocked], kept && kept.past ? kept.past[sub.id] : null]);
       if (from === resultFrom) return;
       resultFrom = from;
       const out = [];
@@ -540,7 +540,8 @@
         const run = sub.source !== null ? runOfSource(sub.source) : sub.adapter !== null ? sub.adapter.last_run : null;
         const last = pages.lastRun(language(), run, pagesUi.timeZone());
         out.push(el('p', { class: `be-adapter-meta be-source-last be-tone-${last.tone}`, lang: language(), 'data-line': '', text: last.text }));
-        if (sub.source !== null) out.push(el('p', { class: 'be-note', lang: t.langOf('sources_last_none'), text: page.lastText(sub.source.last) }));
+        // Where it last reached, in agreement with the run just above it (a wait shows its last ended run, not "Not exported yet" under "complete").
+        if (sub.source !== null) out.push(el('p', { class: 'be-note', lang: t.langOf('sources_last_none'), text: page.lastText(sub.source.last, { run, again: sub.source.again === true }) }));
       }
       const blocked = blockedNode(doc, kept, sub.id, t, activity);
       if (blocked !== null) out.push(blocked);

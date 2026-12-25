@@ -6253,6 +6253,9 @@
   "sources_ilconto_title": {
     "message": "O seu Il Conto"
   },
+  "sources_last_again": {
+    "message": "Envia de novo todo o seu histórico na próxima exportação"
+  },
   "sources_last_both": {
     "message": "Último envio ao Il Conto em $ilconto$, salvo em arquivos em $files$",
     "placeholders": {
@@ -6282,6 +6285,9 @@
   },
   "sources_last_none": {
     "message": "Ainda não exportado"
+  },
+  "sources_last_unsent": {
+    "message": "A última execução dele leu, mas nada foi enviado ao Il Conto nem salvo como arquivos ainda"
   },
   "sources_list_title": {
     "message": "Fontes"

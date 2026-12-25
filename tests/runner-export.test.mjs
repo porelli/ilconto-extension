@@ -295,7 +295,7 @@ test('sources: added for bundled, local and recipe adapters on their own pages, 
   ]);
   const added = await w.exporter.add({ kind: 'bundled', id: 'example.example-bank' }, 'https://bank.example/accounts');
   assert.deepEqual(added, {
-    key: 'bundled:example.example-bank', kind: 'bundled', adapter_id: 'example.example-bank', name: 'Example Bank', url: 'https://bank.example/accounts', from: null, last: { ilconto: null, files: null }, gone: false,
+    key: 'bundled:example.example-bank', kind: 'bundled', adapter_id: 'example.example-bank', name: 'Example Bank', url: 'https://bank.example/accounts', from: null, last: { ilconto: null, files: null }, again: false, gone: false,
     // A bank's: where its first export starts is its first day's (a store's alone is Il Conto's to say); nothing waits to be sent.
     start: null, unsent: null,
     // Its row on the sources page, the shared pages' input (ADR-1041): no sign-in page of its own, so its start page.
@@ -524,7 +524,7 @@ test('"Export everything again": a source\'s last exports forgotten, its next ru
   w.tick(10 * 86_400_000);
   // One source at a time: the others keep theirs.
   const bank = await w.exporter.again('bundled:example.example-bank');
-  assert.deepEqual([bank.key, bank.last], ['bundled:example.example-bank', { ilconto: null, files: null }]);
+  assert.deepEqual([bank.key, bank.last, bank.again], ['bundled:example.example-bank', { ilconto: null, files: null }, true]);
   const store = await w.exporter.again('bundled:example.example-store');
   assert.deepEqual(store.last, { ilconto: null, files: null });
   assert.deepEqual((await w.exporter.sources()).map((s) => s.last.ilconto), [null, NOW, null]);
@@ -533,6 +533,8 @@ test('"Export everything again": a source\'s last exports forgotten, its next ru
   // Its whole history, the store's first day (2026-10-01) aside (amended 2026-12-21: it must recover what that day left out);
   // the broker from a week before its last.
   assert.deepEqual(w.runs.slice(-3).map((r) => r.since), [undefined, '2026-11-17', undefined]);
+  // Once it reached Il Conto, "Export everything again" is done: its pages no longer say it is to come.
+  assert.deepEqual((await w.exporter.sources()).map((s) => s.again), [false, false, false]);
   // Once that reached Il Conto, the usual rule again: the first day the person chose stays the lower bound.
   w.kept[exporter.SOURCES][2].last = { ilconto: null, files: null };
   await w.exporter.start({ ilconto: true, keys: ['bundled:example.example-store'] });

@@ -191,6 +191,7 @@ function fakeApi({ connected = false, pending = null, granted = true } = {}) {
     'export-source-again': (m) => {
       const found = sources.find((s) => s.key === m.key);
       found.last = { ilconto: null, files: null };
+      found.again = true;
       return found;
     },
     'export-source-remove': (m) => {
@@ -272,6 +273,11 @@ function fakeEnv() {
 
 test('when a source was last exported, the rows a run read, and the progress model of an export', () => {
   assert.equal(page.lastText({ ilconto: null, files: null }), 'Not exported yet');
+  // Reaching neither place, in agreement with the last run shown beside it: read but not sent, or all to be sent again.
+  assert.equal(page.lastText({ ilconto: null, files: null }, undefined, { run: { outcome: 'complete' } }), 'Its last run read, but nothing was sent to Il Conto or saved as files yet');
+  assert.equal(page.lastText({ ilconto: null, files: null }, undefined, { run: { outcome: 'signed_out' } }), 'Not exported yet');
+  assert.equal(page.lastText({ ilconto: null, files: null }, undefined, { run: { outcome: 'complete' }, again: true }), 'Sends its whole history again on its next export');
+  assert.equal(page.lastText({ ilconto: '2026-11-24T10:00:00Z', files: null }, undefined, { again: true }), 'Last sent to Il Conto 2026-11-24');
   assert.equal(page.lastText({ ilconto: '2026-11-24T10:00:00Z', files: null }), 'Last sent to Il Conto 2026-11-24');
   assert.equal(page.lastText({ ilconto: null, files: '2026-11-20T10:00:00Z' }), 'Last saved as files 2026-11-20');
   assert.equal(page.lastText({ ilconto: '2026-11-24T10:00:00Z', files: '2026-11-20T10:00:00Z' }), 'Last sent to Il Conto 2026-11-24, saved as files 2026-11-20');
@@ -475,7 +481,12 @@ test("sources: added from the choices with their page, listed with their own act
   assert.deepEqual(api.sent.filter((m) => m.action === 'export-source-again'), [{ action: 'export-source-again', key: 'bundled:example.example-store' }]);
   assert.equal(byId['be-again'].hidden, true);
   assert.equal(byId['be-status'].textContent, "example.example-store's next export sends its whole history.");
-  assert.match(byId['be-src-list'].children[0].textContent, / Not exported yet /);
+  // Where it last reached says so too, not "Not exported yet" under a last run that completed (the operator's nit of 2026-12-25).
+  assert.match(byId['be-src-list'].children[0].textContent, / Sends its whole history again on its next export /);
+  delete api.sources[0].again;
+  api.sources[0].row = { ...api.sources[0].row, last_run: { at: '2026-11-24T10:00:00Z', outcome: 'complete', reason: null } };
+  await p.loadSources();
+  assert.match(byId['be-src-list'].children[0].textContent, / Its last run read, but nothing was sent to Il Conto or saved as files yet /);
   // Refused (an export going on): said.
   api.answers['export-source-again'] = () => { throw new Error('an export is going on: wait for it to end'); };
   p.askAgain(api.sources[0]);

@@ -694,6 +694,8 @@
   "sources_connected",
   "sources_go_tab",
   "sources_go_tab_label",
+  "sources_last_again",
+  "sources_last_unsent",
   "sources_live_next",
   "sources_live_page",
   "sources_live_sign_in",

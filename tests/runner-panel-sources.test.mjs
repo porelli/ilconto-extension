@@ -15,7 +15,7 @@ const screens = load('runner/panel-sources.js');
 const I18n = load('runner/i18n.js');
 const activity = load('runner/activity.js');
 const activityUi = load('runner/activity-ui.js');
-const { progressInput } = load('runner/export-page.js');
+const { progressInput, lastText } = load('runner/export-page.js');
 
 const IDS = ['be-home', 'be-home-list', 'be-home-build', 'be-source', 'be-back', 'be-screen-of', 'be-screen-name', 'be-screen-status', 'be-now', 'be-result',
   'be-screen-pause', 'be-tab-now', 'be-past-title', 'be-past', 'be-script-details', 'be-screen-manage-row', 'be-screen-manage', 'be-home-status'];
@@ -408,6 +408,44 @@ test('waiting for you: said, Go to its tab the one main action, Skip this one, S
   state({ running: true, started_at: 'a', results: [result(BANK, { status: 'running' })] });
   assert.equal(buttonsOf($('be-now'))[0].disabled, true);
   assert.equal(text(find($('be-now'), (n) => (n.getAttribute('class') || '').includes('be-screen-goes'))), I18n.say('en', 'screen_busy'));
+});
+
+test("during a wait, its last ended run and where it last reached agree: a completed run is never \"Not exported yet\" (the operator's nit of 2026-12-25)", () => {
+  const page = fakePage();
+  // The page's own words for where it last reached, as the side panel has them.
+  page.lastText = (last, more) => lastText(last, undefined, more);
+  const { $, ui, sources, state } = mount(page);
+  const sent = { ilconto: '2026-12-19T10:00:00Z', files: null };
+  const ranOnly = BANK;
+  const again = { ...BANK, again: true };
+  const neverRan = { ...BROKER, key: BANK.key, name: BANK.name, adapter_id: BANK.adapter_id };
+  const opens = I18n.coded('run_waiting_page_none', { name: 'Example Bank', position: 1, total: 1, reason: 'Press Open History', page: 'History' });
+  const waiting = { running: true, started_at: 'a', results: [result(BANK, { waiting: true, page: 'History', tab_id: 4, detail: opens })] };
+  const ranLine = pages.lastRun('en', BANK.row.last_run, 'UTC').text;
+  for (const [s, said] of [
+    [{ ...BANK, last: sent }, 'Last sent to Il Conto 2026-12-19'],
+    // Its last run read and completed, but reached neither place (nothing sent, or kept elsewhere): said so, not "Not exported yet".
+    [ranOnly, 'Its last run read, but nothing was sent to Il Conto or saved as files yet'],
+    // "Export everything again" forgot where it last reached: its whole history goes on its next export.
+    [again, 'Sends its whole history again on its next export'],
+  ]) {
+    sources([s]);
+    ui.show(BANK.key);
+    state(waiting);
+    // The waiting state above, its last ended run and where it reached below, agreeing.
+    assert.equal(text($('be-screen-status')), I18n.say('en', 'screen_waiting', { what: I18n.word('en', opens) }));
+    assert.deepEqual($('be-result').children.map(text), [ranLine, said]);
+    assert.ok(!$('be-result').children.map(text).includes('Not exported yet'));
+  }
+  // Only before any run is it "Not exported yet".
+  sources([neverRan]);
+  ui.show(BANK.key);
+  state(waiting);
+  assert.deepEqual($('be-result').children.map(text), ['Not run yet', 'Not exported yet']);
+  // The same words in Settings › Sources' list (export-page.js), each language's own.
+  assert.equal(lastText({ ilconto: null, files: null }, I18n.words('fr'), { run: { outcome: 'partial' } }), I18n.say('fr', 'sources_last_unsent'));
+  assert.equal(lastText({ ilconto: null, files: null }, I18n.words('de'), { run: { outcome: 'failed' } }), I18n.say('de', 'sources_last_none'));
+  assert.equal(lastText({ ilconto: null, files: null }, I18n.words('it'), { run: null, again: true }), I18n.say('it', 'sources_last_again'));
 });
 
 test('ended: the shared line with what the extension adds, said once; what was blocked, as usual or not, folded; its earlier runs; the network asked for its runs', async () => {
