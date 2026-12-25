@@ -10,7 +10,7 @@ import path from 'node:path';
 import { ADAPTERS, json, runAdapter, text } from './helpers/harness-x3b.mjs';
 
 const DIR = path.join(ADAPTERS, 'bitstamp');
-const STOPPED = "Bitstamp's security check holds back the card history until its Transaction History has loaded in this tab: press Open Transaction History, or open it in this tab, and the export then carries on";
+const STOPPED = "Bitstamp's security check holds back the card history until its Transaction History has loaded in this tab: press Open Transaction History, or open it in this tab";
 const EXPORT = '/account/transactions/csv/export/';
 const HISTORY = '/api-internal/users/me/history-transactions/';
 const BALANCES = '/api-internal/users/me/balances/';
@@ -262,7 +262,7 @@ test("a call that lands on Bitstamp's security page: its code form is the step-u
 // Bitstamp's site check (Imperva) as the export answered it on a tab open for hours (the operator's
 // 1.2.4 run, 2026-12-24): a page of some 212 bytes, synthetic here.
 const SITE_PAGE = '<html><head><META NAME="robots" CONTENT="noindex,nofollow"><script src="/_Incapsula_Resource?SYNTHETIC=1"></script></head><body></body></html>';
-const SITE_CHECK = "Bitstamp's site check stopped the read until its Transaction History has loaded in this tab: press Open Transaction History, or open it in this tab, and the export then carries on";
+const SITE_CHECK = "Bitstamp's site check stopped the read until its Transaction History has loaded in this tab: press Open Transaction History, or open it in this tab";
 
 test("Bitstamp's site check: a page where the export's CSV or data was expected stops the run, never saying sign in; in the history it keeps the rest", async () => {
   const page = text(SITE_PAGE, 200, 'text/html');
@@ -667,7 +667,7 @@ test('the card history is read at a polite pace: one request at a time, each win
   });
   assert.equal(stopped.result.outcome, 'partial');
   assert.deepEqual(after, [null, '2026-11-20', '2026-08-22']);
-  assert.match(stopped.result.accounts[0].reason, /and the export then carries on \(card purchases from 2026-01-10 to 2026-08-22 weren't read\)$/);
+  assert.match(stopped.result.accounts[0].reason, /or open it in this tab \(card purchases from 2026-01-10 to 2026-08-22 weren't read\)$/);
   // The security page's own POST is never declared: the manifest has no writes.
   assert.equal(JSON.parse(fs.readFileSync(path.join(DIR, 'adapter.json'), 'utf8')).writes, undefined);
 });

@@ -158,7 +158,7 @@ class SignedOut extends Error {}
 // A page where data or the export's CSV was expected: Bitstamp's site
 // check (an HTML body, as Imperva's 212-byte page), never a sign-in.
 class SiteCheck extends Error {}
-const SITE_CHECK = "Bitstamp's site check stopped the read until its Transaction History has loaded in this tab: press Open Transaction History, or open it in this tab, and the export then carries on";
+const SITE_CHECK = "Bitstamp's site check stopped the read until its Transaction History has loaded in this tab: press Open Transaction History, or open it in this tab";
 // Bitstamp asks for a security code again before it shows the history
 // (it redirects to /security/request-token/).
 class StepUp extends Error {}
@@ -173,7 +173,11 @@ const SCA_REQUIRED = "sca-required";
 const SCA_EXPORT = "Bitstamp asks you to confirm it's you to read more than 90 days back: on its Transaction History, open the export options, pick a start date more than 90 days ago and press Export selection, then enter your password and authenticator code. It lasts an hour";
 // Its security page without a code to enter: Bitstamp's security check
 // stopped the read, until Transaction History loads in the person's tab.
-const STOPPED = "Bitstamp's security check holds back the card history until its Transaction History has loaded in this tab: press Open Transaction History, or open it in this tab, and the export then carries on";
+// Seen after a fresh sign-in, past about 40 history requests, and hours
+// after the page last loaded in that tab (a 7-day read on a tab whose
+// Transaction History loaded 6 h before, 2026-12-25), so any run may meet it.
+// Said without "carries on": the extension's wait adds its own sentence.
+const STOPPED = "Bitstamp's security check holds back the card history until its Transaction History has loaded in this tab: press Open Transaction History, or open it in this tab";
 const ORIGIN = "https://www.bitstamp.net";
 // The page the export belongs to, loaded before any read.
 const HISTORY_PAGE = `${ORIGIN}/account/transactions/`;

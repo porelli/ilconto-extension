@@ -32,8 +32,8 @@ import { action, connect, until } from './exporting.mjs';
 
 const HOME = 'https://history.example/';
 const NAME = 'Test: a bank whose history needs its page loaded in your tab';
-const SAID = "History Bank's security check holds back the history until its History page has loaded in this tab: press Open History, or open it in this tab, and the export then carries on";
-const CHECKED = "History Bank's site check stopped the read until its History page has loaded in this tab: press Open History, or open it in this tab, and the export then carries on";
+const SAID = "History Bank's security check holds back the history until its History page has loaded in this tab: press Open History, or open it in this tab";
+const CHECKED = "History Bank's site check stopped the read until its History page has loaded in this tab: press Open History, or open it in this tab";
 
 /** A synthetic transaction of History Bank's. */
 const row = (id, date, amount) => ({ canonical_id: id, date, account_id: 'SYNTHETIC-H1', activity_type: 'pos', amount, currency: 'CAD', status: 'posted', description: `Synthetic ${id}`, institution_name: 'History Bank', source: 'history_bank' });

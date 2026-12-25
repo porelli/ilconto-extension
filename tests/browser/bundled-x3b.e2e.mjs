@@ -350,7 +350,7 @@ for (const name of BROWSERS) {
       // The operator's run of 2026-12-23: sent to the security page with no code asked.
       const none = await bitstampRun(second('/security/check/'), thousand);
       assert.equal(none.report.result.outcome, 'partial');
-      assert.equal(none.report.result.accounts[0].reason, "Bitstamp's security check holds back the card history until its Transaction History has loaded in this tab: press Open Transaction History, or open it in this tab, and the export then carries on (card purchases from 2026-05-01 to 2026-08-22 weren't read)");
+      assert.equal(none.report.result.accounts[0].reason, "Bitstamp's security check holds back the card history until its Transaction History has loaded in this tab: press Open Transaction History, or open it in this tab (card purchases from 2026-05-01 to 2026-08-22 weren't read)");
       // Its last progress names that page, for the extension's "Open Transaction History" (ADR-1005 decision 17).
       assert.deepEqual(none.report.progress.at(-1).page, { url: 'https://www.bitstamp.net/account/transactions/', title: 'Transaction History' });
       // Cut only there: it keeps its count and the part to read again (ADR-1005 decision 16).

@@ -11,8 +11,8 @@
 // on a tab open for hours, the operator's 1.0.20 retest of 2026-12-25), it
 // stops there, before any read, signed out with the same `needs_you: "page"`.
 const ORIGIN = 'https://history.example';
-const SAID = "History Bank's security check holds back the history until its History page has loaded in this tab: press Open History, or open it in this tab, and the export then carries on";
-const CHECKED = "History Bank's site check stopped the read until its History page has loaded in this tab: press Open History, or open it in this tab, and the export then carries on";
+const SAID = "History Bank's security check holds back the history until its History page has loaded in this tab: press Open History, or open it in this tab";
+const CHECKED = "History Bank's site check stopped the read until its History page has loaded in this tab: press Open History, or open it in this tab";
 const PAGE = { url: `${ORIGIN}/history`, title: 'History' };
 const PART = ['2026-01-01', '2026-06-30'];
 const ACCOUNT = { account_id: 'SYNTHETIC-H1', institution_name: 'History Bank', source: 'history_bank', name: 'Everyday (SYNTHETIC)', currency: 'CAD', kind: 'chequing' };

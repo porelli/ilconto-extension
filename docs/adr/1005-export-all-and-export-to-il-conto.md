@@ -437,7 +437,8 @@ waiting run then completed by itself. The designer's call:
   check's script page (Imperva's: its `_Incapsula_Resource` script, or a script with an empty
   body, never Transaction History's): it stops there, before the balances and the export, with
   "Bitstamp's site check stopped the read until its Transaction History has loaded in this tab:
-  press Open Transaction History, or open it in this tab, and the export then carries on". A
+  press Open Transaction History, or open it in this tab" (without "and the export then carries
+  on", which the wait's own sentence says; the operator, 2026-12-25). A
   read that answers a page later (the balances, the export) stops the same way; in the card
   history the site check's stop names the page as the security check's does. Nothing of the
   check is fetched, run or answered.
