@@ -2369,6 +2369,17 @@
       },
       "changes": [
         {
+          "version": "1.2.8",
+          "summary": {
+            "en": "A bank transfer that TD dates on the next business day is dated today, when it has already left your account, so today’s balance agrees with your books.",
+            "fr": "Un virement que TD date du jour ouvrable suivant est daté d’aujourd’hui, puisqu’il a déjà quitté votre compte : le solde du jour concorde avec vos comptes.",
+            "it": "Un bonifico che TD data al giorno lavorativo successivo è datato oggi, perché ha già lasciato il tuo conto, così il saldo di oggi concorda con i tuoi conti.",
+            "de": "Eine Überweisung, die TD auf den nächsten Geschäftstag datiert, wird auf heute datiert, da sie dein Konto schon verlassen hat, sodass der heutige Saldo mit deinen Büchern übereinstimmt.",
+            "es": "Una transferencia que TD fecha en el siguiente día hábil se fecha hoy, porque ya ha salido de tu cuenta, así que el saldo de hoy cuadra con tus libros.",
+            "pt": "Uma transferência que o TD data no dia útil seguinte é datada de hoje, porque já saiu da sua conta, por isso o saldo de hoje bate com os seus livros."
+          }
+        },
+        {
           "version": "1.2.7",
           "summary": {
             "en": "Reads a card statement whose balance or a row is a credit printed with a space after the minus (“- $12.34”).",

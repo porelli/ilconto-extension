@@ -122,7 +122,14 @@ function bankingType(type, deposit) {
   return named[type] || type;
 }
 
-function bankRecord(txn, account) {
+/**
+ * A bank row, dated `today` at the latest: TD gives a transfer its effective
+ * date, the next business day (a transfer to a card on Boxing Day was dated
+ * three days on, 2026-12-26), while the money has already left and today's
+ * balance is without it; the books would count it days after the balance
+ * that holds it.
+ */
+function bankRecord(txn, account, today) {
   const deposit = txn.depositAmt || 0;
   const withdrawal = txn.withdrawalAmt || 0;
   let amount = 0;
@@ -131,7 +138,7 @@ function bankRecord(txn, account) {
   else if (withdrawal > 0) [amount, type] = [-withdrawal, bankingType(txn.transactionType, false)];
   return {
     canonical_id: txn.transactionId,
-    date: String(txn.date || "").slice(0, 10),
+    date: [String(txn.date || "").slice(0, 10), today].sort()[0],
     account_id: account.account_id,
     activity_type: type,
     sub_type: txn.transactionSubType || null,
@@ -225,7 +232,7 @@ async function bank(ctx, account, since, today) {
   }
   const seen = new Set();
   const once = (t) => t.transactionId && !seen.has(t.transactionId) && seen.add(t.transactionId);
-  const records = txns.filter(once).map((t) => bankRecord(t, account));
+  const records = txns.filter(once).map((t) => bankRecord(t, account, today));
   return { records: records.filter((r) => since === undefined || r.date >= since), reached };
 }
 

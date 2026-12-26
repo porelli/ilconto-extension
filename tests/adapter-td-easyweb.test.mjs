@@ -135,6 +135,15 @@ test('without a last import, every window TD serves (thirty at most); a row with
   assert.ok(report.requests.some((r) => r.url === ESTMT('documentlist?accountKey=tdk-b2&period=2025&documentType=ESTMT')));
 });
 
+test("a bank row TD dates after today (a transfer's effective date, the next business day) is dated today, with today's balance that is already without it", async () => {
+  const report = await runPackage(pkg, { site: answering({ [HISTORY('tdk-a1')]: windows([{ transactionId: 'tfr', date: '2099-01-02', description: 'TFR-TO C/C', withdrawalAmt: 790.75, transactionType: 'TRF' }]) }) });
+  // The harness's clock: the day of the balance EasyWeb shows today.
+  const today = report.outputs.balances.find((b) => b.account_id === 'tdk-a1' && b.source === 'td_banking').date;
+  assert.equal(today, '2026-11-20');
+  const [row] = report.outputs.transactions.filter((t) => t.account_id === 'tdk-a1');
+  assert.deepEqual([row.date, row.amount, row.activity_type], [today, '-790.75', 'TRANSFER']);
+});
+
 test("the window TD's horizon falls in is read from the earliest day TD accepts; reaching the last import or not", async () => {
   // TD serves windows starting 2026-09-05 or later; 2026-07-22..2026-09-20 is refused.
   const horizon = (body) => (body.startDt < '2026-09-05' ? { status: 400 } : windows([{ transactionId: `p-${body.startDt}`, date: '2026-09-10', depositAmt: 1 }]));

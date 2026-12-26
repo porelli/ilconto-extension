@@ -245,6 +245,10 @@ request"). `ilconto.td-easyweb` 1.2.0 asks for it and ports content/td.js's
   dropped from a line's front, and the dates may be unspaced. A credit prints
   "- $12.34" (a space after the minus) as well as "-$12.34", in a row or a
   balance (1.2.7).
+- **A bank row is dated today at the latest** (TD EasyWeb 1.2.8): TD gives a
+  transfer its effective date, the next business day (a transfer to a card on
+  Boxing Day was dated three days on, 2026-12-26), while today's balance is
+  already without it; dated so, the books counted it days after that balance.
 - **Where the API and a statement both cover a day, the API's rows win**: a
   statement gives only rows dated before the first row the API gave that
   account in the run (every row when it gave none, a card without its
