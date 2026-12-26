@@ -199,16 +199,19 @@ async function savingsBalances(change, name, key, setup = {}) {
   return report.outputs.balances.filter((b) => b.source === 'td_estatement' && b.account_id === 'tdk-b2').map((b) => [b.date, b.amount]);
 }
 
-test("a statement's balances are dated by its rows when they run past its period: the closing on its last row's day, the opening the day before its first", async () => {
+test("a statement's balances: the closing at its last day's end (its last row's when they run past its period); the opening at its first day's end, or before its first row when one is on that day or earlier", async () => {
   const whole = 'Savings_Aug_29-Sep_30_2026';
-  // Within its period, its period's days.
-  assert.deepEqual(await savingsBalances(() => {}, whole, '2026-09-30', { since: '2026-08-01' }), [['2026-08-28', '9000.00'], ['2026-09-30', '9292.18']]);
+  // TD's periods share their boundary day, whose rows the previous statement holds: no row on Aug 29, so the opening is Aug 29's end.
+  assert.deepEqual(await savingsBalances(() => {}, whole, '2026-09-30', { since: '2026-08-01' }), [['2026-08-29', '9000.00'], ['2026-09-30', '9292.18']]);
+  // A row of its own on its first day: the opening is the day before's end.
+  const first = (pages) => { rowOf(pages, 'TFR-FR 0000').cells[2].text = 'AUG29'; };
+  assert.deepEqual(await savingsBalances(first, whole, '2026-09-30', { since: '2026-08-01' }), [['2026-08-28', '9000.00'], ['2026-09-30', '9292.18']]);
+  // Its first row two days before its period: the day before that row.
+  const earlier = (pages) => { rowOf(pages, 'TFR-FR 0000').cells[2].text = 'AUG27'; };
+  assert.deepEqual(await savingsBalances(earlier, whole, '2026-09-30', { since: '2026-08-01' }), [['2026-08-26', '9000.00'], ['2026-09-30', '9292.18']]);
   // Named and headed to Sep 29, its last row (and the balance printed on it) is Sep 30.
   const later = (pages) => { pages[0].rows[2].cells[0].text = 'AUG 29/26 - SEP 29/26'; };
   assert.deepEqual(await savingsBalances(later, 'Savings_Aug_29-Sep_29_2026', '2026-09-29'), [['2026-09-30', '9292.18']]);
-  // Its first row two days before its period: the opening is the day before that row.
-  const earlier = (pages) => { rowOf(pages, 'TFR-FR 0000').cells[2].text = 'AUG27'; };
-  assert.deepEqual(await savingsBalances(earlier, whole, '2026-09-30', { since: '2026-08-01' }), [['2026-08-26', '9000.00'], ['2026-09-30', '9292.18']]);
 });
 
 /** A changed copy of the Visa statement: the balances its run gives. */
@@ -276,23 +279,23 @@ test('text beside the tables, which a reader sorting by height puts among the ro
 test('without a last import every row and balance; one balance a day across statements', async () => {
   const earlier = copy(SAVINGS);
   const rows = earlier.pages[0].rows;
-  rows[2].cells[0].text = 'JUL 31/26 - AUG 28/26';
+  rows[2].cells[0].text = 'JUL 31/26 - AUG 29/26';
   rows.find((r) => r.cells[0].text === 'STARTING BALANCE').cells.splice(1, 2, { x: 401, end: 424, text: 'JUL31' }, { x: 470, end: 510, text: '9,000.00' });
   earlier.pages[0].rows = rows.filter((r) => !['OPEN ACCOUNT', 'TFR-FR 0000', 'SVC CHARGE', 'SVC CHARGE MONTHLY'].includes(r.cells[0].text));
   earlier.pages[1].rows = [];
-  const twice = { status: 200, body: { documentList: [{ documentId: 'tdd-b2-0930', name: 'Savings_Aug_29-Sep_30_2026' }, { documentId: 'tdd-b2-0828', name: 'Savings_Jul_31-Aug_28_2026' }] } };
+  const twice = { status: 200, body: { documentList: [{ documentId: 'tdd-b2-0930', name: 'Savings_Aug_29-Sep_30_2026' }, { documentId: 'tdd-b2-0828', name: 'Savings_Jul_31-Aug_29_2026' }] } };
   const site = answering({
     [ESTMT('documentlist?accountKey=tdk-b2&period=2026&documentType=ESTMT')]: twice,
     [ESTMT('documentlist?accountKey=tdk-b2&period=2025&documentType=ESTMT')]: { status: 200, body: {} },
     [ESTMT('documentdetail?documentKey=tdd-b2-0828')]: { status: 200, body: { document: { content: 'JVBERi0xLjQK' } } },
   });
-  const pdf = reader({ '2026-08-28': { cells: earlier } }).read;
+  const pdf = reader({ '2026-08-29': { cells: earlier } }).read;
   const savings = (report) => report.outputs.balances.filter((b) => b.account_id === 'tdk-b2' && b.source === 'td_estatement').map((b) => [b.date, b.amount]);
   const since = await runPackage(pkg, { setup: { since: '2026-08-01' }, site, pdf });
   assert.deepEqual(since.result.accounts, []);
-  assert.deepEqual(savings(since), [['2026-08-28', '9000.00'], ['2026-09-30', '9292.18']], 'the second statement opens on the day the first closes');
+  assert.deepEqual(savings(since), [['2026-08-29', '9000.00'], ['2026-09-30', '9292.18']], 'TD\'s periods share their boundary day: the second statement opens on the day the first closes');
   const all = await runPackage(pkg, { setup: { since: undefined }, site, pdf });
   // The chequing account has no eStatements to reach before TD's horizon.
   assert.deepEqual(all.result.accounts.map((a) => a.account_id), ['tdk-a1']);
-  assert.deepEqual(savings(all).sort(), [['2026-07-30', '9000.00'], ['2026-08-28', '9000.00'], ['2026-09-30', '9292.18']]);
+  assert.deepEqual(savings(all).sort(), [['2026-07-31', '9000.00'], ['2026-08-29', '9000.00'], ['2026-09-30', '9292.18']]);
 });

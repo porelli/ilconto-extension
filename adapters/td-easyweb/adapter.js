@@ -295,17 +295,19 @@ function dated(month, dayOfMonth, covers) {
 }
 
 /**
- * The checked statement: its balances dated, the opening the day before its
- * period and the closing on its last day. A statement's rows may run a few
- * days past either end of the period its name or heading gives (`dated`), and
- * its printed balances come before its first row and after its last: those
- * days date them then, else a closing would be dated before a row it holds.
+ * The checked statement: its balances dated. The closing is the balance at
+ * the end of its period's last day, or of its last row's day when its rows
+ * run past that (`dated` takes them up to five days out). TD's periods share
+ * their boundary day: the previous statement holds that day's rows, so a
+ * starting balance is the balance at the end of its period's first day, when
+ * none of its rows is on that day or before; else the end of the day before
+ * its first row.
  */
 function checked(covers, opening, closing, rows) {
   const dates = rows.map((r) => r.date).sort();
-  const start = dates.length > 0 && dates[0] < covers.start ? dates[0] : covers.start;
+  const early = dates.length > 0 && dates[0] <= covers.start;
   const end = dates.length > 0 && dates[dates.length - 1] > covers.end ? dates[dates.length - 1] : covers.end;
-  return { covers, opening: { date: addDays(start, -1), cents: opening }, closing: { date: end, cents: closing }, rows };
+  return { covers, opening: { date: early ? addDays(dates[0], -1) : covers.start, cents: opening }, closing: { date: end, cents: closing }, rows };
 }
 
 // A card statement's lines: "STATEMENT PERIOD: September 09, 2026 to October

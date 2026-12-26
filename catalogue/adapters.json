@@ -2369,6 +2369,17 @@
       },
       "changes": [
         {
+          "version": "1.2.4",
+          "summary": {
+            "en": "A bank statement’s opening balance is now dated on its period’s first day, which the previous statement ends on, instead of the day before, so it no longer seems to differ from your books by that day’s transactions.",
+            "fr": "Le solde d’ouverture d’un relevé bancaire est désormais daté du premier jour de sa période, celui où finit le relevé précédent, au lieu de la veille : il ne semble plus différer de vos comptes des opérations de ce jour-là.",
+            "it": "Il saldo iniziale di un estratto conto bancario è ora datato al primo giorno del suo periodo, quello in cui finisce l’estratto precedente, invece che al giorno prima, così non sembra più diverso dai tuoi conti per i movimenti di quel giorno.",
+            "de": "Der Anfangssaldo eines Bankkontoauszugs ist jetzt auf den ersten Tag seines Zeitraums datiert, an dem der vorige Auszug endet, statt auf den Tag davor, sodass er nicht mehr um die Buchungen dieses Tages von deinen Büchern abzuweichen scheint.",
+            "es": "El saldo inicial de un extracto bancario se fecha ahora en el primer día de su periodo, en el que termina el extracto anterior, en lugar del día antes, así que ya no parece diferir de tus libros en los movimientos de ese día.",
+            "pt": "O saldo inicial de um extrato bancário é agora datado no primeiro dia do seu período, em que termina o extrato anterior, em vez do dia antes, por isso já não parece diferir dos seus livros nos movimentos desse dia."
+          }
+        },
+        {
           "version": "1.2.3",
           "summary": {
             "en": "A statement whose last rows fall a day or two after the end of the period its name gives now dates its closing balance on its last row’s day, so the balance no longer seems to differ from your books.",

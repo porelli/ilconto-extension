@@ -220,9 +220,14 @@ request"). `ilconto.td-easyweb` 1.2.0 asks for it and ports content/td.js's
   refuses (a scanned PDF, one too large), gives no rows and fails its account
   with the difference or the refusal; the run goes on. The content script
   only logged a mismatch, and kept the rows.
-- **Balances**: each statement's opening (dated the day before its period)
-  and closing balance, since the last import, one a day; a card's as owed
-  (negative).
+- **Balances**: each statement's opening and closing balance, since the last
+  import, one a day; a card's as owed (negative). TD's periods share their
+  boundary day, whose rows the earlier statement holds (seen on real
+  statements, 2026-12-26: `..._Jun_30-Jul_31_2026`, then `..._Jul_31-Aug_31_2026`),
+  so an opening is the balance at the end of its period's first day, or of the
+  day before its first row when one is on that day or earlier; a closing at
+  the end of its period's last day, or of its last row's when its rows run
+  past it (TD EasyWeb 1.2.4).
 - **Where the API and a statement both cover a day, the API's rows win**: a
   statement gives only rows dated before the first row the API gave that
   account in the run (every row when it gave none, a card without its
@@ -275,8 +280,8 @@ can't read throws a refusal. CTFS (`ilconto.ctfs` 1.1.0) is the first to use it:
   statement refused, or one `ctx.pdf` can't read, fails its card's account
   with why (the difference when it doesn't add up), and none of it is used; the
   run goes on. A statement read gives its period to the `statements` output and
-  its opening and closing balances to a new `balances` output (the day before
-  its period and its last day). The balance, interest and fee lines are
+  its opening and closing balances to a new `balances` output (dated as
+  above). The balance, interest and fee lines are
   modelled: the content script read no balances, so they are unverified on a
   real statement, like the transaction layout's own details.
 - **The API's rows win**: where both cover a period, a statement's rows are kept
