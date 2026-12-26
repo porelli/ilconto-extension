@@ -317,6 +317,15 @@ test("a card statement printing the payee before the amount (an Aeroplan Visa In
     ['2026-09-09', '17.30', 'PAYMENT - THANK YOU'],
     ['2026-09-10', '-12.00', 'COBALT CAFE MAY 2026 VANCOUVER BC'],
   ]);
+  // A box's text after a payee's lines ends them; a margin's column of dashes and days is left out; a payee's own dash stays.
+  assert.deepEqual((await visaFails((pages) => {
+    after(pages);
+    pages[0].lines.splice(8, 0, 'Estimated Time to Pay', 'The estimated time to pay your New Balance in full');
+    pages[0].lines[7] = 'VANCOUVER - - 12 - 13 - 14 - - BC';
+  })).map((t) => [t.date, t.amount, t.description]), [
+    ['2026-09-09', '17.30', 'PAYMENT - THANK YOU'],
+    ['2026-09-10', '-12.00', 'COBALT CAFE MAY 2026 VANCOUVER BC'],
+  ]);
   // Two choices that both add up: it can't tell, so it doesn't add up (by what the first figures give).
   assert.equal(await visaFails((pages) => {
     pages[0].lines[6] = 'SEP 09 SEP 10 COBALT CAFE $12.00 $61.45';

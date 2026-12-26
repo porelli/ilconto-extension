@@ -346,7 +346,7 @@ const CARD_CODE = /^TDSTM\d+(?:_\d+)*/;
 const CARD_AMOUNT = /^-?\$[\d,]+\.\d{2}$/;
 /** What ends a payee's lines: a section's end, a page's header or footer. */
 const CARD_STOP =
-  /^TOTAL|^NEW\s*BALANCE|^SUB-?TOTAL|^TD\s+MESSAGE|^SPECIAL\s*OFFERS|^PAYMENT\s+INFORMATION|^CALCULATING|^Continued|^\d+\s+OF\s+\d+|^TRANSACTION\s+POSTING|^DATE\s+DATE|^PREVIOUS\s+STATEMENT|^TDSTM/i;
+  /^TOTAL|^NEW\s*BALANCE|^SUB-?TOTAL|^TD\s+MESSAGE|^SPECIAL\s*OFFERS|^PAYMENT\s+INFORMATION|^CALCULATING|^Continued|^\d+\s+OF\s+\d+|^TRANSACTION\s+POSTING|^DATE\s+DATE|^PREVIOUS\s+STATEMENT|^TDSTM|^ESTIMATED\s+TIME|^THE\s+ESTIMATED\s+TIME/i;
 const CARD_FIGURE = /\$[\d,]+\.\d{2}/;
 const CARD_PERIOD = /STATEMENT\s+PERIOD:\s*([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})\s+to\s+([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})/i;
 // A credit prints "- $12.34" (a space after the minus) as well as "-$12.34".
@@ -457,7 +457,9 @@ function cardStatement(pages, named) {
   }
   const rows = found.map((r, i) => {
     const { cents: amount, description } = r.options[picks[i]];
-    return { date: r.date, description: [description, ...r.more].join(" "), cents: amount };
+    // A column of dashes and day numbers from the page's margin, read into the row: left out.
+    const text = [description, ...r.more].join(" ").replace(/(?:\s+-+(?:\s+\d{1,2})?){2,}(?=\s|$)/g, "");
+    return { date: r.date, description: text, cents: amount };
   });
   return checked(covers, open, close, rows);
 }
