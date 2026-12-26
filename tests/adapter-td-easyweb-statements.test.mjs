@@ -186,6 +186,43 @@ test("a bank statement's checks: its balances against its rows, its header, its 
   assert.equal(await savingsFails((pages) => { pages.splice(0, 2, { page: 1 }, { page: 2, rows: [{ y: 1 }] }); }), 'its statement of 2026-09-30 has no column header');
 });
 
+/** The statement balances of a run (`setup` its harness setup) whose savings statement is `cells` changed by `change`, named `name`, read as `key`. */
+async function savingsBalances(change, name, key, setup = {}) {
+  const cells = copy(SAVINGS);
+  change(cells.pages);
+  const list = { status: 200, body: { documentList: [{ documentId: 'tdd-b2-0930', name }] } };
+  const report = await runPackage(pkg, {
+    site: answering({ [ESTMT('documentlist?accountKey=tdk-b2&period=2026&documentType=ESTMT')]: list }),
+    pdf: reader({ [key]: { cells } }).read,
+    setup,
+  });
+  return report.outputs.balances.filter((b) => b.source === 'td_estatement' && b.account_id === 'tdk-b2').map((b) => [b.date, b.amount]);
+}
+
+test("a statement's balances are dated by its rows when they run past its period: the closing on its last row's day, the opening the day before its first", async () => {
+  const whole = 'Savings_Aug_29-Sep_30_2026';
+  // Within its period, its period's days.
+  assert.deepEqual(await savingsBalances(() => {}, whole, '2026-09-30', { since: '2026-08-01' }), [['2026-08-28', '9000.00'], ['2026-09-30', '9292.18']]);
+  // Named and headed to Sep 29, its last row (and the balance printed on it) is Sep 30.
+  const later = (pages) => { pages[0].rows[2].cells[0].text = 'AUG 29/26 - SEP 29/26'; };
+  assert.deepEqual(await savingsBalances(later, 'Savings_Aug_29-Sep_29_2026', '2026-09-29'), [['2026-09-30', '9292.18']]);
+  // Its first row two days before its period: the opening is the day before that row.
+  const earlier = (pages) => { rowOf(pages, 'TFR-FR 0000').cells[2].text = 'AUG27'; };
+  assert.deepEqual(await savingsBalances(earlier, whole, '2026-09-30', { since: '2026-08-01' }), [['2026-08-26', '9000.00'], ['2026-09-30', '9292.18']]);
+});
+
+/** A changed copy of the Visa statement: the balances its run gives. */
+async function visaBalances(change) {
+  const lines = copy(VISA);
+  change(lines.pages);
+  const report = await runPackage(pkg, { pdf: reader({ '2026-10-08': { lines } }).read });
+  return report.outputs.balances.filter((b) => b.source === 'td_estatement' && b.account_id === 'tdk-c4').map((b) => [b.date, b.amount]);
+}
+
+test("a card statement's row posted past its period dates its new balance that day", async () => {
+  assert.deepEqual(await visaBalances((pages) => { pages[1].lines[1] = 'OCT 08 OCT 09 -$5.00 COBALT CAFE REFUND'; }), [['2026-09-08', '-17.30'], ['2026-10-09', '-68.45']]);
+});
+
 /** The reason the Visa fails with `lines` (a changed copy of the fixture) and the name `name`. */
 async function visaFails(change, name = 'Visa_Oct_08-2026') {
   const lines = copy(VISA);

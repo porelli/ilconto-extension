@@ -2369,6 +2369,17 @@
       },
       "changes": [
         {
+          "version": "1.2.3",
+          "summary": {
+            "en": "A statement whose last rows fall a day or two after the end of the period its name gives now dates its closing balance on its last row’s day, so the balance no longer seems to differ from your books.",
+            "fr": "Un relevé dont les dernières opérations tombent un ou deux jours après la fin de la période indiquée par son nom date désormais son solde de clôture du jour de sa dernière opération : le solde ne semble plus différer de vos comptes.",
+            "it": "Un estratto conto i cui ultimi movimenti cadono uno o due giorni dopo la fine del periodo indicato nel suo nome data ora il saldo di chiusura al giorno del suo ultimo movimento, così il saldo non sembra più diverso dai tuoi conti.",
+            "de": "Ein Kontoauszug, dessen letzte Buchungen ein oder zwei Tage nach dem Ende des in seinem Namen genannten Zeitraums liegen, datiert seinen Schlusssaldo jetzt auf den Tag seiner letzten Buchung, sodass der Saldo nicht mehr von deinen Büchern abzuweichen scheint.",
+            "es": "Un extracto cuyos últimos movimientos caen uno o dos días después del final del periodo que indica su nombre fecha ahora su saldo final en el día de su último movimiento, así que el saldo ya no parece diferir de tus libros.",
+            "pt": "Um extrato cujos últimos movimentos caem um ou dois dias depois do fim do período indicado no seu nome data agora o saldo final no dia do seu último movimento, por isso o saldo já não parece diferir dos seus livros."
+          }
+        },
+        {
           "version": "1.2.2",
           "summary": {
             "en": "Runs in your own signed-in EasyWeb tab instead of a copy of it. In a copy, EasyWeb’s page loaded again and asked TD to send a notification, which the guard blocks because it isn’t a read; TD then said “We’re sorry. Due to technical issues…” and the run failed. A strip at the top of the tab says Il Conto is reading it; keep the tab open until the run ends. The tab is never closed or loaded again.",
