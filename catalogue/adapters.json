@@ -2369,6 +2369,17 @@
       },
       "changes": [
         {
+          "version": "1.2.9",
+          "summary": {
+            "en": "Bank transactions are dated the day the money moved, as TD records it, rather than the day TD says they take effect.",
+            "fr": "Les opérations bancaires sont datées du jour où l’argent a bougé, tel que TD l’enregistre, plutôt que du jour où TD dit qu’elles prennent effet.",
+            "it": "I movimenti bancari sono datati al giorno in cui il denaro si è mosso, come lo registra TD, invece che al giorno in cui TD dice che hanno effetto.",
+            "de": "Bankbuchungen werden auf den Tag datiert, an dem das Geld bewegt wurde, wie TD ihn festhält, statt auf den Tag, an dem sie laut TD wirksam werden.",
+            "es": "Los movimientos bancarios se fechan el día en que se movió el dinero, tal como lo registra TD, en lugar del día en que TD dice que surten efecto.",
+            "pt": "Os movimentos bancários são datados do dia em que o dinheiro se moveu, tal como o TD o regista, em vez do dia em que o TD diz que produzem efeito."
+          }
+        },
+        {
           "version": "1.2.8",
           "summary": {
             "en": "A bank transfer that TD dates on the next business day is dated today, when it has already left your account, so today’s balance agrees with your books.",

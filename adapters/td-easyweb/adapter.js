@@ -123,11 +123,25 @@ function bankingType(type, deposit) {
 }
 
 /**
- * A bank row, dated `today` at the latest: TD gives a transfer its effective
- * date, the next business day (a transfer to a card on Boxing Day was dated
- * three days on, 2026-12-26), while the money has already left and today's
- * balance is without it; the books would count it days after the balance
- * that holds it.
+ * The day in `text`, an `eventDttm` (a date with a time), as a Toronto
+ * account holder's day: written in local time or with an offset, the date
+ * as written; in UTC, Toronto's day of that instant. Null when it isn't one.
+ */
+function movedOn(text) {
+  const s = String(text || "");
+  if (!/^\d{4}-\d{2}-\d{2}/.test(s)) return null;
+  if (!/(Z|[+-]00:?00)$/.test(s)) return s.slice(0, 10);
+  const at = new Date(s);
+  if (Number.isNaN(at.getTime())) return null;
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+}
+
+/**
+ * A bank row, dated the day the money moved (`eventDttm`), else its `date`,
+ * and `today` at the latest. TD gives a transfer its effective date (`date`,
+ * `postedOnDate`), the next business day: a transfer to a card on Boxing Day
+ * was dated three days on, its `eventDttm` that day (2026-12-26), while
+ * today's balance was already without it.
  */
 function bankRecord(txn, account, today) {
   const deposit = txn.depositAmt || 0;
@@ -138,7 +152,7 @@ function bankRecord(txn, account, today) {
   else if (withdrawal > 0) [amount, type] = [-withdrawal, bankingType(txn.transactionType, false)];
   return {
     canonical_id: txn.transactionId,
-    date: [String(txn.date || "").slice(0, 10), today].sort()[0],
+    date: [movedOn(txn.eventDttm) ?? String(txn.date || "").slice(0, 10), today].sort()[0],
     account_id: account.account_id,
     activity_type: type,
     sub_type: txn.transactionSubType || null,

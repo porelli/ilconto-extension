@@ -249,6 +249,10 @@ request"). `ilconto.td-easyweb` 1.2.0 asks for it and ports content/td.js's
   transfer its effective date, the next business day (a transfer to a card on
   Boxing Day was dated three days on, 2026-12-26), while today's balance is
   already without it; dated so, the books counted it days after that balance.
+  A history row's `eventDttm` (a date with a time) is the day the money moved,
+  where `date` and `postedOnDate` are the effective day (the operator's names
+  and comparisons, 2026-12-26): a row is dated by it, as a Toronto day, then
+  today at the latest (1.2.9).
 - **Where the API and a statement both cover a day, the API's rows win**: a
   statement gives only rows dated before the first row the API gave that
   account in the run (every row when it gave none, a card without its

@@ -144,6 +144,23 @@ test("a bank row TD dates after today (a transfer's effective date, the next bus
   assert.deepEqual([row.date, row.amount, row.activity_type], [today, '-790.75', 'TRANSFER']);
 });
 
+test("a bank row is dated the day its money moved (eventDttm), as a Toronto day", async () => {
+  const rows = [
+    { transactionId: 'local', date: '2026-11-23', postedOnDate: '2026-11-23', eventDttm: '2026-11-20T14:03:00', withdrawalAmt: 1, transactionType: 'TRF' },
+    { transactionId: 'offset', date: '2026-11-23', eventDttm: '2026-11-19T23:30:00-05:00', withdrawalAmt: 2 },
+    // 02:30 UTC on Nov 19 is still Nov 18 in Toronto.
+    { transactionId: 'utc', date: '2026-11-23', eventDttm: '2026-11-19T02:30:00.000Z', withdrawalAmt: 3 },
+    { transactionId: 'utc0', date: '2026-11-23', eventDttm: '2026-11-17T12:00:00+00:00', withdrawalAmt: 4 },
+    // Not a date, or not a time: its `date`.
+    { transactionId: 'none', date: '2026-11-10', eventDttm: 'soon', withdrawalAmt: 5 },
+    { transactionId: 'bad', date: '2026-11-11', eventDttm: '2026-13-45T99:99:99Z', withdrawalAmt: 6 },
+  ];
+  const report = await runPackage(pkg, { site: answering({ [HISTORY('tdk-a1')]: windows(rows) }) });
+  assert.deepEqual(report.outputs.transactions.filter((t) => t.account_id === 'tdk-a1').map((t) => [t.canonical_id, t.date]), [
+    ['local', '2026-11-20'], ['offset', '2026-11-19'], ['utc', '2026-11-18'], ['utc0', '2026-11-17'], ['none', '2026-11-10'], ['bad', '2026-11-11'],
+  ]);
+});
+
 test("the window TD's horizon falls in is read from the earliest day TD accepts; reaching the last import or not", async () => {
   // TD serves windows starting 2026-09-05 or later; 2026-07-22..2026-09-20 is refused.
   const horizon = (body) => (body.startDt < '2026-09-05' ? { status: 400 } : windows([{ transactionId: `p-${body.startDt}`, date: '2026-09-10', depositAmt: 1 }]));
