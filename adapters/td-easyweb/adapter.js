@@ -326,7 +326,14 @@ const CARD_STOP =
 const CARD_FIGURE = /\$[\d,]+\.\d{2}/;
 const CARD_PERIOD = /STATEMENT\s+PERIOD:\s*([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})\s+to\s+([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})/i;
 const CARD_OPENING = /PREVIOUS\s+STATEMENT\s+BALANCE:?\s*(-?\$[\d,]+\.\d{2})/i;
-const CARD_CLOSING = /NEW\s+BALANCE:?\s*(-?\$[\d,]+\.\d{2})/i;
+// One word may stand between the label and its figure ("NEW BALANCE <word> $90.75").
+const CARD_CLOSING = /NEW\s+BALANCE:?\s*(?:[A-Za-z]+\s+)?(-?\$[\d,]+\.\d{2})/i;
+/**
+ * The words that start the summary box beside the rows, which a reader
+ * sorting the page's lines by height can join to a row's line after its
+ * figure ("... PHARMACY $61.45 PREVIOUS BALANCE $17.30").
+ */
+const CARD_SUMMARY = new Set(["PREVIOUS", "NEW", "CASH", "FEES", "PAYMENTS", "PURCHASES", "INTEREST", "MINIMUM", "TOTAL"]);
 /** The most rows with two figures or more a statement is worked out for. */
 const MAX_AMBIGUOUS = 10;
 
@@ -344,6 +351,10 @@ function cardRow(line) {
   let options;
   if (CARD_AMOUNT.test(words[0])) options = words.length > 1 ? [{ cents: signed(words[0]), description: words.slice(1).join(" ") }] : [];
   else {
+    // A row's line ends where a summary box joined to it starts, after its figure.
+    const figure = words.findIndex((w, at) => at > 0 && CARD_AMOUNT.test(w));
+    const box = words.findIndex((w, at) => figure > 0 && at > figure && CARD_SUMMARY.has(w.toUpperCase()));
+    if (box > 0) words.length = box;
     options = words
       .map((word, at) => ({ word, at }))
       .filter(({ word, at }) => at > 0 && CARD_AMOUNT.test(word))

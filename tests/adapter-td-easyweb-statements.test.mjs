@@ -288,6 +288,16 @@ test("a card statement printing the payee before the amount (an Aeroplan Visa In
     ['2026-09-09', '17.30', 'PAYMENT - THANK YOU'],
     ['2026-09-10', '-12.00', 'COBALT CAFE MAY 2026 VANCOUVER BC'],
   ]);
+  // A summary box joined to a row's line after its figure is no part of the row; a word may stand between NEW BALANCE and its figure.
+  const joined = (pages) => {
+    after(pages);
+    pages[0].lines[6] = 'SEP 09 SEP 10 COBALT CAFE MAY 2026 $12.00 PREVIOUS BALANCE $17.30';
+    pages[1].lines[2] = 'NEW BALANCE OWING $68.45';
+  };
+  assert.deepEqual((await visaFails(joined)).map((t) => [t.date, t.amount, t.description]), [
+    ['2026-09-09', '17.30', 'PAYMENT - THANK YOU'],
+    ['2026-09-10', '-12.00', 'COBALT CAFE MAY 2026 VANCOUVER BC'],
+  ]);
   // Two choices that both add up: it can't tell, so it doesn't add up (by what the first figures give).
   assert.equal(await visaFails((pages) => {
     pages[0].lines[6] = 'SEP 09 SEP 10 COBALT CAFE $12.00 $61.45';

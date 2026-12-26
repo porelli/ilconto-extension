@@ -236,7 +236,10 @@ request"). `ilconto.td-easyweb` 1.2.0 asks for it and ports content/td.js's
   one is the row's unless the statement's balances need another, and a
   statement that two choices make add up doesn't add up. TD's card API
   answers for the card EasyWeb last opened, so the card is opened last, after
-  Statements & Documents.
+  Statements & Documents. The summary box beside the rows can join a row's
+  line after its figure ("... $AMT PREVIOUS BALANCE $AMT"): a row's line ends
+  at TD's summary words after its figure (1.2.6), and the new balance may
+  have one word between its label and its figure.
 - **Where the API and a statement both cover a day, the API's rows win**: a
   statement gives only rows dated before the first row the API gave that
   account in the run (every row when it gave none, a card without its
