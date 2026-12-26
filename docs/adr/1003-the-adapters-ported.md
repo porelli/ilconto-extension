@@ -242,7 +242,9 @@ request"). `ilconto.td-easyweb` 1.2.0 asks for it and ports content/td.js's
   have one word between its label and its figure. TD's page code
   (`TDSTM<digits>_<digits>_<digits>`) can be glued to the front of the row
   printed at its height, its dates then unspaced ("APR 12APR 14"): it is
-  dropped from a line's front, and the dates may be unspaced.
+  dropped from a line's front, and the dates may be unspaced. A credit prints
+  "- $12.34" (a space after the minus) as well as "-$12.34", in a row or a
+  balance (1.2.7).
 - **Where the API and a statement both cover a day, the API's rows win**: a
   statement gives only rows dated before the first row the API gave that
   account in the run (every row when it gave none, a card without its

@@ -278,7 +278,7 @@ function period(name) {
 // {date, description, cents}), or {problem}.
 
 /** `$1,234.56`, `-$2,428.00` or `1,234.56`, in cents. */
-const cents = (text) => Math.round(Number(text.replace(/[$,]/g, "")) * 100);
+const cents = (text) => Math.round(Number(text.replace(/[$,\s]/g, "")) * 100);
 const money = (c) => (c / 100).toFixed(2);
 
 /**
@@ -328,9 +328,10 @@ const CARD_STOP =
   /^TOTAL|^NEW\s*BALANCE|^SUB-?TOTAL|^TD\s+MESSAGE|^SPECIAL\s*OFFERS|^PAYMENT\s+INFORMATION|^CALCULATING|^Continued|^\d+\s+OF\s+\d+|^TRANSACTION\s+POSTING|^DATE\s+DATE|^PREVIOUS\s+STATEMENT|^TDSTM/i;
 const CARD_FIGURE = /\$[\d,]+\.\d{2}/;
 const CARD_PERIOD = /STATEMENT\s+PERIOD:\s*([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})\s+to\s+([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})/i;
-const CARD_OPENING = /PREVIOUS\s+STATEMENT\s+BALANCE:?\s*(-?\$[\d,]+\.\d{2})/i;
+// A credit prints "- $12.34" (a space after the minus) as well as "-$12.34".
+const CARD_OPENING = /PREVIOUS\s+STATEMENT\s+BALANCE:?\s*(-?\s*\$[\d,]+\.\d{2})/i;
 // One word may stand between the label and its figure ("NEW BALANCE <word> $90.75").
-const CARD_CLOSING = /NEW\s+BALANCE:?\s*(?:[A-Za-z]+\s+)?(-?\$[\d,]+\.\d{2})/i;
+const CARD_CLOSING = /NEW\s+BALANCE:?\s*(?:[A-Za-z]+\s+)?(-?\s*\$[\d,]+\.\d{2})/i;
 /**
  * The words that start the summary box beside the rows, which a reader
  * sorting the page's lines by height can join to a row's line after its
@@ -349,7 +350,8 @@ const MAX_AMBIGUOUS = 10;
 function cardRow(line) {
   const m = CARD_DATES.exec(line);
   if (m === null || UPPER[m[1]] === undefined || UPPER[m[3]] === undefined) return null;
-  const words = m[5].trim().split(/\s+/);
+  // A credit's "- $12.34" is one figure.
+  const words = m[5].trim().replace(/(^|\s)-\s+(?=\$[\d,]+\.\d{2}(\s|$))/g, "$1-").split(/\s+/);
   const signed = (text) => -cents(text); // The statement prints charges positive, payments and credits negative.
   let options;
   if (CARD_AMOUNT.test(words[0])) options = words.length > 1 ? [{ cents: signed(words[0]), description: words.slice(1).join(" ") }] : [];

@@ -2369,6 +2369,17 @@
       },
       "changes": [
         {
+          "version": "1.2.7",
+          "summary": {
+            "en": "Reads a card statement whose balance or a row is a credit printed with a space after the minus (“- $12.34”).",
+            "fr": "Lit un relevé de carte dont un solde ou une opération est un crédit imprimé avec une espace après le signe moins (« - $12.34 »).",
+            "it": "Legge un estratto conto della carta in cui un saldo o un movimento è un credito stampato con uno spazio dopo il segno meno («- $12.34»).",
+            "de": "Liest eine Kartenabrechnung, deren Saldo oder Buchung ein Guthaben ist, das mit einem Leerzeichen nach dem Minus gedruckt ist („- $12.34“).",
+            "es": "Lee un extracto de tarjeta cuyo saldo o un movimiento es un crédito impreso con un espacio después del signo menos («- $12.34»).",
+            "pt": "Lê um extrato de cartão cujo saldo ou um movimento é um crédito impresso com um espaço depois do sinal de menos («- $12.34»)."
+          }
+        },
+        {
           "version": "1.2.6",
           "summary": {
             "en": "Reads card statements whose new balance has a word before its amount, keeps the summary box beside a row out of that row, and reads a row with TD’s page code printed against it.",
