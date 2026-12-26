@@ -2369,6 +2369,17 @@
       },
       "changes": [
         {
+          "version": "1.2.5",
+          "summary": {
+            "en": "Reads card statements that print the payee before the amount, such as the Aeroplan Visa Infinite’s, which did not add up before. If a card’s transactions don’t load, open the card last in EasyWeb, after Statements & Documents.",
+            "fr": "Lit les relevés de carte qui impriment le bénéficiaire avant le montant, comme ceux de la Visa Infinite Aéroplan, qui ne concordaient pas jusqu’ici. Si les opérations d’une carte ne se chargent pas, ouvrez la carte en dernier dans EasyWeb, après « Statements & Documents ».",
+            "it": "Legge gli estratti conto delle carte che stampano il beneficiario prima dell’importo, come quelli della Visa Infinite Aeroplan, che finora non quadravano. Se i movimenti di una carta non si caricano, apri la carta per ultima in EasyWeb, dopo «Statements & Documents».",
+            "de": "Liest Kartenabrechnungen, die den Empfänger vor dem Betrag drucken, etwa die der Aeroplan Visa Infinite, die bisher nicht aufgingen. Wenn die Buchungen einer Karte nicht laden, öffne die Karte in EasyWeb zuletzt, nach „Statements & Documents“.",
+            "es": "Lee los extractos de tarjeta que imprimen el beneficiario antes del importe, como los de la Visa Infinite Aeroplan, que hasta ahora no cuadraban. Si los movimientos de una tarjeta no se cargan, abre la tarjeta la última en EasyWeb, después de «Statements & Documents».",
+            "pt": "Lê os extratos de cartão que imprimem o beneficiário antes do valor, como os do Visa Infinite Aeroplan, que até agora não batiam. Se os movimentos de um cartão não carregarem, abra o cartão por último no EasyWeb, depois de «Statements & Documents»."
+          }
+        },
+        {
           "version": "1.2.4",
           "summary": {
             "en": "A bank statement’s opening balance is now dated on its period’s first day, which the previous statement ends on, instead of the day before, so it no longer seems to differ from your books by that day’s transactions.",

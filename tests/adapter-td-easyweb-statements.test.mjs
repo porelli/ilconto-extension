@@ -126,7 +126,7 @@ test("an account the API gave no rows takes every statement row; ids repeat with
   visa.pages[0].lines.splice(8, 0, 'SEP 09 SEP 10 $12.00 COBALT CAFE', 'VANCOUVER BC');
   visa.pages[1].lines[2] = 'NEW BALANCE $80.45';
   const report = await runPackage(pkg, { site: answering({ [CYCLE0]: { status: 403 } }), pdf: reader({ '2026-10-08': { lines: visa } }).read });
-  assert.deepEqual(report.result.accounts, [{ account_id: 'tdk-c4', reason: 'open the card in EasyWeb first (click it on Accounts Overview), then run again' }]);
+  assert.deepEqual(report.result.accounts, [{ account_id: 'tdk-c4', reason: 'open the card last in EasyWeb (click it on Accounts Overview after any other page, Statements & Documents too), then run again' }]);
   assert.deepEqual(ofAccount(report, 'tdk-c4').map((t) => t.canonical_id), [
     'td_estmt_20260909_PAYMENTTHANKYOU_1730',
     'td_estmt_20260910_COBALTCAFEVANCOUVERB_1200',
@@ -274,6 +274,33 @@ test('text beside the tables, which a reader sorting by height puts among the ro
     pages[0].lines.splice(10, 0, 'Credit Limit $5,000.00');
   });
   assert.deepEqual(beside, await visaFails(() => {}));
+});
+
+test("a card statement printing the payee before the amount (an Aeroplan Visa Infinite's): figures after it, payees with dates, the balances choosing among two figures", async () => {
+  const after = (pages) => {
+    pages[0].lines[5] = 'SEP 09 SEP 09 PAYMENT - THANK YOU -$17.30';
+    pages[0].lines[6] = 'SEP 09 SEP 10 COBALT CAFE MAY 2026 $12.00';
+    // A figure before the charge's (a foreign amount): the balances say which is the row's.
+    pages[0].lines[8] = 'SEP 12 SEP 14 LUMEN PHARMACY $44.50 USD $61.45';
+    pages[1].lines[1] = 'SEP 20 SEP 21 COBALT CAFE REFUND -$5.00 3.5%';
+  };
+  assert.deepEqual((await visaFails(after)).map((t) => [t.date, t.amount, t.description]), [
+    ['2026-09-09', '17.30', 'PAYMENT - THANK YOU'],
+    ['2026-09-10', '-12.00', 'COBALT CAFE MAY 2026 VANCOUVER BC'],
+  ]);
+  // Two choices that both add up: it can't tell, so it doesn't add up (by what the first figures give).
+  assert.equal(await visaFails((pages) => {
+    pages[0].lines[6] = 'SEP 09 SEP 10 COBALT CAFE $12.00 $61.45';
+    pages[0].lines[8] = 'SEP 12 SEP 14 LUMEN PHARMACY $12.00 $61.45';
+  }), "its statement of 2026-10-08 doesn't add up: its rows and its balances differ by 49.45");
+  // More rows with a choice than it works out.
+  assert.equal(await visaFails((pages) => {
+    pages[0].lines[8] = 'SEP 12 SEP 14 LUMEN PHARMACY $1.00 $61.45';
+    pages[1].lines.splice(2, 0, ...Array.from({ length: 10 }, (_, n) => `SEP 15 SEP 15 SHOP ${n} $0.00 $0.00`));
+  }), "its statement of 2026-10-08 doesn't add up: its rows and its balances differ by 60.45");
+  // Dates with a figure and no payee, or a payee and no figure, are no row.
+  assert.equal(await visaFails((pages) => { pages[0].lines[8] = 'SEP 12 SEP 14 $61.45'; }), "its statement of 2026-10-08 doesn't add up: its rows and its balances differ by 61.45");
+  assert.equal(await visaFails((pages) => { pages[0].lines[8] = 'SEP 12 SEP 14 LUMEN PHARMACY'; }), "its statement of 2026-10-08 doesn't add up: its rows and its balances differ by 61.45");
 });
 
 test('without a last import every row and balance; one balance a day across statements', async () => {

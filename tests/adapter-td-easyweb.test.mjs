@@ -65,7 +65,7 @@ test("asks with the EasyWeb app's headers", async () => {
 
 test('a card without its EasyWeb session is reported, with what to do', async () => {
   const report = await runPackage(pkg, { site: answering({ [CYCLE(0)]: { status: 403 } }) });
-  assert.deepEqual(report.result.accounts.at(-1), { account_id: 'tdk-c4', reason: 'open the card in EasyWeb first (click it on Accounts Overview), then run again' });
+  assert.deepEqual(report.result.accounts.at(-1), { account_id: 'tdk-c4', reason: 'open the card last in EasyWeb (click it on Accounts Overview after any other page, Statements & Documents too), then run again' });
   // Its statement's rows are still read (the API gave none to win over them).
   assert.equal(report.outputs.transactions.filter((t) => t.account_id === 'tdk-c4' && t.source !== 'td_estatement').length, 0);
 });

@@ -48,7 +48,7 @@ const MAX_CYCLES = 20;
 const WINDOW_DAYS = 60;
 const MAX_WINDOWS = 30;
 const NO_READER = "eStatements: this runner reads no PDFs, so they are saved as files only, unread";
-const NO_CARD_SESSION = "open the card in EasyWeb first (click it on Accounts Overview), then run again";
+const NO_CARD_SESSION = "open the card last in EasyWeb (click it on Accounts Overview after any other page, Statements & Documents too), then run again";
 const NO_STATEMENTS =
   "its history before TD's online horizon is in its eStatements, which EasyWeb didn't open: open Statements & Documents in EasyWeb once, then run again";
 const MONTHS = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
@@ -311,11 +311,15 @@ function checked(covers, opening, closing, rows) {
 }
 
 // A card statement's lines: "STATEMENT PERIOD: September 09, 2026 to October
-// 08, 2026"; rows "SEP 12 SEP 14 $61.45 LUMEN PHARMACY" (transaction date,
-// posting date, amount, payee; a payment or credit `-$`), a long payee
-// going on in the lines after; "PREVIOUS STATEMENT BALANCE $17.30" and "NEW
-// BALANCE $90.75" in its summary.
-const CARD_ROW = /^([A-Z]{3})\s+(\d{1,2})\s+([A-Z]{3})\s+(\d{1,2})\s+(-?\$[\d,]+\.\d{2})\s+(.+)$/;
+// 08, 2026"; rows of a transaction date and a posting date, then either the
+// amount and the payee ("SEP 12 SEP 14 $61.45 LUMEN PHARMACY", the layout
+// content/td.js read) or the payee and the amount ("SEP 12 SEP 14 LUMEN
+// PHARMACY $61.45", an Aeroplan Visa Infinite's, 2026-12-26), the latter at
+// times with more after it (a foreign amount and its rate, a second figure);
+// a payment or credit `-$`; a long payee going on in the lines after;
+// "PREVIOUS STATEMENT BALANCE $17.30" and "NEW BALANCE $90.75" in its summary.
+const CARD_DATES = /^([A-Z]{3})\s+(\d{1,2})\s+([A-Z]{3})\s+(\d{1,2})\s+(.+)$/;
+const CARD_AMOUNT = /^-?\$[\d,]+\.\d{2}$/;
 /** What ends a payee's lines: a section's end, a page's header or footer. */
 const CARD_STOP =
   /^TOTAL|^NEW\s*BALANCE|^SUB-?TOTAL|^TD\s+MESSAGE|^SPECIAL\s*OFFERS|^PAYMENT\s+INFORMATION|^CALCULATING|^Continued|^\d+\s+OF\s+\d+|^TRANSACTION\s+POSTING|^DATE\s+DATE|^PREVIOUS\s+STATEMENT|^TDSTM/i;
@@ -323,6 +327,59 @@ const CARD_FIGURE = /\$[\d,]+\.\d{2}/;
 const CARD_PERIOD = /STATEMENT\s+PERIOD:\s*([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})\s+to\s+([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})/i;
 const CARD_OPENING = /PREVIOUS\s+STATEMENT\s+BALANCE:?\s*(-?\$[\d,]+\.\d{2})/i;
 const CARD_CLOSING = /NEW\s+BALANCE:?\s*(-?\$[\d,]+\.\d{2})/i;
+/** The most rows with two figures or more a statement is worked out for. */
+const MAX_AMBIGUOUS = 10;
+
+/**
+ * A card row's posting date and the amounts it may have, each with its
+ * payee (`{month, day, text, options: [{cents, description}]}`), or null.
+ * The amount first: that one. Else each figure after some payee words, the
+ * first one first; the statement's balances decide among them.
+ */
+function cardRow(line) {
+  const m = CARD_DATES.exec(line);
+  if (m === null || UPPER[m[1]] === undefined || UPPER[m[3]] === undefined) return null;
+  const words = m[5].trim().split(/\s+/);
+  const signed = (text) => -cents(text); // The statement prints charges positive, payments and credits negative.
+  let options;
+  if (CARD_AMOUNT.test(words[0])) options = words.length > 1 ? [{ cents: signed(words[0]), description: words.slice(1).join(" ") }] : [];
+  else {
+    options = words
+      .map((word, at) => ({ word, at }))
+      .filter(({ word, at }) => at > 0 && CARD_AMOUNT.test(word))
+      .map(({ word, at }) => ({ cents: signed(word), description: words.slice(0, at).filter((w) => !CARD_AMOUNT.test(w)).join(" ") }));
+  }
+  return options.length === 0 ? null : { month: UPPER[m[3]], day: Number(m[4]), text: `${m[3]} ${m[4]}`, options };
+}
+
+/**
+ * The amounts of `rows` that make `total` (the statement's own change),
+ * as each row's option index: the first options when they do, else the one
+ * other choice that does; null when none or several do, or too many rows
+ * have a choice.
+ */
+function chosen(rows, total) {
+  const sum = (picks) => rows.reduce((t, r, i) => t + r.options[picks[i]].cents, 0);
+  const first = rows.map(() => 0);
+  if (sum(first) === total) return first;
+  const open = rows.map((r, i) => i).filter((i) => rows[i].options.length > 1);
+  if (open.length === 0 || open.length > MAX_AMBIGUOUS) return null;
+  const found = [];
+  const walk = (k, picks) => {
+    if (found.length > 1) return;
+    if (k === open.length) {
+      if (sum(picks) === total) found.push([...picks]);
+      return;
+    }
+    for (let o = 0; o < rows[open[k]].options.length; o += 1) {
+      picks[open[k]] = o;
+      walk(k + 1, picks);
+    }
+    picks[open[k]] = 0;
+  };
+  walk(0, [...first]);
+  return found.length === 1 ? found[0] : null;
+}
 
 function cardStatement(pages, named) {
   const lines = pages.map((p) => (p.lines || []).map((l) => String(l).trim()));
@@ -336,29 +393,35 @@ function cardStatement(pages, named) {
   if (covers === null) return { problem: "shows no period" };
   const [opening, closing] = [find(CARD_OPENING), find(CARD_CLOSING)];
   if (opening === null || closing === null) return { problem: "shows no previous or new balance" };
-  const rows = [];
+  const found = [];
   for (const page of lines) {
     for (let i = 0; i < page.length; i += 1) {
-      const m = CARD_ROW.exec(page[i]);
-      if (m === null || UPPER[m[1]] === undefined || UPPER[m[3]] === undefined) continue;
-      let description = m[6].trim();
+      const row = cardRow(page[i]);
+      if (row === null) continue;
+      const more = [];
       // A long payee goes on in the next lines (never past the page). A line
       // with a figure is no payee's: the summary beside the rows, which a
       // reader sorting the page's lines by height puts among them.
-      while (i + 1 < page.length && page[i + 1] !== "" && !CARD_ROW.test(page[i + 1]) && !CARD_STOP.test(page[i + 1])) {
-        if (!CARD_FIGURE.test(page[i + 1])) description += ` ${page[i + 1]}`;
+      while (i + 1 < page.length && page[i + 1] !== "" && cardRow(page[i + 1]) === null && !CARD_STOP.test(page[i + 1])) {
+        if (!CARD_FIGURE.test(page[i + 1])) more.push(page[i + 1]);
         i += 1;
       }
-      const date = dated(UPPER[m[3]], Number(m[4]), covers);
-      if (date === null) return { problem: `has a row of ${m[3]} ${m[4]}, outside its period` };
-      // The statement prints charges positive, payments and credits negative.
-      rows.push({ date, description, cents: -cents(m[5]) });
+      const date = dated(row.month, row.day, covers);
+      if (date === null) return { problem: `has a row of ${row.text}, outside its period` };
+      found.push({ date, more, options: row.options });
     }
   }
   // Owed is negative to the holder: previous + rows = new.
   const [open, close] = [-cents(opening[1]), -cents(closing[1])];
-  const off = close - open - rows.reduce((t, r) => t + r.cents, 0);
-  if (off !== 0) return { problem: `doesn't add up: its rows and its balances differ by ${money(Math.abs(off))}` };
+  const picks = chosen(found, close - open);
+  if (picks === null) {
+    const off = close - open - found.reduce((t, r) => t + r.options[0].cents, 0);
+    return { problem: `doesn't add up: its rows and its balances differ by ${money(Math.abs(off))}` };
+  }
+  const rows = found.map((r, i) => {
+    const { cents: amount, description } = r.options[picks[i]];
+    return { date: r.date, description: [description, ...r.more].join(" "), cents: amount };
+  });
   return checked(covers, open, close, rows);
 }
 

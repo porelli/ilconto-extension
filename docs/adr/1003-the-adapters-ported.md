@@ -228,6 +228,15 @@ request"). `ilconto.td-easyweb` 1.2.0 asks for it and ports content/td.js's
   day before its first row when one is on that day or earlier; a closing at
   the end of its period's last day, or of its last row's when its rows run
   past it (TD EasyWeb 1.2.4).
+- **A card row's amount comes before or after its payee** (TD EasyWeb 1.2.5):
+  an Aeroplan Visa Infinite prints "MON DD MON DD payee $AMT", at times with
+  more after it (a foreign amount, its rate), where content/td.js's layout was
+  "MON DD MON DD $AMT payee" (2026-12-26, from a counter of the lines' shapes
+  the operator ran: no text read). With figures after the payee, the first
+  one is the row's unless the statement's balances need another, and a
+  statement that two choices make add up doesn't add up. TD's card API
+  answers for the card EasyWeb last opened, so the card is opened last, after
+  Statements & Documents.
 - **Where the API and a statement both cover a day, the API's rows win**: a
   statement gives only rows dated before the first row the API gave that
   account in the run (every row when it gave none, a card without its
