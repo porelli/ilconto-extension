@@ -298,6 +298,15 @@ test("a card statement printing the payee before the amount (an Aeroplan Visa In
     ['2026-09-09', '17.30', 'PAYMENT - THANK YOU'],
     ['2026-09-10', '-12.00', 'COBALT CAFE MAY 2026 VANCOUVER BC'],
   ]);
+  // TD's page code glued to the front of a row, its dates unspaced: the row is read, and the rows after it.
+  assert.deepEqual((await visaFails((pages) => {
+    after(pages);
+    pages[0].lines[6] = 'TDSTM12345_1234567_123SEP 09SEP 10 COBALT CAFE MAY 2026 $12.00';
+    pages[0].lines.splice(9, 0, 'TDSTM12345_1234567_124');
+  })).map((t) => [t.date, t.amount, t.description]), [
+    ['2026-09-09', '17.30', 'PAYMENT - THANK YOU'],
+    ['2026-09-10', '-12.00', 'COBALT CAFE MAY 2026 VANCOUVER BC'],
+  ]);
   // Two choices that both add up: it can't tell, so it doesn't add up (by what the first figures give).
   assert.equal(await visaFails((pages) => {
     pages[0].lines[6] = 'SEP 09 SEP 10 COBALT CAFE $12.00 $61.45';

@@ -318,7 +318,10 @@ function checked(covers, opening, closing, rows) {
 // times with more after it (a foreign amount and its rate, a second figure);
 // a payment or credit `-$`; a long payee going on in the lines after;
 // "PREVIOUS STATEMENT BALANCE $17.30" and "NEW BALANCE $90.75" in its summary.
-const CARD_DATES = /^([A-Z]{3})\s+(\d{1,2})\s+([A-Z]{3})\s+(\d{1,2})\s+(.+)$/;
+// The dates may be printed unspaced ("APR 12APR 14").
+const CARD_DATES = /^([A-Z]{3})\s*(\d{1,2})\s*([A-Z]{3})\s*(\d{1,2})\s+(.+)$/;
+/** TD's page code (`TDSTM12345_1234567_123`), which a reader can glue to the front of the row printed at its height. */
+const CARD_CODE = /^TDSTM\d+(?:_\d+)*/;
 const CARD_AMOUNT = /^-?\$[\d,]+\.\d{2}$/;
 /** What ends a payee's lines: a section's end, a page's header or footer. */
 const CARD_STOP =
@@ -393,7 +396,7 @@ function chosen(rows, total) {
 }
 
 function cardStatement(pages, named) {
-  const lines = pages.map((p) => (p.lines || []).map((l) => String(l).trim()));
+  const lines = pages.map((p) => (p.lines || []).map((l) => String(l).trim().replace(CARD_CODE, "").trim()));
   const find = (re) => lines.flat().map((l) => re.exec(l)).find((m) => m !== null) || null;
   const printed = find(CARD_PERIOD);
   const month = (name) => UPPER[name.slice(0, 3).toUpperCase()];

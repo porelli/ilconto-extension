@@ -2371,12 +2371,12 @@
         {
           "version": "1.2.6",
           "summary": {
-            "en": "Reads card statements whose new balance has a word before its amount, and keeps the summary box beside a row out of that row.",
-            "fr": "Lit les relevés de carte dont le nouveau solde a un mot avant son montant, et laisse hors d’une opération l’encadré de synthèse imprimé à côté.",
-            "it": "Legge gli estratti conto delle carte il cui nuovo saldo ha una parola prima dell’importo, e tiene fuori da un movimento il riquadro di riepilogo stampato accanto.",
-            "de": "Liest Kartenabrechnungen, deren neuer Saldo ein Wort vor dem Betrag hat, und hält den Übersichtskasten neben einer Buchung aus dieser Buchung heraus.",
-            "es": "Lee los extractos de tarjeta cuyo nuevo saldo tiene una palabra antes del importe, y deja fuera de un movimiento el recuadro de resumen impreso a su lado.",
-            "pt": "Lê os extratos de cartão cujo novo saldo tem uma palavra antes do valor, e deixa fora de um movimento o quadro de resumo impresso ao lado."
+            "en": "Reads card statements whose new balance has a word before its amount, keeps the summary box beside a row out of that row, and reads a row with TD’s page code printed against it.",
+            "fr": "Lit les relevés de carte dont le nouveau solde a un mot avant son montant, laisse hors d’une opération l’encadré de synthèse imprimé à côté et lit une opération contre laquelle est imprimé le code de page de TD.",
+            "it": "Legge gli estratti conto delle carte il cui nuovo saldo ha una parola prima dell’importo, tiene fuori da un movimento il riquadro di riepilogo stampato accanto e legge un movimento su cui è stampato il codice di pagina di TD.",
+            "de": "Liest Kartenabrechnungen, deren neuer Saldo ein Wort vor dem Betrag hat, hält den Übersichtskasten neben einer Buchung aus dieser Buchung heraus und liest eine Buchung, an der TDs Seitencode klebt.",
+            "es": "Lee los extractos de tarjeta cuyo nuevo saldo tiene una palabra antes del importe, deja fuera de un movimiento el recuadro de resumen impreso a su lado y lee un movimiento con el código de página de TD impreso pegado a él.",
+            "pt": "Lê os extratos de cartão cujo novo saldo tem uma palavra antes do valor, deixa fora de um movimento o quadro de resumo impresso ao lado e lê um movimento com o código de página do TD impresso colado a ele."
           }
         },
         {
