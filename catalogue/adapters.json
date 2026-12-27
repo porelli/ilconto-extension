@@ -2075,6 +2075,17 @@
       },
       "changes": [
         {
+          "version": "1.0.14",
+          "summary": {
+            "en": "A store’s own number for an item (a short code starting with 0 or 2, which PC Express gives some in-store items) is no longer sent as its barcode: Il Conto matched such codes to unrelated products. The log now says how many products on the receipts it read still lack a barcode.",
+            "fr": "Le numéro propre au magasin pour un article (un code court commençant par 0 ou 2, que PC Express donne à certains articles en magasin) n’est plus envoyé comme code-barres : Il Conto associait ces codes à des produits sans rapport. Le journal dit maintenant combien de produits des reçus lus n’ont toujours pas de code-barres.",
+            "it": "Il numero interno del negozio per un articolo (un codice breve che inizia con 0 o 2, che PC Express dà ad alcuni articoli in negozio) non viene più inviato come codice a barre: Il Conto abbinava questi codici a prodotti che non c’entravano. Il registro ora dice quanti prodotti delle ricevute lette sono ancora senza codice a barre.",
+            "de": "Die hauseigene Nummer eines Artikels (ein kurzer Code, der mit 0 oder 2 beginnt und den PC Express manchen Artikeln im Laden gibt) wird nicht mehr als Barcode gesendet: Il Conto ordnete solche Codes fremden Produkten zu. Das Protokoll sagt jetzt, wie vielen Produkten auf den gelesenen Belegen noch ein Barcode fehlt.",
+            "es": "El número propio de la tienda para un artículo (un código corto que empieza por 0 o 2, que PC Express da a algunos artículos de tienda) ya no se envía como código de barras: Il Conto asociaba esos códigos a productos que no tenían nada que ver. El registro dice ahora cuántos productos de los recibos leídos siguen sin código de barras.",
+            "pt": "O número próprio da loja para um item (um código curto que começa com 0 ou 2, que o PC Express dá a alguns itens da loja) não é mais enviado como código de barras: o Il Conto associava esses códigos a produtos sem relação. O registro agora diz quantos produtos dos recibos lidos ainda estão sem código de barras."
+          }
+        },
+        {
           "version": "1.0.13",
           "summary": {
             "en": "The barcodes PC Express gave are remembered even when sending to Il Conto fails: the next run sends the same receipts again without asking for those products again.",

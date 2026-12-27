@@ -1085,12 +1085,15 @@ no longer sold, 404. `ilconto.loblaw` 1.0.12 reads it:
   in its product's `gtins`; a produce code, nine zeros, the 4-digit PLU and a last digit
   (`00000000040113`, whose last digit isn't GS1's: that would be 2), as the line's `plu`
   (`4011`), never as a GTIN, and only from 3000 to 4999, the PLUs Il Conto takes (a
-  store's own code outside them would hold the whole receipt as `not_a_plu`); anything
-  else as none.
+  store's own code outside them would hold the whole receipt as `not_a_plu`); since 1.0.14
+  never a restricted-circulation number (below); anything else as none.
 - **Paced and capped**: each request 1.5 s after the one before (`ctx.extension.wait`,
   ADR-1002 decision 41; back to back in Il Conto's harness, which has no pause), at most
-  100 products asked a run; the rest are logged as "N products' barcodes still to read,
-  next run" (a log line, in English as every line of the run's log is).
+  100 products asked a run; the rest are logged as "N products on the receipts read this run
+  still lack a barcode" (a log line, in English as every line of the run's log is; worded so
+  since 1.0.14, below), and the receipts Il Conto has that are still to read again as "N
+  receipts Il Conto already has still to read again for their barcodes, next run", the
+  measure of what is left.
 - **Stops without stopping the import**: a 401, 403 or 429, a page in place of JSON (a bot
   check: nothing of it is run or answered), or three failures in a row stop the lookups for
   the run, logged; the receipts go out as they are, and the run ends as it would have.
@@ -1131,3 +1134,18 @@ realm for it, ADR-1002 decision 41 as amended that day), while `owed` still move
 a complete run Il Conto took. A failed send therefore sends the same receipts again next
 run, the older ones read again from where the walk was, without asking PC Express for a
 barcode it already gave.
+
+**Amended 2026-12-27 (1.0.14, the operator's report).** PC Express gives some in-store items
+a restricted-circulation number as their `gtin`, EAN-8s from 0 or 2 (`000000260xxxxx`,
+`00000000706865`): a store's own number, no product's barcode, which Il Conto keeps out of
+its products' barcodes (its ADR-0965) and Open Food Facts matched to unrelated products.
+The adapter now treats such a code as none, mirroring Il Conto's `Gtin::restricted`
+(crates/item-codes) exactly: after the GTIN-14's indicator digit, an EAN-8 (five zeros
+first) from 0 or 2, or the prefixes 02, 04, 05, 20 to 29, 980 to 984 and 99. The produce
+case is read first, so a PLU (nine zeros, its four digits and one) stays a PLU. The same
+holds for the order's own codes (`upcs`) and for a barcode 1.0.13 cached: a restricted one
+is dropped from the cache and its product asked again (then cached as without one). And
+the log's count of what is left was misleading: "N products' barcodes still to read, next
+run" counted only the products on the receipts the run read (a run that stopped early said
+1 with some 280 left), so it now says "N products on the receipts read this run still lack
+a barcode", the receipts Il Conto has still to read again being the real measure.

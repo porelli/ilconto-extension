@@ -221,7 +221,8 @@ function entryLines(e, lines, site, odd, sums) {
   const listed = e.totalPriceWithoutDiscount ?? e.totalPrice;
   const { full, how } = before(e, weighted);
   const weight = weighted && Number(e.weight) ? weighed(Number(e.weight), p, e, odd.units) : null;
-  const gtins = Array.isArray(p.upcs) ? p.upcs.map(String).filter((g) => GTIN.test(g)).slice(0, 20) : [];
+  // A store's own number (restricted circulation) is no product's barcode: never sent as one.
+  const gtins = Array.isArray(p.upcs) ? p.upcs.map(String).filter((g) => GTIN.test(g) && !restricted(g.padStart(14, "0"))).slice(0, 20) : [];
   const named = nameOf(e, p);
   const name = named?.from === "name" ? named.name : null;
   if (named === null) odd.unnamed++;
@@ -551,7 +552,11 @@ function shifted(ymd, days) {
 // digit (00000000040113: not GS1's check digit, which would be 2), sent as
 // the line's `plu`; any other code only with a right check digit. Only a
 // PLU Il Conto takes (3000 to 4999, its item-codes crate's range) is sent:
-// one outside it would hold the whole receipt as `not_a_plu`.
+// one outside it would hold the whole receipt as `not_a_plu`. A code GS1
+// keeps for restricted circulation (a store's own, a coupon's: `restricted`)
+// is none either (1.0.14): PC Express gives some in-store items an EAN-8
+// from 0 or 2 (`00000000706865`), which Il Conto keeps out of product
+// barcodes (its ADR-0965) and Open Food Facts matches to unrelated products.
 const PLU_RANGE = /^[34]\d{3}$/;
 const PRODUCTS = `https://${API}/pcx-bff/api/v1/products`;
 const SUFFIXES = ["_EA", "_KG"];
@@ -595,13 +600,29 @@ function checkDigit(body) {
   return String((10 - (sum % 10)) % 10);
 }
 
-/** What the product API's `gtin` is: `{ gtin }` (14 digits, its check digit right), `{ plu }` (a produce code), or null. */
+/**
+ * Whether GTIN-14 `g` is one of GS1's restricted-circulation numbers, no
+ * trade item's barcode, as Il Conto's `Gtin::restricted` has it
+ * (crates/item-codes, ADR-0965): after the indicator digit, an EAN-8 (five
+ * zeros first) from 0 or 2, or the prefixes 02, 04, 05, 20 to 29, 980 to
+ * 984 and 99.
+ */
+function restricted(g) {
+  const prefix = g.slice(1);
+  if (prefix.startsWith("00000")) return prefix[5] === "0" || prefix[5] === "2";
+  return ["02", "04", "05", "2", "99", "980", "981", "982", "983", "984"].some((p) => prefix.startsWith(p));
+}
+
+/**
+ * What the product API's `gtin` is: `{ gtin }` (14 digits, its check digit
+ * right, not restricted), `{ plu }` (a produce code), or null.
+ */
 function barcodeOf(v) {
   if (typeof v !== "string" || !GTIN.test(v)) return null;
   const g = v.padStart(14, "0");
   const plu = /^0{9}(\d{4})\d$/.exec(g);
   if (plu !== null) return PLU_RANGE.test(plu[1]) ? { plu: plu[1] } : null;
-  return checkDigit(g.slice(0, 13)) === g[13] ? { gtin: g } : null;
+  return checkDigit(g.slice(0, 13)) === g[13] && !restricted(g) ? { gtin: g } : null;
 }
 
 /** An item code's article number and unit suffix, when the product API takes it; else null. */
@@ -643,6 +664,8 @@ function memoryOf(cached, kept, today) {
     const m = /^([0-9a-z]{1,10})(?::([0-9a-z]{1,9})|\/(\d{4}))$/.exec(e);
     if (m === null) continue;
     const body = m[2] === undefined ? null : from36(m[2]).padStart(13, "0");
+    // A restricted number 1.0.13 cached as a barcode: dropped, its product asked again.
+    if (body !== null && restricted(body + checkDigit(body))) continue;
     found.set(from36(m[1]), body === null ? { plu: m[3] } : { gtin: body + checkDigit(body) });
   }
   for (const e of String(cached.gone ?? "").split(" ")) {
@@ -815,7 +838,8 @@ async function barcodes(ctx, get, orders, read, sent, receipts) {
   if (counts.asked) ctx.log(`Loblaw: asked Loblaw's product API for ${counts.asked} products' barcodes: ${counts.found} found, ${counts.plu} produce codes (PLU), ${counts.none} not sold any more or without one`);
   if (counts.again) ctx.log(`Loblaw: ${counts.again} receipts Il Conto already has sent again, their lines with the barcodes found since`);
   if (stop !== null) ctx.log(`Loblaw: the product API stopped answering (${stop}): no more barcodes asked for this run, the receipts sent as they are`);
-  if (unread.size) ctx.log(`Loblaw: ${unread.size} products' barcodes still to read, next run`);
+  // Of this run's receipts only (those it read, and the older ones read again): the receipts left are counted below.
+  if (unread.size) ctx.log(`Loblaw: ${unread.size} products on the receipts read this run still lack a barcode`);
   if (counts.left) ctx.log(`Loblaw: ${counts.left} receipts Il Conto already has still to read again for their barcodes, next run`);
   if (keeps) {
     await extension.cache(cachedOf(memory, used));

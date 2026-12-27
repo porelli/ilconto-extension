@@ -556,7 +556,8 @@ test('every banner, place, time and line shape Loblaw gives', async () => {
     [{ ...list, id: 'a4' }, { ...base, entries: null }],
   ];
   const odd = {
-    product: { productName: '  ', upcs: ['00000000', 12345678901234], isWeighted: true, baseUnit: 'g', link: 'p/relative' },
+    // The order's own codes: a store's own (an EAN-8 from 0, a GTIN from 2) is no barcode, never sent.
+    product: { productName: '  ', upcs: ['00000000', 12345678901234, '20123451', '036000291452'], isWeighted: true, baseUnit: 'g', link: 'p/relative' },
     quantity: 3, unitPrice: null, totalPrice: 1.5, weight: 0, totalEcologyFee: 0.05,
   };
   orders[0][1] = { ...orders[0][1], entries: [...base.entries, odd, { quantity: 1, unitPrice: 1, totalPrice: -1, totalPriceWithoutDiscount: -1.25 }] };
@@ -571,7 +572,7 @@ test('every banner, place, time and line shape Loblaw gives', async () => {
   const [first, second] = report.outputs.receipts;
   assert.deepEqual([first.merchant, first.date, first.store_id, first.store_name, first.store_address], ['Shoppers Market', '2026-06-01', null, 'Loblaws Riverside', null]);
   const [l9, l10, l11, l12] = first.lines.slice(8);
-  assert.deepEqual([l9.description, l9.gtin, l9.quantity, l9.unit, l9.unit_price, l9.product.url, l9.product.gtins, l9.product.name], ['Item without a name on pcexpress.ca', '00000000', '3', null, null, null, ['00000000', '12345678901234'], null]);
+  assert.deepEqual([l9.description, l9.gtin, l9.quantity, l9.unit, l9.unit_price, l9.product.url, l9.product.gtins, l9.product.name], ['Item without a name on pcexpress.ca', '036000291452', '3', null, null, null, ['036000291452'], null]);
   assert.deepEqual([l10.kind, l10.description, l10.amount], ['fee', 'item environmental fee', '0.05']);
   assert.deepEqual([l11.kind, l11.amount, l12.kind, l12.amount, l12.applies_to], ['return', '-1.25', 'discount', '0.25', 11]);
   assert.deepEqual([second.merchant, second.kind, second.store_name, second.lines[0].quantity, second.lines[0].product.url], ['Loblaw', 'in_store', 'Somewhere', null, null]);
@@ -710,6 +711,37 @@ test('barcodes: a produce code comes as the line\'s PLU, never a GTIN; an empty 
   assert.ok(report.logs.includes("Loblaw: asked Loblaw's product API for 5 products' barcodes: 0 found, 1 produce codes (PLU), 4 not sold any more or without one"));
 });
 
+test('barcodes: a restricted-circulation number (GS1\'s store, region and coupon numbers, PC Express\' EAN-8s from 0 or 2, Il Conto\'s Gtin::restricted, ADR-0965) is no barcode: none on the line, nor in what is cached; one 1.0.13 cached is asked again', async () => {
+  // Il Conto's own cases (crates/item-codes), as the product API gives a GTIN-14, each with its right check digit.
+  const restricted = ['00212345000007', '02012345000001', '02912345000004', '00400000001012', '00512345678900', '09801234567892', '09812345678902', '09912345678909', '00000020123451', '00000000123457', '10212345000004', '00000000706865', '00000026012346'];
+  const products = ['00036000291452', '04006381333931', '00000096385074', '10012345678902', '09781234567897', '09771234567003', '03012345678902', '09851234567897'];
+  const articles = [...restricted, ...products].map((_, i) => String(20900000 + i));
+  const orders = [{ id: '9901', placed: '2026-11-10T15:00:00.000Z', articles }];
+  const answers = Object.fromEntries([...restricted, ...products].map((g, i) => [`${articles[i]}_EA`, barcode(g)]));
+  const { seen, extension } = realm();
+  const report = await run(loblaw, { since: null, extension, answer: shop(orders, answers) });
+  assert.equal(report.result.outcome, 'complete');
+  const lines = linesOf(report, '9901');
+  assert.deepEqual(lines.slice(0, restricted.length).map((l) => [l[1], l[2], l[3]]), restricted.map(() => [null, null, []]));
+  assert.deepEqual(lines.slice(restricted.length).map((l) => [l[1], l[3]]), products.map((g) => [g, [g]]));
+  runtime.receiptsFile('pcexpress.ca', report.outputs.receipts, '2026-11-20T12:00:00Z');
+  assert.ok(report.logs.includes(`Loblaw: asked Loblaw's product API for ${articles.length} products' barcodes: ${products.length} found, 0 produce codes (PLU), ${restricted.length} not sold any more or without one`));
+  // Cached as products without one (asked again after 90 days), never as barcodes.
+  const b = (n) => Number(n).toString(36);
+  assert.equal(seen.cached[0].found.split(' ').length, products.length);
+  for (const g of restricted) assert.ok(!seen.cached[0].found.includes(`:${b(g.slice(0, 13))}`), g);
+  // A produce code is still a PLU, though its digits are an EAN-8 from 0.
+  const plu = await run(loblaw, { since: null, answer: shop([{ id: '9902', placed: '2026-11-10T15:00:00.000Z', articles: ['20990001'] }], { '20990001_EA': barcode('00000000040113') }) });
+  assert.deepEqual(linesOf(plu, '9902'), [['20990001', null, '4011', []]]);
+  // A restricted number cached by 1.0.13 is dropped: its product asked again, and none now.
+  const old = { v: 1, found: `${b(20990002)}:${b('0000000070686')} ${b(20990003)}:${b('0003600029145')}`, gone: '' };
+  const again = realm({ cached: old });
+  const next = await run(loblaw, { since: null, extension: again.extension, answer: shop([{ id: '9903', placed: '2026-11-10T15:00:00.000Z', articles: ['20990002', '20990003'] }], { '20990002_EA': barcode('00000000706865') }) });
+  assert.deepEqual(productsAsked(next).map((u) => new URL(u).pathname.split('/').pop()), ['20990002_EA']);
+  assert.deepEqual(linesOf(next, '9903'), [['20990002', null, null, []], ['20990003', '00036000291452', null, ['00036000291452']]]);
+  assert.equal(again.seen.cached[0].found, `${b(20990003)}:${b('0003600029145')}`);
+});
+
 test('barcodes: what was found, and a product no longer sold (404), are remembered; the 404 is asked again after 90 days', async () => {
   const orders = [{ id: '9201', placed: '2026-11-10T15:00:00.000Z', articles: ['20200001', '20200002', '20200003'] }];
   const products = { '20200001_EA': barcode('00055000123457'), '20200003_KG': barcode('00000000040113') };
@@ -733,7 +765,7 @@ test('barcodes: what was found, and a product no longer sold (404), are remember
   assert.deepEqual(productsAsked(sooner), []);
 });
 
-test('barcodes: at most 100 products asked a run, the rest logged as still to read; the next run reads them and sends the order again with them', async () => {
+test('barcodes: at most 100 products asked a run, the rest logged as still lacking one on the receipts read; the next run reads them and sends the order again with them', async () => {
   const articles = Array.from({ length: 105 }, (_, i) => String(20300000 + i));
   const orders = [{ id: '9301', placed: '2026-11-10T15:00:00.000Z', articles }];
   const products = Object.fromEntries(articles.map((a, i) => [`${a}_EA`, barcode(`0005500${String(100000 + i).slice(1)}`.padEnd(13, '0').slice(0, 13) + '0')]));
@@ -748,7 +780,7 @@ test('barcodes: at most 100 products asked a run, the rest logged as still to re
   const report = await run(loblaw, { since: null, extension: first.extension, answer: shop(orders, products) });
   assert.equal(report.result.outcome, 'complete');
   assert.equal(productsAsked(report).length, 100);
-  assert.ok(report.logs.includes("Loblaw: 5 products' barcodes still to read, next run"));
+  assert.ok(report.logs.includes("Loblaw: 5 products on the receipts read this run still lack a barcode"));
   assert.equal(linesOf(report, '9301').filter((l) => l[1] !== null).length, 100);
   const kept = after(first.seen);
   assert.deepEqual(kept.kept.owed, ['2026-11-10T15:00:00.000Z', '9301']);
@@ -787,7 +819,7 @@ test('barcodes: on 401, 403, 429, a page in place of data, or three failures in 
     assert.deepEqual(productsAsked(report).map((u) => new URL(u).pathname.split('/').pop()), ['20400001_EA', '20400002_EA'], why);
     assert.equal(linesOf(report, '9401')[0][1], '00055000123457');
     assert.ok(report.logs.includes(`Loblaw: the product API stopped answering (${why}): no more barcodes asked for this run, the receipts sent as they are`), why);
-    assert.ok(report.logs.includes("Loblaw: 3 products' barcodes still to read, next run"));
+    assert.ok(report.logs.includes("Loblaw: 3 products on the receipts read this run still lack a barcode"));
     // The receipt Il Conto already has waits for the next run, which starts at this one.
     assert.ok(report.logs.includes('Loblaw: 1 receipts Il Conto already has still to read again for their barcodes, next run'));
     assert.equal(report.requests.some((r) => r.url === `${BASE}/9402`), false);
@@ -799,7 +831,7 @@ test('barcodes: on 401, 403, 429, a page in place of data, or three failures in 
   assert.equal(flaky.result.outcome, 'complete');
   assert.equal(productsAsked(flaky).length, 5);
   assert.ok(flaky.logs.includes('Loblaw: the product API stopped answering (3 failures in a row, the last HTTP 503): no more barcodes asked for this run, the receipts sent as they are'));
-  assert.ok(flaky.logs.includes("Loblaw: 4 products' barcodes still to read, next run"));
+  assert.ok(flaky.logs.includes("Loblaw: 4 products on the receipts read this run still lack a barcode"));
 });
 
 test('barcodes: receipts Il Conto already has are read again, newest first, and sent again when a line took a barcode; at most 100 a run', async () => {
@@ -845,7 +877,7 @@ test('barcodes: a store without its number is never asked; what was kept that do
   const orders = [{ id: '9701', placed: '2026-11-10T15:00:00.000Z', articles: ['20700001', 'ABC', '0123'], booking: { pickupLocation: { name: 'Somewhere' } } }];
   const report = await run(loblaw, { since: null, answer: shop(orders) });
   assert.deepEqual(productsAsked(report), []);
-  assert.ok(report.logs.includes("Loblaw: 1 products' barcodes still to read, next run"));
+  assert.ok(report.logs.includes("Loblaw: 1 products on the receipts read this run still lack a barcode"));
   // Kept or cached by another version, or not read: as if nothing was.
   for (const kept of [null, 'text', { v: 2, owed: null, found: '5yc1s/4011', gone: '' }]) {
     const { seen, extension } = realm({ kept, cached: kept });
