@@ -1084,7 +1084,9 @@ no longer sold, 404. `ilconto.loblaw` 1.0.12 reads it:
 - **What it puts on the line**: a code with a right GS1 check digit as the line's `gtin` and
   in its product's `gtins`; a produce code, nine zeros, the 4-digit PLU and a last digit
   (`00000000040113`, whose last digit isn't GS1's: that would be 2), as the line's `plu`
-  (`4011`), never as a GTIN; anything else as none.
+  (`4011`), never as a GTIN, and only from 3000 to 4999, the PLUs Il Conto takes (a
+  store's own code outside them would hold the whole receipt as `not_a_plu`); anything
+  else as none.
 - **Paced and capped**: each request 1.5 s after the one before (`ctx.extension.wait`,
   ADR-1002 decision 41; back to back in Il Conto's harness, which has no pause), at most
   100 products asked a run; the rest are logged as "N products' barcodes still to read,

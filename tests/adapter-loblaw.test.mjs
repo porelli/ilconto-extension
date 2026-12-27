@@ -686,17 +686,18 @@ test('barcodes: each article asked once, `_EA` then `_KG`, a second apart and a 
   assert.ok(JSON.stringify(seen.kept).length < 300);
 });
 
-test('barcodes: a produce code comes as the line\'s PLU, never a GTIN; an empty or all-zero code is none', async () => {
-  const orders = [{ id: '9101', placed: '2026-11-10T15:00:00.000Z', articles: ['20112233', '20112234', '20112235', '20112236'] }];
+test('barcodes: a produce code comes as the line\'s PLU, never a GTIN; an empty or all-zero code, or a store\'s own code outside 3000 to 4999, is none', async () => {
+  const orders = [{ id: '9101', placed: '2026-11-10T15:00:00.000Z', articles: ['20112233', '20112234', '20112235', '20112236', '20112237'] }];
   const report = await run(loblaw, { since: null, answer: shop(orders, {
     '20112233_KG': barcode('00000000040113'),
     '20112234_EA': barcode('00000000000000'),
     '20112235_EA': json({ code: 'SYNTHETIC', gtin: 62891234568 }),
     '20112236_EA': json({ code: 'SYNTHETIC' }),
+    '20112237_EA': barcode('00000000012345'),
   }) });
-  assert.deepEqual(linesOf(report, '9101'), [['20112233', null, '4011', []], ['20112234', null, null, []], ['20112235', null, null, []], ['20112236', null, null, []]]);
+  assert.deepEqual(linesOf(report, '9101'), [['20112233', null, '4011', []], ['20112234', null, null, []], ['20112235', null, null, []], ['20112236', null, null, []], ['20112237', null, null, []]]);
   runtime.receiptsFile('pcexpress.ca', report.outputs.receipts, '2026-11-20T12:00:00Z');
-  assert.ok(report.logs.includes("Loblaw: asked Loblaw's product API for 4 products' barcodes: 0 found, 1 produce codes (PLU), 3 not sold any more or without one"));
+  assert.ok(report.logs.includes("Loblaw: asked Loblaw's product API for 5 products' barcodes: 0 found, 1 produce codes (PLU), 4 not sold any more or without one"));
 });
 
 test('barcodes: what was found, and a product no longer sold (404), are remembered; the 404 is asked again after 90 days', async () => {

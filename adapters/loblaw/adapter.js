@@ -549,7 +549,10 @@ function shifted(ymd, days) {
 // number takes its unit: the order's own when it gives one, else `_EA`,
 // then `_KG` (the operator's checks of 2026-12-27). A produce code comes as nine zeros, its 4-digit PLU and a last
 // digit (00000000040113: not GS1's check digit, which would be 2), sent as
-// the line's `plu`; any other code only with a right check digit.
+// the line's `plu`; any other code only with a right check digit. Only a
+// PLU Il Conto takes (3000 to 4999, its item-codes crate's range) is sent:
+// one outside it would hold the whole receipt as `not_a_plu`.
+const PLU_RANGE = /^[34]\d{3}$/;
 const PRODUCTS = `https://${API}/pcx-bff/api/v1/products`;
 const SUFFIXES = ["_EA", "_KG"];
 // At most 100 products asked a run, each request 1.5 s after the one before
@@ -597,7 +600,7 @@ function barcodeOf(v) {
   if (typeof v !== "string" || !GTIN.test(v)) return null;
   const g = v.padStart(14, "0");
   const plu = /^0{9}(\d{4})\d$/.exec(g);
-  if (plu !== null) return plu[1] === "0000" ? null : { plu: plu[1] };
+  if (plu !== null) return PLU_RANGE.test(plu[1]) ? { plu: plu[1] } : null;
   return checkDigit(g.slice(0, 13)) === g[13] ? { gtin: g } : null;
 }
 
