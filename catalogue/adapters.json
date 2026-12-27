@@ -2075,6 +2075,17 @@
       },
       "changes": [
         {
+          "version": "1.0.12",
+          "summary": {
+            "en": "Your Loblaw receipts’ items get their barcodes: the adapter asks PC Express’ product API for each product once (at most 100 a run, a second and a half apart) and remembers the answers. Fruit and vegetables get their PLU. Receipts Il Conto already has are sent again with the new barcodes, a few at a time.",
+            "fr": "Les articles de vos reçus Loblaw reçoivent leur code-barres : l’adaptateur demande chaque produit une seule fois à l’API des produits de PC Express (100 au plus par exécution, à une seconde et demie d’intervalle) et retient les réponses. Les fruits et légumes reçoivent leur code PLU. Les reçus qu’Il Conto a déjà sont renvoyés avec les nouveaux codes-barres, quelques-uns à la fois.",
+            "it": "Gli articoli delle tue ricevute Loblaw ricevono il loro codice a barre: l’adattatore chiede ogni prodotto una sola volta all’API dei prodotti di PC Express (al massimo 100 per esecuzione, a un secondo e mezzo l’uno dall’altro) e ricorda le risposte. Frutta e verdura ricevono il loro codice PLU. Le ricevute che Il Conto ha già vengono inviate di nuovo con i nuovi codici a barre, poche alla volta.",
+            "de": "Die Artikel deiner Loblaw-Belege bekommen ihren Barcode: Der Adapter fragt die Produkt-API von PC Express nach jedem Produkt nur einmal (höchstens 100 pro Lauf, im Abstand von anderthalb Sekunden) und merkt sich die Antworten. Obst und Gemüse bekommen ihren PLU-Code. Belege, die Il Conto schon hat, werden mit den neuen Barcodes erneut gesendet, jeweils ein paar.",
+            "es": "Los artículos de tus recibos de Loblaw reciben su código de barras: el adaptador pregunta cada producto una sola vez a la API de productos de PC Express (100 como máximo por ejecución, con un segundo y medio entre cada uno) y recuerda las respuestas. Las frutas y verduras reciben su código PLU. Los recibos que Il Conto ya tiene se envían de nuevo con los nuevos códigos de barras, unos pocos cada vez.",
+            "pt": "Os itens dos seus recibos da Loblaw recebem o seu código de barras: o adaptador pergunta cada produto uma só vez à API de produtos do PC Express (no máximo 100 por execução, com um segundo e meio de intervalo) e guarda as respostas. Frutas e legumes recebem o seu código PLU. Os recibos que o Il Conto já tem são enviados de novo com os novos códigos de barras, alguns de cada vez."
+          }
+        },
+        {
           "version": "1.0.11",
           "summary": {
             "en": "The site’s product pictures load during a run and in Il Conto’s own browser: the adapter names Loblaw’s own picture host (dis-prod.assetful.loblaw.ca), which Il Conto’s browser blocked. It may load only its pictures, nothing else. You approve it as you approve a domain.",

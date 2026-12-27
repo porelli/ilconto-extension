@@ -6,7 +6,8 @@
 //
 // It reads the PC Express API (api.pcexpress.ca) with the headers the
 // banner's own page sends it (capture_header: its bearer token and API key,
-// and the app's own headers), GETs only. Receipts are kept exactly as Loblaw
+// and the app's own headers), GETs only: its orders, and its products for
+// their barcodes, which the orders lack (1.0.12, `barcodes` below). Receipts are kept exactly as Loblaw
 // gives them: Il Conto flags those that don't add up. The order's `user`
 // block, its payment and gift card details and the store's contact and owner
 // are never read into a receipt; of how it was paid, only the PC Optimum
@@ -540,6 +541,273 @@ function shifted(ymd, days) {
   return at.toISOString().slice(0, 10);
 }
 
+// Barcodes (1.0.12, ADR-1003 "Loblaw's barcodes"). The orders hold none, but
+// the product API does: `GET /pcx-bff/api/v1/products/<article>_<unit>`, with
+// the order calls' headers and the query the page sends (the day as DDMMYYYY,
+// the order's store and banner; without it the API answers 400), answers its
+// top-level `gtin`, a GTIN-14; 404 for a product no longer sold. The article
+// number takes its unit: the order's own when it gives one, else `_EA`,
+// then `_KG` (the operator's checks of 2026-12-27). A produce code comes as nine zeros, its 4-digit PLU and a last
+// digit (00000000040113: not GS1's check digit, which would be 2), sent as
+// the line's `plu`; any other code only with a right check digit.
+const PRODUCTS = `https://${API}/pcx-bff/api/v1/products`;
+const SUFFIXES = ["_EA", "_KG"];
+// At most 100 products asked a run, each request 1.5 s after the one before
+// (the extension's pause, `ctx.extension.wait`; none in Il Conto's harness).
+const MOST_LOOKUPS = 100;
+const LOOKUP_PAUSE_MS = 1500;
+// A product with no barcode (404, or none given) is asked again after 90
+// days: one back on the shelves gets its barcode within a season.
+const GONE_DAYS = 90;
+// Three failures in a row (an answer other than 200, 404 or a refusal) stop the lookups.
+const MOST_FAILURES = 3;
+// At most 100 receipts Il Conto already has read again a run, for their barcodes.
+const MOST_AGAIN = 100;
+// What the adapter keeps, under the extension's 16 KiB (KEPT_CHARS).
+const KEPT_MOST = 15000;
+const DAY_MS = 86_400_000;
+const ARTICLE = /^([1-9]\d{0,14})(_[A-Z]{1,3})?$/;
+// The product API's banner, by the banner's name (Loblaw's own site's
+// `site-banner` for the others).
+const PCX_BANNERS = {
+  Loblaws: "loblaw",
+  "No Frills": "nofrills",
+  "Your Independent Grocer": "independent",
+  Provigo: "provigo",
+  "Real Canadian Superstore": "superstore",
+  Zehrs: "zehrs",
+  "Valu-mart": "valumart",
+  Fortinos: "fortinos",
+  Maxi: "maxi",
+  "Wholesale Club": "wholesaleclub",
+  "Independent City Market": "independentcitymarket",
+  "Atlantic Superstore": "rass",
+  Dominion: "dominion",
+};
+
+/** The GS1 check digit of `body`, the digits before it. */
+function checkDigit(body) {
+  let sum = 0;
+  for (let i = 0; i < body.length; i++) sum += Number(body[body.length - 1 - i]) * (i % 2 === 0 ? 3 : 1);
+  return String((10 - (sum % 10)) % 10);
+}
+
+/** What the product API's `gtin` is: `{ gtin }` (14 digits, its check digit right), `{ plu }` (a produce code), or null. */
+function barcodeOf(v) {
+  if (typeof v !== "string" || !GTIN.test(v)) return null;
+  const g = v.padStart(14, "0");
+  const plu = /^0{9}(\d{4})\d$/.exec(g);
+  if (plu !== null) return plu[1] === "0000" ? null : { plu: plu[1] };
+  return checkDigit(g.slice(0, 13)) === g[13] ? { gtin: g } : null;
+}
+
+/** An item code's article number and unit suffix, when the product API takes it; else null. */
+function articleOf(code) {
+  const m = ARTICLE.exec(String(code ?? ""));
+  return m === null ? null : { base: m[1], suffix: m[2] ?? null };
+}
+
+const b36 = (digits) => Number(digits).toString(36);
+const from36 = (text) => String(parseInt(text, 36));
+/** Whether list item `o` is an order with an id a receipt's id can hold. */
+const listed = (o) => o && o.id !== undefined && o.id !== null && ID_PREFIX.length + String(o.id).length <= 100;
+const keyOf = (o) => [String(o.placed ?? ""), String(o.id)];
+/** Whether order key `a` is newer than `b`. */
+const newer = (a, b) => a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]);
+
+/**
+ * What the adapter kept (`ctx.extension.kept`, version 1): `found`, each
+ * product's barcode, most recently seen first, as `<article>:<GTIN without
+ * its check digit>` or `<article>/<PLU>`; `gone`, the products without one,
+ * `<article>:<day asked>` (days since 1970); numbers in base 36, entries
+ * apart by spaces. `owed`, the newest order (its `placed` and id) from
+ * which every older order may still lack barcodes Il Conto doesn't have:
+ * null when none does, undefined (every order) when nothing was kept.
+ * Entries that don't read, and products gone 90 days ago, are dropped.
+ */
+function memoryOf(kept, today) {
+  const found = new Map();
+  const gone = new Map();
+  if (kept === null || typeof kept !== "object" || kept.v !== 1) return { found, gone, owed: undefined };
+  for (const e of String(kept.found ?? "").split(" ")) {
+    const m = /^([0-9a-z]{1,10})(?::([0-9a-z]{1,9})|\/(\d{4}))$/.exec(e);
+    if (m === null) continue;
+    const body = m[2] === undefined ? null : from36(m[2]).padStart(13, "0");
+    found.set(from36(m[1]), body === null ? { plu: m[3] } : { gtin: body + checkDigit(body) });
+  }
+  for (const e of String(kept.gone ?? "").split(" ")) {
+    const m = /^([0-9a-z]{1,10}):([0-9a-z]{1,6})$/.exec(e);
+    if (m !== null && today - parseInt(m[2], 36) < GONE_DAYS) gone.set(from36(m[1]), parseInt(m[2], 36));
+  }
+  const owed = Array.isArray(kept.owed) && kept.owed.length === 2 && kept.owed.every((x) => typeof x === "string") ? kept.owed : null;
+  return { found, gone, owed };
+}
+
+/**
+ * What to keep of `memory` (memoryOf's form), `used` (this run's products)
+ * first, then the rest as they were; past KEPT_MOST characters, the
+ * products gone longest ago are dropped first, then those seen longest ago
+ * (asked again when seen again).
+ */
+function keptOf(memory, used, owed) {
+  const order = [...new Set([...used, ...memory.found.keys()])].filter((a) => memory.found.has(a));
+  const found = order.map((a) => {
+    const b = memory.found.get(a);
+    return b.plu === undefined ? `${b36(a)}:${b36(b.gtin.slice(0, 13))}` : `${b36(a)}/${b.plu}`;
+  });
+  const gone = [...memory.gone].sort((x, y) => y[1] - x[1]).map(([a, day]) => `${b36(a)}:${day.toString(36)}`);
+  let size = JSON.stringify({ v: 1, found: "", gone: "", owed }).length + [...found, ...gone].reduce((t, e) => t + e.length + 1, 0);
+  while (size > KEPT_MOST) size -= (gone.length ? gone.pop() : found.pop()).length + 1;
+  return { v: 1, found: found.join(" "), gone: gone.join(" "), owed };
+}
+
+/** What a fresh count of a run's odd lines starts from (receiptOf's `odd`). */
+function freshOdd() {
+  return {
+    unnamed: 0, described: 0, cancelled: 0, workedOut: 0, unknown: 0, units: new Set(),
+    orderLines: 0, orderFields: new Set(), cancelledOrders: 0, gaps: 0, gapOrder: new Set(), gapEntries: new Set(), gapVouchers: new Set(), gapShapes: [],
+    reduced: { discount: 0, "price reduction": 0 }, tendered: 0, unreadTenders: 0,
+  };
+}
+
+/** `receipt`'s item lines without a barcode whose article the product API takes, each with it. */
+function unmarked(receipt) {
+  return receipt.lines.flatMap((l) => {
+    const a = l.gtin === null && l.plu === undefined && (l.kind === "item" || l.kind === "return") ? articleOf(l.item_code) : null;
+    return a === null ? [] : [[l, a]];
+  });
+}
+
+/**
+ * The barcodes of the run's receipts and of those Il Conto already has.
+ * `orders` is Loblaw's list, `read` this run's receipts by order id (null
+ * for one that didn't read), `sent` the ids of those it sends. Walks the
+ * orders newest first: each of this run's, and each older one still owed
+ * its barcodes (memoryOf's `owed`, read again, at most MOST_AGAIN), has its
+ * products looked up (lookups' rules above), the barcodes put on its lines;
+ * an older one that took one is sent again (`receipts`), the rest of it as
+ * before, for Il Conto to add the barcodes to the receipt it has. The walk
+ * of older orders stops at the first one still lacking one, which is where
+ * the next run starts (`owed`). On 401, 403 or 429, a page in place of data
+ * or failures in a row, the lookups stop and the run goes on. Kept with
+ * `ctx.extension.keep`, without which no older order is read.
+ */
+async function barcodes(ctx, get, orders, read, sent, receipts) {
+  const extension = ctx.extension ?? {};
+  const pause = typeof extension.wait === "function" ? (ms) => extension.wait(ms) : async () => {};
+  const keeps = typeof extension.keep === "function";
+  const now = new Date();
+  const today = Math.floor(now.getTime() / DAY_MS);
+  const day = localParts(now.toISOString(), "America/Toronto").date;
+  const date = `${day.slice(8, 10)}${day.slice(5, 7)}${day.slice(0, 4)}`;
+  const memory = memoryOf(extension.kept, today);
+  const start = memory.owed;
+  const counts = { asked: 0, requests: 0, failures: 0, found: 0, plu: 0, none: 0, again: 0, left: 0 };
+  let stop = null;
+  let owed = null;
+  const used = new Set();
+  const unread = new Set();
+
+  /** The product API's answer for `article`, at `store` of `bannerId`: `{ barcode }` (null: none), `{ stop }` or `{ failed }`. */
+  async function ask(article, store, bannerId) {
+    for (const suffix of article.suffix === null ? SUFFIXES : [article.suffix]) {
+      if (counts.requests++ > 0) await pause(LOOKUP_PAUSE_MS);
+      const query = new URLSearchParams({ lang: "en", date, pickupType: "STORE", storeId: store, banner: bannerId });
+      const r = await get(`${PRODUCTS}/${encodeURIComponent(article.base + suffix)}?${query}`);
+      if (r.status === 404) continue;
+      if (r.status === 401 || r.status === 403 || r.status === 429) return { stop: `HTTP ${r.status}` };
+      if (r.status !== 200) return { failed: r.status };
+      if (r.json === undefined) return { stop: "a page in place of data, a bot check maybe" };
+      return { barcode: barcodeOf(r.json?.gtin) };
+    }
+    return { barcode: null };
+  }
+
+  /** Looks up what `receipt`'s lines lack; whether every one is now known. */
+  async function resolve(receipt) {
+    let all = true;
+    for (const [, a] of unmarked(receipt)) {
+      used.add(a.base);
+      if (memory.found.has(a.base) || memory.gone.has(a.base)) continue;
+      if (stop === null && counts.asked < MOST_LOOKUPS && receipt.store_id !== null) {
+        counts.asked++;
+        const got = await ask(a, receipt.store_id, PCX_BANNERS[receipt.merchant] ?? "loblaw");
+        if (got.barcode === null) {
+          memory.gone.set(a.base, today);
+          counts.none++;
+        } else if (got.barcode !== undefined) {
+          memory.found.set(a.base, got.barcode);
+          counts[got.barcode.plu === undefined ? "found" : "plu"]++;
+        }
+        counts.failures = got.failed === undefined ? 0 : counts.failures + 1;
+        if (got.stop !== undefined) stop = got.stop;
+        else if (counts.failures >= MOST_FAILURES) stop = `${MOST_FAILURES} failures in a row, the last HTTP ${got.failed}`;
+        if (got.barcode !== undefined) continue;
+      }
+      unread.add(a.base);
+      all = false;
+    }
+    return all;
+  }
+
+  /** Puts the barcodes found on `receipt`'s lines; whether any took one. */
+  function mark(receipt) {
+    let any = false;
+    for (const [l, a] of unmarked(receipt)) {
+      const b = memory.found.get(a.base);
+      if (b === undefined) continue;
+      if (b.plu === undefined) {
+        l.gtin = b.gtin;
+        l.product.gtins.push(b.gtin);
+      } else l.plu = b.plu;
+      any = true;
+    }
+    return any;
+  }
+
+  const all = orders.filter(listed).sort((a, b) => (newer(keyOf(a), keyOf(b)) ? -1 : 1));
+  if (all.length) ctx.progress({ message: "Loblaw: barcodes" });
+  let again = 0;
+  for (const [i, o] of all.entries()) {
+    const key = keyOf(o);
+    const id = String(o.id);
+    // Owed its barcodes: only when what is found can be kept.
+    const owing = keeps && (start === undefined || (start !== null && !newer(key, start)));
+    let receipt = read.get(id);
+    if (!read.has(id)) {
+      if (!owing) continue;
+      // Older orders only while nothing newer still lacks one.
+      if (owed !== null || again >= MOST_AGAIN) {
+        counts.left = all.slice(i).filter((x) => !read.has(String(x.id))).length;
+        owed ??= key;
+        break;
+      }
+      again++;
+      const detail = await get(`${BASE}/${encodeURIComponent(id)}`);
+      if (detail.status !== 200) {
+        ctx.log(`Loblaw: a receipt Il Conto already has couldn't be read again for its barcodes (HTTP ${detail.status}): left for the next run`);
+        counts.left = all.slice(i).filter((x) => !read.has(String(x.id))).length;
+        owed = key;
+        break;
+      }
+      const d = detail.json?.orderDetails;
+      receipt = d ? receiptOf(o, d, freshOdd()) : null;
+    }
+    if (receipt === null || receipt === "cancelled") continue;
+    if (!(await resolve(receipt))) owed ??= key;
+    if (mark(receipt) && owing && !sent.has(id)) {
+      receipts.push(receipt);
+      counts.again++;
+    }
+  }
+  if (counts.asked) ctx.log(`Loblaw: asked Loblaw's product API for ${counts.asked} products' barcodes: ${counts.found} found, ${counts.plu} produce codes (PLU), ${counts.none} not sold any more or without one`);
+  if (counts.again) ctx.log(`Loblaw: ${counts.again} receipts Il Conto already has sent again, their lines with the barcodes found since`);
+  if (stop !== null) ctx.log(`Loblaw: the product API stopped answering (${stop}): no more barcodes asked for this run, the receipts sent as they are`);
+  if (unread.size) ctx.log(`Loblaw: ${unread.size} products' barcodes still to read, next run`);
+  if (counts.left) ctx.log(`Loblaw: ${counts.left} receipts Il Conto already has still to read again for their barcodes, next run`);
+  if (keeps) await extension.keep(keptOf(memory, used, owed));
+}
+
 defineAdapter(async (ctx) => {
   const headers = { accept: "application/json, text/plain, */*", "accept-language": "en", "site-banner": "loblaw" };
   for (const name of CAPTURED) {
@@ -581,8 +849,7 @@ defineAdapter(async (ctx) => {
   }
   // The list's date is the instant, the receipt's the store's day: a day either side.
   const after = ctx.since === undefined ? null : shifted(ctx.since, -1);
-  const wanted = orders.filter((o) => o && o.id !== undefined && o.id !== null && ID_PREFIX.length + String(o.id).length <= 100
-    && (after === null || String(o.placed ?? "").slice(0, 10) >= after));
+  const wanted = orders.filter((o) => listed(o) && (after === null || String(o.placed ?? "").slice(0, 10) >= after));
 
   const receipts = [];
   let missed = 0;
@@ -595,11 +862,10 @@ defineAdapter(async (ctx) => {
   // whole, and the fields of orders (their entries' and vouchers') whose
   // lines still don't reach their subtotal (names only). Lines sold below
   // their price, receipts with tenders, and tenders it couldn't write.
-  const odd = {
-    unnamed: 0, described: 0, cancelled: 0, workedOut: 0, unknown: 0, units: new Set(),
-    orderLines: 0, orderFields: new Set(), cancelledOrders: 0, gaps: 0, gapOrder: new Set(), gapEntries: new Set(), gapVouchers: new Set(), gapShapes: [],
-    reduced: { discount: 0, "price reduction": 0 }, tendered: 0, unreadTenders: 0,
-  };
+  const odd = freshOdd();
+  // This run's receipts by order id (null: not read), and the ids of those it sends.
+  const read = new Map();
+  const sent = new Set();
   for (const [i, order] of wanted.entries()) {
     ctx.progress({ message: "Loblaw: receipts", done: i, total: wanted.length });
     const detail = await get(`${BASE}/${encodeURIComponent(String(order.id))}`);
@@ -609,6 +875,7 @@ defineAdapter(async (ctx) => {
     }
     const d = detail.json?.orderDetails;
     const receipt = d ? receiptOf(order, d, odd) : null;
+    read.set(String(order.id), receipt);
     if (receipt === null) {
       missed++;
       ctx.log(`Loblaw: receipt ${i + 1} of ${wanted.length} couldn't be read (HTTP ${detail.status}): left out`);
@@ -619,7 +886,10 @@ defineAdapter(async (ctx) => {
       continue;
     }
     if (!addsUp(receipt)) uneven++;
-    if (ctx.since === undefined || receipt.date >= ctx.since) receipts.push(receipt);
+    if (ctx.since === undefined || receipt.date >= ctx.since) {
+      receipts.push(receipt);
+      sent.add(String(order.id));
+    }
   }
   ctx.progress({ message: "Loblaw: receipts", done: wanted.length, total: wanted.length });
   if (uneven) ctx.log(`Loblaw: ${uneven} of ${wanted.length} receipts don't add up as printed; kept as Loblaw gives them, for Il Conto to flag`);
@@ -637,6 +907,7 @@ defineAdapter(async (ctx) => {
   if (odd.gapShapes.length) ctx.log(gapSummary(odd.gapShapes));
   if (odd.cancelledOrders) ctx.log(`Loblaw: ${odd.cancelledOrders} orders had every item cancelled and nothing charged: left out`);
   if (odd.units.size) ctx.log(`Loblaw: weighed lines in units the adapter doesn't know (${[...odd.units].sort().join(", ")}): read by their other units, else as counts`);
+  await barcodes(ctx, get, orders, read, sent, receipts);
   receipts.sort((a, b) => `${a.date} ${a.time ?? ""}`.localeCompare(`${b.date} ${b.time ?? ""}`));
   if (receipts.length) await ctx.output.receipts(receipts);
   if (missed) ctx.status("partial", { reason: `${missed} of ${wanted.length} Loblaw receipts couldn't be read` });

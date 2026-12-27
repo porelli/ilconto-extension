@@ -1,7 +1,7 @@
 # ADR-1003: The extension's adapters, ported
 
 - Status: Proposed
-- Date: 2026-11-24; amended 2026-11-25 (the pin moved to Il Conto's ADR-1009, "The ports finished" below, then to Il Conto's `main` at `5b3154a28`) 2026-11-26 (Fidelity's tranches per grant, "Fidelity's tranches are per grant" below), 2026-11-27 (CTFS's statements read again, "CTFS's statements read as code" below) and 2026-11-29 (Fidelity's core fund is the cash, "Fidelity's core money-market fund is the cash" below; Wealthsimple's sources, X-3c decision 4) and 2026-12-02 (CTFS's profile call stays refused, "CTFS's profile call stays refused" below; then CTFS reads its cards from session storage and the call is gone, "CTFS reads its cards from session storage" below; then CTFS takes its csrftoken from its cookie, "CTFS takes its csrftoken from its cookie" below, which supersedes 1.2.0's capture)
+- Date: 2026-11-24; amended 2026-11-25 (the pin moved to Il Conto's ADR-1009, "The ports finished" below, then to Il Conto's `main` at `5b3154a28`) 2026-11-26 (Fidelity's tranches per grant, "Fidelity's tranches are per grant" below), 2026-11-27 (CTFS's statements read again, "CTFS's statements read as code" below) and 2026-11-29 (Fidelity's core fund is the cash, "Fidelity's core money-market fund is the cash" below; Wealthsimple's sources, X-3c decision 4) and 2026-12-02 (CTFS's profile call stays refused, "CTFS's profile call stays refused" below; then CTFS reads its cards from session storage and the call is gone, "CTFS reads its cards from session storage" below; then CTFS takes its csrftoken from its cookie, "CTFS takes its csrftoken from its cookie" below, which supersedes 1.2.0's capture) and 2026-12-27 (Loblaw reads its products' barcodes, "Loblaw's barcodes" at the end)
 - Builds on ADR-1002 (the runner in the extension) and Il Conto's ADR-0987 (the adapter package, manifest and runtime); stream X-3 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md` (three streams: X-3a, X-3b, X-3c; calls 7, 13 and 14), design Decisions 1, 2 and 7
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 - One record, one part per stream, each as the stream decided it: X-3a (Tangerine, TD EasyWeb, TD WebBroker, BMO, and since 2026-11-25 CTFS, in the extension only until 2026-12-02), X-3b (ubank, ING Australia, CommBank, Vanguard Australia, AustralianSuper, Canada Life), X-3c (Wealthsimple, and since 2026-11-25 Morgan Stanley at Work and Fidelity NetBenefits). The parts below are kept as each stream wrote them; "The ports finished" says what the new pin closed and what is still open
@@ -1063,3 +1063,57 @@ amending ADR-0987 and A-2's crate and package); this repository can't make it.
   check and the browser runs pick it up.
 - Fidelity and Morgan Stanley wait for an Il Conto change to the manifest and runtime (A-2's
   crate and package), and a new pin; X-3c, and call 7 with it, stay open until then.
+
+## Loblaw's barcodes (2026-12-27)
+
+Decided with the user 2026-12-27 (the operator's checks in their browser that day); the
+numbers below are the designer's call. Loblaw's order history gives no barcode for most
+lines, so Il Conto couldn't match its products with other stores' or with its barcode
+sources. PC Express' product API has them: `GET
+https://api.pcexpress.ca/pcx-bff/api/v1/products/<article>_<unit>?lang=en&date=<DDMMYYYY>&pickupType=STORE&storeId=<store>&banner=<banner>`,
+with the headers the page sends the API (the adapter's `CAPTURED` set, as for its order
+calls), answers 200 with a top-level `gtin`, a GTIN-14; without the query, 400; a product
+no longer sold, 404. `ilconto.loblaw` 1.0.12 reads it:
+
+- **Each article once.** The article number as the order gives it (Il Conto's `item_code`,
+  `21428818`, `20070449001`) takes its unit: the order's own suffix alone when it has one,
+  else `_EA`, then `_KG` on a 404. The query is today's date, the order's store (`storeId` of its
+  pickup location; a line of an order without one isn't asked) and its banner's PC Express
+  name (`loblaw`, `nofrills`, `superstore`, ...; `loblaw` for one it doesn't name). Only a
+  line with no barcode of the order's own (`upcs`) is asked for.
+- **What it puts on the line**: a code with a right GS1 check digit as the line's `gtin` and
+  in its product's `gtins`; a produce code, nine zeros, the 4-digit PLU and a last digit
+  (`00000000040113`, whose last digit isn't GS1's: that would be 2), as the line's `plu`
+  (`4011`), never as a GTIN; anything else as none.
+- **Paced and capped**: each request 1.5 s after the one before (`ctx.extension.wait`,
+  ADR-1002 decision 41; back to back in Il Conto's harness, which has no pause), at most
+  100 products asked a run; the rest are logged as "N products' barcodes still to read,
+  next run" (a log line, in English as every line of the run's log is).
+- **Stops without stopping the import**: a 401, 403 or 429, a page in place of JSON (a bot
+  check: nothing of it is run or answered), or three failures in a row stop the lookups for
+  the run, logged; the receipts go out as they are, and the run ends as it would have.
+- **Remembered** in what the adapter keeps (`ctx.extension.kept`/`keep`, ADR-1002 decision
+  41; kept once Il Conto took the run): each barcode found, each product without one (404,
+  or no `gtin`) with the day it was asked, asked again after 90 days (a product back on the
+  shelves gets its barcode within a season), and the newest order still owed barcodes.
+  Compact (numbers in base 36, the GTIN without its check digit) and held under the
+  extension's 16 KiB: past 15,000 characters the products gone longest ago are dropped
+  first, then those seen longest ago, asked again if seen again. Without `keep` (Il Conto's
+  harness and apps) a run asks for its own receipts' lines only, and remembers nothing.
+- **Receipts Il Conto already has get them too.** The adapter sends only the receipts from
+  `since` on (a week before the last export), so an older one would never carry a barcode.
+  With nothing kept yet (the first run of 1.0.12, a first export, one after "Export
+  everything again") every order older than the run's is owed its barcodes; after that, the
+  orders from the newest one kept as owed. A run walks the orders newest first: its own
+  receipts, then each older owed one, its details read again (at most 100 a run) and its
+  products asked within the same 100. An older receipt whose lines took a barcode is sent
+  again, everything else as before (the same id, lines, amounts); one that took none isn't.
+  The walk of older orders stops at the first that still lacks a barcode it couldn't ask for
+  (the cap, a stop, a failure, or a newer receipt still lacking one), and that order is
+  where the next run starts. **Il Conto takes such a receipt** (one it holds, sent again
+  with the same id and nothing new but `gtin`, `plu` and `product.gtins` on its lines) as
+  another version of it: its receipts import already writes one (`updated`) while nobody
+  changed the receipt there, and holds it (`edited_here`) otherwise; adding the barcodes to
+  the lines and products it has, nothing else changed, in both cases is Il Conto's side of
+  this change, built apart.
+
