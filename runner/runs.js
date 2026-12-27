@@ -705,6 +705,13 @@
         run.kept = JSON.parse(text);
         return null;
       },
+      /** What the adapter keeps of its site's own answers (`ctx.extension.cache`, ADR-1002 decision 41 as amended 2026-12-27): the last cached goes with the report. */
+      async cache(run, m) {
+        const text = JSON.stringify(m.value);
+        if (text === undefined || text.length > KEPT_CHARS) throw new Refusal('output_invalid', I18n.coded('error_kept_too_large', { most: KEPT_CHARS }));
+        run.cached = JSON.parse(text);
+        return null;
+      },
       async output(run, m) {
         if (!run.manifest.outputs.includes(m.kind) || !Array.isArray(m.items)) {
           throw new Refusal('output_not_declared', I18n.coded('error_output_not_declared', { kind: String(m.kind) }));
@@ -875,7 +882,7 @@
       const { outputs, files, progress, logs } = run;
       const report = run.paused
         ? { adapter: run.about, skipped: { reason: 'paused', message: SKIPPED, words: SKIPPED_WORDS }, result: null, outputs: {}, files: [], progress, logs, notice, network }
-        : { adapter: run.about, result: outcome, outputs, files, progress, logs, notice, network, ...(run.check || run.synthetic ? { stopped: run.stopped || null } : {}), ...(run.ownTab ? { own_tab: run.tabId } : {}), ...(run.kept === undefined ? {} : { kept: run.kept }) };
+        : { adapter: run.about, result: outcome, outputs, files, progress, logs, notice, network, ...(run.check || run.synthetic ? { stopped: run.stopped || null } : {}), ...(run.ownTab ? { own_tab: run.tabId } : {}), ...(run.kept === undefined ? {} : { kept: run.kept }), ...(run.cached === undefined ? {} : { cached: run.cached }) };
       if (notice !== null && env.onNotice) env.onNotice(notice, run.about);
       run.resolve(report);
     }
@@ -1177,7 +1184,7 @@
           page: resolved.page,
           recipe: resolved.recipe,
           about,
-          options: { ...(request.since === undefined ? {} : { since: request.since }), ...(request.kept === undefined ? {} : { kept: request.kept }) },
+          options: { ...(request.since === undefined ? {} : { since: request.since }), ...(request.kept === undefined ? {} : { kept: request.kept }), ...(request.cached === undefined ? {} : { cached: request.cached }) },
           // Told what Il Conto has (ADR-1329): a run whose data goes to Il Conto alone.
           knows: request.known === true,
           known: null,

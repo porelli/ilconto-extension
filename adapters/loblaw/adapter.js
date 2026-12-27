@@ -566,7 +566,7 @@ const GONE_DAYS = 90;
 const MOST_FAILURES = 3;
 // At most 100 receipts Il Conto already has read again a run, for their barcodes.
 const MOST_AGAIN = 100;
-// What the adapter keeps, under the extension's 16 KiB (KEPT_CHARS).
+// What the adapter caches, under the extension's 16 KiB (KEPT_CHARS).
 const KEPT_MOST = 15000;
 const DAY_MS = 86_400_000;
 const ARTICLE = /^([1-9]\d{0,14})(_[A-Z]{1,3})?$/;
@@ -619,49 +619,55 @@ const keyOf = (o) => [String(o.placed ?? ""), String(o.id)];
 const newer = (a, b) => a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]);
 
 /**
- * What the adapter kept (`ctx.extension.kept`, version 1): `found`, each
- * product's barcode, most recently seen first, as `<article>:<GTIN without
- * its check digit>` or `<article>/<PLU>`; `gone`, the products without one,
+ * What the adapter remembers (1.0.13). What it cached of PC Express'
+ * answers (`ctx.extension.cached`, version 1, kept whatever became of the
+ * run's export: Loblaw's data, not Il Conto's): `found`, each product's
+ * barcode, most recently seen first, as `<article>:<GTIN without its check
+ * digit>` or `<article>/<PLU>`; `gone`, the products without one,
  * `<article>:<day asked>` (days since 1970); numbers in base 36, entries
- * apart by spaces. `owed`, the newest order (its `placed` and id) from
- * which every older order may still lack barcodes Il Conto doesn't have:
- * null when none does, undefined (every order) when nothing was kept.
- * Entries that don't read, and products gone 90 days ago, are dropped.
+ * apart by spaces. What it kept once Il Conto took a complete run
+ * (`ctx.extension.kept`, version 1): `owed`, the newest order (its `placed`
+ * and id) from which every older order may still lack barcodes Il Conto
+ * doesn't have: null when none does, undefined (every order) when nothing
+ * was kept. Entries that don't read, and products gone 90 days ago, are
+ * dropped.
  */
-function memoryOf(kept, today) {
+function memoryOf(cached, kept, today) {
   const found = new Map();
   const gone = new Map();
-  if (kept === null || typeof kept !== "object" || kept.v !== 1) return { found, gone, owed: undefined };
-  for (const e of String(kept.found ?? "").split(" ")) {
+  const reads = (x) => x !== null && typeof x === "object" && x.v === 1;
+  const owed = !reads(kept) ? undefined
+    : Array.isArray(kept.owed) && kept.owed.length === 2 && kept.owed.every((x) => typeof x === "string") ? kept.owed : null;
+  if (!reads(cached)) return { found, gone, owed };
+  for (const e of String(cached.found ?? "").split(" ")) {
     const m = /^([0-9a-z]{1,10})(?::([0-9a-z]{1,9})|\/(\d{4}))$/.exec(e);
     if (m === null) continue;
     const body = m[2] === undefined ? null : from36(m[2]).padStart(13, "0");
     found.set(from36(m[1]), body === null ? { plu: m[3] } : { gtin: body + checkDigit(body) });
   }
-  for (const e of String(kept.gone ?? "").split(" ")) {
+  for (const e of String(cached.gone ?? "").split(" ")) {
     const m = /^([0-9a-z]{1,10}):([0-9a-z]{1,6})$/.exec(e);
     if (m !== null && today - parseInt(m[2], 36) < GONE_DAYS) gone.set(from36(m[1]), parseInt(m[2], 36));
   }
-  const owed = Array.isArray(kept.owed) && kept.owed.length === 2 && kept.owed.every((x) => typeof x === "string") ? kept.owed : null;
   return { found, gone, owed };
 }
 
 /**
- * What to keep of `memory` (memoryOf's form), `used` (this run's products)
+ * What to cache of `memory` (memoryOf's form), `used` (this run's products)
  * first, then the rest as they were; past KEPT_MOST characters, the
  * products gone longest ago are dropped first, then those seen longest ago
  * (asked again when seen again).
  */
-function keptOf(memory, used, owed) {
+function cachedOf(memory, used) {
   const order = [...new Set([...used, ...memory.found.keys()])].filter((a) => memory.found.has(a));
   const found = order.map((a) => {
     const b = memory.found.get(a);
     return b.plu === undefined ? `${b36(a)}:${b36(b.gtin.slice(0, 13))}` : `${b36(a)}/${b.plu}`;
   });
   const gone = [...memory.gone].sort((x, y) => y[1] - x[1]).map(([a, day]) => `${b36(a)}:${day.toString(36)}`);
-  let size = JSON.stringify({ v: 1, found: "", gone: "", owed }).length + [...found, ...gone].reduce((t, e) => t + e.length + 1, 0);
+  let size = JSON.stringify({ v: 1, found: "", gone: "" }).length + [...found, ...gone].reduce((t, e) => t + e.length + 1, 0);
   while (size > KEPT_MOST) size -= (gone.length ? gone.pop() : found.pop()).length + 1;
-  return { v: 1, found: found.join(" "), gone: gone.join(" "), owed };
+  return { v: 1, found: found.join(" "), gone: gone.join(" ") };
 }
 
 /** What a fresh count of a run's odd lines starts from (receiptOf's `odd`). */
@@ -692,18 +698,21 @@ function unmarked(receipt) {
  * before, for Il Conto to add the barcodes to the receipt it has. The walk
  * of older orders stops at the first one still lacking one, which is where
  * the next run starts (`owed`). On 401, 403 or 429, a page in place of data
- * or failures in a row, the lookups stop and the run goes on. Kept with
- * `ctx.extension.keep`, without which no older order is read.
+ * or failures in a row, the lookups stop and the run goes on. The answers
+ * are cached with `ctx.extension.cache` however the run's export ends;
+ * `owed` kept with `ctx.extension.keep`, once Il Conto took the run, so a
+ * failed send sends the same receipts again next run without asking for
+ * what is known. Without both no older order is read.
  */
 async function barcodes(ctx, get, orders, read, sent, receipts) {
   const extension = ctx.extension ?? {};
   const pause = typeof extension.wait === "function" ? (ms) => extension.wait(ms) : async () => {};
-  const keeps = typeof extension.keep === "function";
+  const keeps = typeof extension.keep === "function" && typeof extension.cache === "function";
   const now = new Date();
   const today = Math.floor(now.getTime() / DAY_MS);
   const day = localParts(now.toISOString(), "America/Toronto").date;
   const date = `${day.slice(8, 10)}${day.slice(5, 7)}${day.slice(0, 4)}`;
-  const memory = memoryOf(extension.kept, today);
+  const memory = memoryOf(extension.cached, extension.kept, today);
   const start = memory.owed;
   const counts = { asked: 0, requests: 0, failures: 0, found: 0, plu: 0, none: 0, again: 0, left: 0 };
   let stop = null;
@@ -774,7 +783,7 @@ async function barcodes(ctx, get, orders, read, sent, receipts) {
   for (const [i, o] of all.entries()) {
     const key = keyOf(o);
     const id = String(o.id);
-    // Owed its barcodes: only when what is found can be kept.
+    // Owed its barcodes: only when what is found can be cached and kept.
     const owing = keeps && (start === undefined || (start !== null && !newer(key, start)));
     let receipt = read.get(id);
     if (!read.has(id)) {
@@ -808,7 +817,10 @@ async function barcodes(ctx, get, orders, read, sent, receipts) {
   if (stop !== null) ctx.log(`Loblaw: the product API stopped answering (${stop}): no more barcodes asked for this run, the receipts sent as they are`);
   if (unread.size) ctx.log(`Loblaw: ${unread.size} products' barcodes still to read, next run`);
   if (counts.left) ctx.log(`Loblaw: ${counts.left} receipts Il Conto already has still to read again for their barcodes, next run`);
-  if (keeps) await extension.keep(keptOf(memory, used, owed));
+  if (keeps) {
+    await extension.cache(cachedOf(memory, used));
+    await extension.keep({ v: 1, owed });
+  }
 }
 
 defineAdapter(async (ctx) => {

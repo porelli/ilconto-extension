@@ -638,11 +638,21 @@ function shop(orders, products = {}) {
   };
 }
 const barcode = (gtin) => json({ code: 'SYNTHETIC', name: 'Synthetic product', gtin });
-/** The extension's `ctx.extension` with `kept`, recording its pauses and what it keeps. */
-function realm(kept) {
-  const seen = { waits: [], kept: [] };
-  return { seen, extension: { kept, wait: async (ms) => { seen.waits.push(ms); }, keep: async (value) => { seen.kept.push(JSON.parse(JSON.stringify(value))); } } };
+/** The extension's `ctx.extension` with `kept` and `cached`, recording its pauses and what it keeps and caches. */
+function realm({ kept, cached } = {}) {
+  const seen = { waits: [], kept: [], cached: [] };
+  const copy = (value) => JSON.parse(JSON.stringify(value));
+  return {
+    seen,
+    extension: {
+      kept, cached, wait: async (ms) => { seen.waits.push(ms); },
+      keep: async (value) => { seen.kept.push(copy(value)); },
+      cache: async (value) => { seen.cached.push(copy(value)); },
+    },
+  };
 }
+/** What a run left for the next: what it kept (as if Il Conto took the run) and cached. */
+const after = (seen) => ({ kept: seen.kept[0], cached: seen.cached[0] });
 const productsAsked = (report) => report.requests.filter((r) => r.url.startsWith(PRODUCTS)).map((r) => r.url);
 const linesOf = (report, id) => report.outputs.receipts.find((r) => r.id === `loblaw_${id}`).lines.map((l) => [l.item_code, l.gtin, l.plu ?? null, l.product.gtins]);
 
@@ -674,16 +684,16 @@ test('barcodes: each article asked once, `_EA` then `_KG`, a second apart and a 
   assert.deepEqual(linesOf(report, '9002'), [['20070449001', '00066666000013', null, ['00066666000013']], ['20111111', null, null, []]]);
   runtime.receiptsFile('pcexpress.ca', report.outputs.receipts, '2026-11-20T12:00:00Z');
   assert.ok(report.logs.includes("Loblaw: asked Loblaw's product API for 4 products' barcodes: 3 found, 0 produce codes (PLU), 1 not sold any more or without one"));
-  // Kept for the next run: the barcodes, the product without one, nothing owed.
+  // Cached for the next run: the barcodes, the product without one; kept: nothing owed.
   const today = Math.floor(Date.parse('2026-11-20T12:00:00Z') / 86_400_000).toString(36);
   const b = (n) => Number(n).toString(36);
-  assert.deepEqual(seen.kept, [{
+  assert.deepEqual(seen.cached, [{
     v: 1,
     found: `${b(21428818)}:${b('0005500012345')} ${b(20070449001)}:${b('0006666600001')} ${b(20333444)}:${b('0006777700002')}`,
     gone: `${b(20111111)}:${today}`,
-    owed: null,
   }]);
-  assert.ok(JSON.stringify(seen.kept).length < 300);
+  assert.deepEqual(seen.kept, [{ v: 1, owed: null }]);
+  assert.ok(JSON.stringify(seen.cached).length < 300);
 });
 
 test('barcodes: a produce code comes as the line\'s PLU, never a GTIN; an empty or all-zero code, or a store\'s own code outside 3000 to 4999, is none', async () => {
@@ -705,19 +715,19 @@ test('barcodes: what was found, and a product no longer sold (404), are remember
   const products = { '20200001_EA': barcode('00055000123457'), '20200003_KG': barcode('00000000040113') };
   const first = realm();
   await run(loblaw, { since: null, extension: first.extension, answer: shop(orders, products) });
-  const [kept] = first.seen.kept;
+  const kept = after(first.seen);
   const again = realm(kept);
   const second = await run(loblaw, { since: null, extension: again.extension, answer: shop(orders, products) });
-  // Nothing asked: the barcode and the PLU from what was kept, the 404 not asked yet.
+  // Nothing asked: the barcode and the PLU from what was cached, the 404 not asked yet.
   assert.deepEqual(productsAsked(second), []);
   assert.deepEqual(linesOf(second, '9201'), [['20200001', '00055000123457', null, ['00055000123457']], ['20200002', null, null, []], ['20200003', null, '4011', []]]);
-  assert.deepEqual(again.seen.kept, [kept]);
+  assert.deepEqual(after(again.seen), kept);
   // 90 days on, the product no longer sold is asked again (and now sold).
   const later = realm(kept);
   const third = await run(loblaw, { since: null, today: '2027-02-18', extension: later.extension, answer: shop(orders, { ...products, '20200002_EA': barcode('00066666000013') }) });
   assert.deepEqual(productsAsked(third).map((u) => new URL(u).pathname.split('/').pop()), ['20200002_EA']);
   assert.equal(linesOf(third, '9201')[1][1], '00066666000013');
-  assert.equal(later.seen.kept[0].gone, '');
+  assert.equal(later.seen.cached[0].gone, '');
   // 89 days on, it isn't.
   const sooner = await run(loblaw, { since: null, today: '2027-02-17', extension: realm(kept).extension, answer: shop(orders, products) });
   assert.deepEqual(productsAsked(sooner), []);
@@ -740,8 +750,8 @@ test('barcodes: at most 100 products asked a run, the rest logged as still to re
   assert.equal(productsAsked(report).length, 100);
   assert.ok(report.logs.includes("Loblaw: 5 products' barcodes still to read, next run"));
   assert.equal(linesOf(report, '9301').filter((l) => l[1] !== null).length, 100);
-  const [kept] = first.seen.kept;
-  assert.deepEqual(kept.owed, ['2026-11-10T15:00:00.000Z', '9301']);
+  const kept = after(first.seen);
+  assert.deepEqual(kept.kept.owed, ['2026-11-10T15:00:00.000Z', '9301']);
   // The next run, from a later day: the order is one Il Conto has, read again, its last
   // five products asked, and it is sent again with every barcode, the rest as before.
   const next = realm(kept);
@@ -756,7 +766,7 @@ test('barcodes: at most 100 products asked a run, the rest logged as still to re
   assert.ok(again.logs.includes('Loblaw: 1 receipts Il Conto already has sent again, their lines with the barcodes found since'));
   assert.equal(next.seen.kept[0].owed, null);
   // And the one after: nothing owed, nothing read again, nothing asked.
-  const last = await run(loblaw, { since: '2026-11-15', extension: realm(next.seen.kept[0]).extension, answer: shop(orders, products) });
+  const last = await run(loblaw, { since: '2026-11-15', extension: realm(after(next.seen)).extension, answer: shop(orders, products) });
   assert.deepEqual([ofOrders(last.requests).length, productsAsked(last), last.outputs], [1, [], {}]);
 });
 
@@ -820,7 +830,7 @@ test('barcodes: receipts Il Conto already has are read again, newest first, and 
   assert.equal(report.logs.some((l) => /cancelled/.test(l)), false);
   assert.deepEqual(seen.kept[0].owed, [known[96].placed, known[96].id]);
   // One Il Conto has that doesn't read again: left for the next run, from it.
-  const next = realm(seen.kept[0]);
+  const next = realm(after(seen));
   const failed = await run(loblaw, { since: '2026-11-01', extension: next.extension, answer: (r) => (r.url === `${BASE}/${known[98].id}` ? json({}, 500) : shop(orders, { '20500001_EA': barcode('00055000123457') })(r)) });
   // Oldest first: the two read again before it, then this run's.
   assert.deepEqual(failed.outputs.receipts.map((r) => r.id.slice(7)), [known[97].id, known[96].id, '9501']);
@@ -836,24 +846,29 @@ test('barcodes: a store without its number is never asked; what was kept that do
   const report = await run(loblaw, { since: null, answer: shop(orders) });
   assert.deepEqual(productsAsked(report), []);
   assert.ok(report.logs.includes("Loblaw: 1 products' barcodes still to read, next run"));
-  // Kept by another version, or not read: as if nothing was kept.
-  for (const kept of [null, 'text', { v: 2, owed: null }]) {
-    const { seen, extension } = realm(kept);
-    await run(loblaw, { since: '2026-11-15', extension, answer: shop([{ id: '9702', placed: '2026-11-10T15:00:00.000Z', articles: ['20700002'] }]) });
-    assert.equal(seen.kept[0].gone.split(' ').length, 1, JSON.stringify(kept));
+  // Kept or cached by another version, or not read: as if nothing was.
+  for (const kept of [null, 'text', { v: 2, owed: null, found: '5yc1s/4011', gone: '' }]) {
+    const { seen, extension } = realm({ kept, cached: kept });
+    const report = await run(loblaw, { since: '2026-11-15', extension, answer: shop([
+      { id: '9702', placed: '2026-11-10T15:00:00.000Z', articles: ['20700002'] },
+      { id: '9705', placed: '2026-11-09T15:00:00.000Z', articles: ['20700003'] },
+    ]) });
+    assert.equal(seen.cached[0].gone.split(' ').length, 2, JSON.stringify(kept));
+    // Nothing owed known: every older order is read again.
+    assert.ok(report.requests.some((r) => r.url === `${BASE}/9705`), JSON.stringify(kept));
   }
   // Entries that don't read are dropped, the rest kept; an owed order that isn't one is none.
-  const odd = { v: 1, found: 'x zz:!! 5yc1s:1 5yc1s/4011 abc/40', gone: 'q 5yc1t:zzzzzzz', owed: ['2026-11-10', 5] };
-  const { seen, extension } = realm(odd);
+  const odd = { v: 1, found: 'x zz:!! 5yc1s:1 5yc1s/4011 abc/40', gone: 'q 5yc1t:zzzzzzz' };
+  const { seen, extension } = realm({ kept: { v: 1, owed: ['2026-11-10', 5] }, cached: odd });
   await run(loblaw, { since: null, extension, answer: shop([{ id: '9703', placed: '2026-11-10T15:00:00.000Z', articles: [] }]) });
-  assert.deepEqual(seen.kept[0], { v: 1, found: '5yc1s/4011', gone: '', owed: null });
+  assert.deepEqual(after(seen), { kept: { v: 1, owed: null }, cached: { v: 1, found: '5yc1s/4011', gone: '' } });
   // Past 15,000 characters: the products gone longest ago first, then those seen longest ago.
   const big = Array.from({ length: 1200 }, (_, i) => `${(30000000 + i).toString(36)}:${(5500012345 + i).toString(36)}`);
   const today = Math.floor(Date.parse('2026-11-20T12:00:00Z') / 86_400_000);
   const gone = Array.from({ length: 50 }, (_, i) => `${(40000000 + i).toString(36)}:${(today - i).toString(36)}`);
-  const full = realm({ v: 1, found: big.join(' '), gone: gone.join(' '), owed: null });
+  const full = realm({ kept: { v: 1, owed: null }, cached: { v: 1, found: big.join(' '), gone: gone.join(' ') } });
   await run(loblaw, { since: null, extension: full.extension, answer: shop([{ id: '9704', placed: '2026-11-10T15:00:00.000Z', articles: [String(30000000 + 1199)] }]) });
-  const [kept] = full.seen.kept;
+  const [kept] = full.seen.cached;
   assert.ok(JSON.stringify(kept).length <= 15000);
   assert.equal(kept.gone, '');
   const found = kept.found.split(' ');
@@ -861,4 +876,30 @@ test('barcodes: a store without its number is never asked; what was kept that do
   assert.equal(found[0], big[1199]);
   assert.deepEqual(found.slice(1, 4), big.slice(0, 3));
   assert.ok(found.length > 800 && found.length < 1200);
+});
+
+test('barcodes: a send Il Conto refused keeps PC Express\' answers but not where the walk got to; the next run asks nothing it knows and sends the same receipts again (1.0.13)', async () => {
+  const orders = [
+    { id: '9801', placed: '2026-11-18T15:00:00.000Z', articles: ['20800001', '20800002'] },
+    { id: '9802', placed: '2026-11-01T15:00:00.000Z', articles: ['20800001', '20800003'] },
+  ];
+  const products = { '20800001_EA': barcode('00055000123457'), '20800003_KG': barcode('00000000040113') };
+  // What the last export Il Conto took kept: 9802 still owed its barcodes.
+  const kept = { v: 1, owed: ['2026-11-01T15:00:00.000Z', '9802'] };
+  const first = realm({ kept });
+  const report = await run(loblaw, { since: '2026-11-15', extension: first.extension, answer: shop(orders, products) });
+  assert.deepEqual(report.outputs.receipts.map((r) => r.id), ['loblaw_9802', 'loblaw_9801']);
+  assert.equal(productsAsked(report).length, 5);
+  // The answers, found and 404, are cached; what the walk reached is only kept (by the extension, once Il Conto took the run).
+  assert.deepEqual([first.seen.cached[0].found.split(' ').length, first.seen.cached[0].gone.split(' ').length], [2, 1]);
+  assert.deepEqual(first.seen.kept, [{ v: 1, owed: null }]);
+  // Il Conto refused the send (409): the extension caches the answers, and keeps what it kept before.
+  const next = realm({ kept, cached: first.seen.cached[0] });
+  const again = await run(loblaw, { since: '2026-11-15', extension: next.extension, answer: shop(orders, products) });
+  assert.deepEqual(productsAsked(again), []);
+  assert.equal(again.logs.some((l) => l.startsWith("Loblaw: asked Loblaw's product API")), false);
+  // The same receipts sent again, 9802 read again from where the walk was, with the same barcodes.
+  assert.deepEqual(again.outputs.receipts, report.outputs.receipts);
+  assert.deepEqual(linesOf(again, '9802'), [['20800001', '00055000123457', null, ['00055000123457']], ['20800003', null, '4011', []]]);
+  assert.deepEqual(after(next.seen), after(first.seen));
 });

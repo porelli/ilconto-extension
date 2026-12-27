@@ -1046,6 +1046,13 @@ no timer and no state: the coordinator's call, the extension adds them until it 
      (ADR-1005 decision 16, 2026-12-24), so it says what Il Conto has; "Export everything
      again" drops it. It stays in the browser: never sent to Il Conto, nor in the run's report
      to it.
+   - `cached` and `cache(value)` (amended 2026-12-27, for Loblaw 1.0.13, ADR-1003 "Loblaw's
+     barcodes"): the same checks and bound (JSON, at most `KEPT_CHARS`, no token the adapter
+     read), for what the adapter keeps of its site's own answers rather than of what Il Conto
+     has. Export all keeps the run's last one on the source (`cached`) as the run ends, however
+     it ended and whether or not Il Conto took it, gives it to every run of the source, and
+     keeps it through "Export everything again"; removing the source removes it. Like `kept`
+     it stays in the browser.
    A local adapter's code (in the tab) has none of it; Il Conto's harness and apps have none
    either, so an adapter uses it only when present and says what it does without. When Il
    Conto's runtime gives these, the adapters move to its API and this goes.

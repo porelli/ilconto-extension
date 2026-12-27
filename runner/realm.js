@@ -14,8 +14,11 @@
 // timers), for a site that wants its calls spaced; `kept`, what the
 // adapter kept for its source after its last export to Il Conto (frozen
 // JSON, or undefined); `keep(value)`, what to keep (JSON, at most
-// KEPT_CHARS), kept by the export once Il Conto took a complete run. A
-// local adapter's code, in the tab, has none of it.
+// KEPT_CHARS), kept by the export once Il Conto took a complete run;
+// `cached` and `cache(value)`, the same for what the adapter keeps of its
+// site's own answers (JSON, at most KEPT_CHARS too), kept as the run ends
+// whatever becomes of its export (2026-12-27). A local adapter's code, in
+// the tab, has none of it.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -30,11 +33,11 @@
 
   /**
    * `ctx.extension` for one run: its pause on `root`'s timer (taken now,
-   * before any adapter code runs), `kept` (the run's options') frozen, and
-   * `keep` through `host`, of JSON that holds no token the adapter read
-   * (`holds`).
+   * before any adapter code runs), `kept` and `cached` (the run's
+   * options') frozen, and `keep` and `cache` through `host`, of JSON that
+   * holds no token the adapter read (`holds`).
    */
-  function extensionOf(root, host, kept, holds) {
+  function extensionOf(root, host, kept, holds, cached) {
     const timer = root.setTimeout.bind(root);
     const freeze = (value) => {
       if (value !== null && typeof value === 'object') {
@@ -47,19 +50,29 @@
       wait: (ms) => new Promise((resolve) => {
         timer(() => resolve(), Math.min(MAX_WAIT_MS, Math.max(0, Number(ms) || 0)));
       }),
-      kept: kept === undefined ? undefined : freeze(JSON.parse(JSON.stringify(kept))),
-      async keep(value) {
-        let text;
-        try {
-          text = JSON.stringify(value);
-        } catch {
-          text = undefined;
-        }
-        if (text === undefined) throw new TypeError('ctx.extension.keep keeps JSON');
-        if (holds(text)) throw new TypeError('ctx.extension.keep would keep a token the adapter read');
-        await host.keep(JSON.parse(text));
-      },
+      kept: frozen(kept),
+      keep: (value) => send('keep', value),
+      cached: frozen(cached),
+      cache: (value) => send('cache', value),
     });
+
+    /** `value` as JSON, frozen; undefined when none. */
+    function frozen(value) {
+      return value === undefined ? undefined : freeze(JSON.parse(JSON.stringify(value)));
+    }
+
+    /** `value`, JSON holding no token the adapter read, to `host[op]`. */
+    async function send(op, value) {
+      let text;
+      try {
+        text = JSON.stringify(value);
+      } catch {
+        text = undefined;
+      }
+      if (text === undefined) throw new TypeError(`ctx.extension.${op} keeps JSON`);
+      if (holds(text)) throw new TypeError(`ctx.extension.${op} would keep a token the adapter read`);
+      await host[op](JSON.parse(text));
+    }
   }
 
   /** Loads `file` (a path in the extension) as a script of `doc`. */
@@ -271,7 +284,7 @@
     if (message.relay === true) return names.amend(await runtime.runAdapter(checked, names.wrap(relayed.run), names.host, runOptions));
     if (!FILE.test(String(file))) return hosts.failedRun(`${String(file)} isn't an adapter file of the extension`);
     // Made before the adapter's file loads: its timer is the realm's own.
-    const extension = extensionOf(root, host, options.kept, names.holds);
+    const extension = extensionOf(root, host, options.kept, names.holds, options.cached);
     const withExtension = (fn) => (ctx) => fn({ ...ctx, extension });
     const wrapped = [];
     root.__ilcontoAdapterFile = (fn) => {

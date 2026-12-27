@@ -1094,14 +1094,17 @@ no longer sold, 404. `ilconto.loblaw` 1.0.12 reads it:
 - **Stops without stopping the import**: a 401, 403 or 429, a page in place of JSON (a bot
   check: nothing of it is run or answered), or three failures in a row stop the lookups for
   the run, logged; the receipts go out as they are, and the run ends as it would have.
-- **Remembered** in what the adapter keeps (`ctx.extension.kept`/`keep`, ADR-1002 decision
-  41; kept once Il Conto took the run): each barcode found, each product without one (404,
-  or no `gtin`) with the day it was asked, asked again after 90 days (a product back on the
-  shelves gets its barcode within a season), and the newest order still owed barcodes.
-  Compact (numbers in base 36, the GTIN without its check digit) and held under the
-  extension's 16 KiB: past 15,000 characters the products gone longest ago are dropped
-  first, then those seen longest ago, asked again if seen again. Without `keep` (Il Conto's
-  harness and apps) a run asks for its own receipts' lines only, and remembers nothing.
+- **Remembered** in two parts (ADR-1002 decision 41; split in 1.0.13, below). PC Express'
+  answers, Loblaw's data and not Il Conto's state, are cached (`ctx.extension.cached`/`cache`,
+  kept as the run ends whatever becomes of its export): each barcode found, each product
+  without one (404, or no `gtin`) with the day it was asked, asked again after 90 days (a
+  product back on the shelves gets its barcode within a season). Compact (numbers in base
+  36, the GTIN without its check digit) and held under the extension's 16 KiB: past 15,000
+  characters the products gone longest ago are dropped first, then those seen longest ago,
+  asked again if seen again. What depends on Il Conto having taken the receipts, the newest
+  order still owed barcodes (`owed`), is kept (`ctx.extension.kept`/`keep`), only once Il
+  Conto took a complete run. Without both (Il Conto's harness and apps) a run asks for its
+  own receipts' lines only, and remembers nothing.
 - **Receipts Il Conto already has get them too.** The adapter sends only the receipts from
   `since` on (a week before the last export), so an older one would never carry a barcode.
   With nothing kept yet (the first run of 1.0.12, a first export, one after "Export
@@ -1119,3 +1122,12 @@ no longer sold, 404. `ilconto.loblaw` 1.0.12 reads it:
   the lines and products it has, nothing else changed, in both cases is Il Conto's side of
   this change, built apart.
 
+**Amended 2026-12-27 (1.0.13, the user's call after the operator's retest).** In 1.0.12 the
+answers were kept with `owed`, so only once Il Conto took a complete run: when the send
+failed (Il Conto answered 409, fixed there apart) nothing was kept, and the next run asked
+PC Express about the same 100 products again. Since 1.0.13 the answers, found and 404, are
+cached however the export ends, through `ctx.extension.cache` (added to the extension's
+realm for it, ADR-1002 decision 41 as amended that day), while `owed` still moves only with
+a complete run Il Conto took. A failed send therefore sends the same receipts again next
+run, the older ones read again from where the walk was, without asking PC Express for a
+barcode it already gave.

@@ -2075,6 +2075,17 @@
       },
       "changes": [
         {
+          "version": "1.0.13",
+          "summary": {
+            "en": "The barcodes PC Express gave are remembered even when sending to Il Conto fails: the next run sends the same receipts again without asking for those products again.",
+            "fr": "Les codes-barres donnés par PC Express sont retenus même quand l’envoi à Il Conto échoue : l’exécution suivante renvoie les mêmes reçus sans redemander ces produits.",
+            "it": "I codici a barre dati da PC Express vengono ricordati anche quando l’invio a Il Conto non riesce: l’esecuzione successiva invia di nuovo le stesse ricevute senza chiedere di nuovo quei prodotti.",
+            "de": "Die Barcodes, die PC Express geliefert hat, bleiben gespeichert, auch wenn das Senden an Il Conto fehlschlägt: Der nächste Lauf sendet dieselben Belege erneut, ohne nach diesen Produkten noch einmal zu fragen.",
+            "es": "Los códigos de barras que dio PC Express se recuerdan aunque falle el envío a Il Conto: la siguiente ejecución envía de nuevo los mismos recibos sin volver a preguntar por esos productos.",
+            "pt": "Os códigos de barras dados pelo PC Express ficam guardados mesmo quando o envio ao Il Conto falha: a execução seguinte envia de novo os mesmos recibos sem perguntar de novo por esses produtos."
+          }
+        },
+        {
           "version": "1.0.12",
           "summary": {
             "en": "Your Loblaw receipts’ items get their barcodes: the adapter asks PC Express’ product API for each product once (at most 100 a run, a second and a half apart) and remembers the answers. Fruit and vegetables get their PLU. Receipts Il Conto already has are sent again with the new barcodes, a few at a time.",

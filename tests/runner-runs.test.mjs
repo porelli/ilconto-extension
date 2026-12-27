@@ -294,6 +294,29 @@ test("what an adapter keeps for its source (ctx.extension, ADR-1002 decision 41)
   }
 });
 
+test("what an adapter caches of its site's answers (ctx.extension.cache, 2026-12-27): given in the start's options, the last cached in the report, beside what it keeps", async () => {
+  const world = fakes();
+  const cached = { found: 'a:1' };
+  const { realm, say, report, replies } = await started(world, { adapter: { kind: 'bundled', id: 'test.bank' }, kept: { owed: null }, cached });
+  assert.deepEqual(JSON.parse(realm.posted[0]).options, { kept: { owed: null }, cached });
+  await say({ id: 1, op: 'cache', value: { found: 'a:1 b:2' } });
+  await say({ id: 2, op: 'keep', value: { owed: null } });
+  assert.deepEqual(replies().map((r) => [r.id, r.ok, r.value]), [[1, true, null], [2, true, null]]);
+  await say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
+  const got = await report;
+  assert.deepEqual([got.cached, got.kept], [{ found: 'a:1 b:2' }, { owed: null }]);
+  // Too much, or nothing JSON keeps: refused and the run failed, nothing cached.
+  for (const value of ['x'.repeat(runs.KEPT_CHARS), undefined]) {
+    const run = await started(fakes(), { adapter: { kind: 'bundled', id: 'test.bank' } });
+    await run.say({ id: 1, op: 'cache', ...(value === undefined ? {} : { value }) });
+    assert.deepEqual([run.replies()[0].ok, run.replies()[0].error.code], [false, 'output_invalid']);
+    await run.say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
+    const ended = await run.report;
+    assert.equal(ended.result.outcome, 'failed');
+    assert.equal('cached' in ended, false);
+  }
+});
+
 test("a sign-in tab's copy (ADR-1351) opens behind it: the person kept on their tab", async () => {
   const world = fakes();
   const { say, report } = await started(world, { adapter: { kind: 'bundled', id: 'test.bank' }, behind: true });

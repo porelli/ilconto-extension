@@ -145,6 +145,33 @@ test("what the extension adds to a bundled adapter's ctx (ctx.extension, ADR-100
   made.answer({ id: posted[0].id, ok: true, value: null });
   await asked;
   assert.deepEqual(posted, [{ value: { a: 1 }, id: 1, op: 'keep' }]);
+  const cached = made.host.cache({ b: 2 });
+  made.answer({ id: posted[1].id, ok: true, value: null });
+  await cached;
+  assert.deepEqual(posted[1], { value: { b: 2 }, id: 2, op: 'cache' });
+});
+
+test("what the adapter caches of its site's answers (ctx.extension.cache, ADR-1002 decision 41 as amended 2026-12-27): given frozen, cached as JSON with no token", async () => {
+  const source = `defineAdapter(async (ctx) => {
+    const e = ctx.extension;
+    ctx.log([Object.isFrozen(e.cached), Object.isFrozen(e.cached.found), e.cached.found.a, e.kept === undefined].join(' '));
+    await e.cache({ found: { a: 2 } });
+    try { await e.cache(undefined); } catch (error) { ctx.log(error.message); }
+    const token = await ctx.cookies.get('csrftoken');
+    try { await e.cache({ token }); } catch (error) { ctx.log(error.message); }
+  });`;
+  const { host, told } = fakeHost();
+  const cached = [];
+  host.cache = async (value) => { cached.push(value); };
+  const result = await realm.start(globalThis, { manifest: MANIFEST, file: file('cache', source), options: { cached: { found: { a: 1 } } } }, host);
+  assert.equal(result.outcome, 'complete', JSON.stringify(result));
+  assert.deepEqual(plain(told.filter((t) => t[0] === 'log').map((t) => t[1])), [
+    'true true 1 true',
+    'ctx.extension.cache keeps JSON',
+    'ctx.extension.cache would keep a token the adapter read',
+  ]);
+  assert.deepEqual(plain(cached), [{ found: { a: 2 } }]);
+  assert.equal(realm.extensionOf({ setTimeout }, {}, undefined, () => false).cached, undefined);
 });
 
 test("a local adapter's run: the realm holds ctx and answers the world's calls", async () => {

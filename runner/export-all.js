@@ -1323,7 +1323,9 @@
         ranFrom.set(source.key, Number.isInteger(where.tabId) ? where.tabId : null);
         // What the adapter kept for the source (ADR-1002 decision 41), for a run that goes on from what Il Conto took.
         const kept = destinations.ilconto && source.last && source.last.ilconto && source.everything !== true ? source.kept : undefined;
-        report = await env.runner.start({ ...where, adapter, since, trigger: 'all', known: knows(source, destinations), ...(kept === undefined ? {} : { kept }) }, (p) => {
+        // What it cached of its site's own answers (2026-12-27): to every run of the source.
+        const cached = source.cached;
+        report = await env.runner.start({ ...where, adapter, since, trigger: 'all', known: knows(source, destinations), ...(kept === undefined ? {} : { kept }), ...(cached === undefined ? {} : { cached }) }, (p) => {
           result.progress = p;
           heard(result, p);
           // The run's own tab, for "Go to its tab" (ADR-1351); the person's own, for "Reading in your tab" (ADR-1002 decision 32).
@@ -1341,6 +1343,8 @@
         }
         return;
       }
+      // Kept as the run ended, however it ended and whatever becomes of its export: the site's answers, not what Il Conto took.
+      if (report.cached !== undefined) await cache(source.key, report.cached);
       const at = new Date(env.now()).toISOString();
       result.ended_at = at;
       result.tab_id = null;
@@ -1547,6 +1551,19 @@
       } catch {
         return null;
       }
+    }
+
+    /**
+     * What source `key`'s adapter cached of its site's own answers
+     * (`ctx.extension.cache`, ADR-1002 decision 41 as amended 2026-12-27),
+     * `cached`, given to its next run: kept as its run ended, Il Conto
+     * having taken the run or not, and through "Export everything again".
+     */
+    function cache(key, cached) {
+      return change((list) => {
+        const found = list.find((s) => s.key === key);
+        if (found !== undefined) found.cached = cached;
+      });
     }
 
     /**

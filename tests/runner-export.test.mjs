@@ -2880,6 +2880,56 @@ test('what an adapter keeps for its source goes to its next run for Il Conto, ke
   assert.equal('kept' in source(), false, 'a first export that kept nothing drops what was kept');
 });
 
+test("what an adapter caches of its site's answers is kept as its run ends, Il Conto taking it or not; what it keeps only once Il Conto took it (the Loblaw run Il Conto refused 409, 2026-12-27)", async () => {
+  let down = true;
+  let keeps = { owed: ['2026-11-01', '1'] };
+  let caches = { found: 'a:1' };
+  const w = world({
+    ends: { [STORE]: (request) => ({ ...reportOf(request.adapter), kept: keeps, cached: caches }) },
+    server: {
+      async receipts() {
+        if (down) throw Object.assign(new Error('Il Conto answered 409'), { code: 'conflict' });
+        return { added: 2, updated: 0, unchanged: 0 };
+      },
+    },
+  });
+  await withSources(w, [STORE]);
+  const source = () => w.kept[exporter.SOURCES][0];
+  const run = async () => {
+    w.runs.length = 0;
+    await w.exporter.start({ ilconto: true });
+    await w.exporter.settled();
+    return w.runs.at(-1);
+  };
+  // Its first export, refused: nothing given; the answers cached, nothing kept.
+  const first = await run();
+  assert.deepEqual(['kept' in first, 'cached' in first], [false, false]);
+  assert.equal(w.exporter.state().results[0].status, 'failed');
+  assert.deepEqual([source().cached, 'kept' in source()], [{ found: 'a:1' }, false]);
+  // Taken: kept too; then refused again: the answers move on, what it kept stays.
+  down = false;
+  keeps = { owed: null };
+  caches = { found: 'a:1 b:2' };
+  assert.deepEqual((await run()).cached, { found: 'a:1' });
+  assert.deepEqual([source().kept, source().cached], [{ owed: null }, { found: 'a:1 b:2' }]);
+  down = true;
+  keeps = { owed: ['2026-11-20', '3'] };
+  caches = { found: 'a:1 b:2 c:3' };
+  const refused = await run();
+  assert.deepEqual([refused.kept, refused.cached], [{ owed: null }, { found: 'a:1 b:2' }]);
+  assert.deepEqual([source().kept, source().cached], [{ owed: null }, { found: 'a:1 b:2 c:3' }]);
+  // The next run gets both: what Il Conto took, and every answer since.
+  down = false;
+  keeps = undefined;
+  caches = undefined;
+  assert.deepEqual(await run().then((r) => [r.kept, r.cached]), [{ owed: null }, { found: 'a:1 b:2 c:3' }]);
+  // "Export everything again" drops what it kept, not the site's answers.
+  await w.exporter.again(storeKey);
+  assert.deepEqual(['kept' in source(), source().cached], [false, { found: 'a:1 b:2 c:3' }]);
+  const fresh = await run();
+  assert.deepEqual(['kept' in fresh, fresh.cached], [false, { found: 'a:1 b:2 c:3' }]);
+});
+
 test("a run partial only because a part of it stopped (its adapter keeps `resumes`) counts as delivered: Export everything again is over, the next run starts from since with the part kept; any other partial, or a failed run, changes nothing", async () => {
   const bank = 'example.example-bank';
   const transaction = (account, date) => ({ canonical_id: `t-${account}-${date}`, date, account_id: account, amount: '-1.00', currency: 'CAD', status: 'posted', description: 'Synthetic', institution_name: 'Example Bank', source: 'x' });
