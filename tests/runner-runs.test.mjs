@@ -317,6 +317,13 @@ test("what an adapter caches of its site's answers (ctx.extension.cache, 2026-12
   }
 });
 
+test("what the run's Il Conto takes that its adapter reads more for (ctx.extension.takes, 2026-12-27): given in the start's options, names only", async () => {
+  const run = await started(fakes(), { adapter: { kind: 'bundled', id: 'test.bank' }, takes: ['receipts.store_document', 7, null] });
+  assert.deepEqual(JSON.parse(run.realm.posted[0]).options, { takes: ['receipts.store_document'] });
+  await run.say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
+  assert.equal((await run.report).result.outcome, 'complete');
+});
+
 test("a sign-in tab's copy (ADR-1351) opens behind it: the person kept on their tab", async () => {
   const world = fakes();
   const { say, report } = await started(world, { adapter: { kind: 'bundled', id: 'test.bank' }, behind: true });

@@ -1,7 +1,7 @@
 # ADR-1003: The extension's adapters, ported
 
 - Status: Proposed
-- Date: 2026-11-24; amended 2026-11-25 (the pin moved to Il Conto's ADR-1009, "The ports finished" below, then to Il Conto's `main` at `5b3154a28`) 2026-11-26 (Fidelity's tranches per grant, "Fidelity's tranches are per grant" below), 2026-11-27 (CTFS's statements read again, "CTFS's statements read as code" below) and 2026-11-29 (Fidelity's core fund is the cash, "Fidelity's core money-market fund is the cash" below; Wealthsimple's sources, X-3c decision 4) and 2026-12-02 (CTFS's profile call stays refused, "CTFS's profile call stays refused" below; then CTFS reads its cards from session storage and the call is gone, "CTFS reads its cards from session storage" below; then CTFS takes its csrftoken from its cookie, "CTFS takes its csrftoken from its cookie" below, which supersedes 1.2.0's capture) and 2026-12-27 (Loblaw reads its products' barcodes, "Loblaw's barcodes" at the end)
+- Date: 2026-11-24; amended 2026-11-25 (the pin moved to Il Conto's ADR-1009, "The ports finished" below, then to Il Conto's `main` at `5b3154a28`) 2026-11-26 (Fidelity's tranches per grant, "Fidelity's tranches are per grant" below), 2026-11-27 (CTFS's statements read again, "CTFS's statements read as code" below) and 2026-11-29 (Fidelity's core fund is the cash, "Fidelity's core money-market fund is the cash" below; Wealthsimple's sources, X-3c decision 4) and 2026-12-02 (CTFS's profile call stays refused, "CTFS's profile call stays refused" below; then CTFS reads its cards from session storage and the call is gone, "CTFS reads its cards from session storage" below; then CTFS takes its csrftoken from its cookie, "CTFS takes its csrftoken from its cookie" below, which supersedes 1.2.0's capture) and 2026-12-27 (Loblaw reads its products' barcodes, "Loblaw's barcodes" near the end, amended for 1.0.14; Amazon sends each order's own document, "Amazon's own documents" at the end)
 - Builds on ADR-1002 (the runner in the extension) and Il Conto's ADR-0987 (the adapter package, manifest and runtime); stream X-3 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md` (three streams: X-3a, X-3b, X-3c; calls 7, 13 and 14), design Decisions 1, 2 and 7
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 - One record, one part per stream, each as the stream decided it: X-3a (Tangerine, TD EasyWeb, TD WebBroker, BMO, and since 2026-11-25 CTFS, in the extension only until 2026-12-02), X-3b (ubank, ING Australia, CommBank, Vanguard Australia, AustralianSuper, Canada Life), X-3c (Wealthsimple, and since 2026-11-25 Morgan Stanley at Work and Fidelity NetBenefits). The parts below are kept as each stream wrote them; "The ports finished" says what the new pin closed and what is still open
@@ -1149,3 +1149,71 @@ the log's count of what is left was misleading: "N products' barcodes still to r
 run" counted only the products on the receipts the run read (a run that stopped early said
 1 with some 280 left), so it now says "N products on the receipts read this run still lack
 a barcode", the receipts Il Conto has still to read again being the real measure.
+
+## Amazon's own documents (2026-12-27)
+
+At the user's request, after Il Conto's ADR-1431 (`main` at `773d6cf830`): a receipt keeps
+the store's own document (`receipts[].document`: `media_type`, `file_name`, `sha256`,
+`data`), sent only to a server whose `GET /api/v1/version` lists `receipts.store_document`,
+and only on a receipt with lines. What the operator found on every Amazon store: each
+order's "Invoice" menu (`/your-orders/invoice/popover`) offers its "Printable Order Summary"
+(`/your-orders/order-details/printable`), and for some orders the seller's own invoice, a
+PDF. The six Amazon adapters (one code, ADR-1004) read them since 1.7.0; the numbers are
+the designer's call.
+
+- **Only for an Il Conto that keeps them.** The run is told what its Il Conto takes
+  (`ctx.extension.takes`, ADR-1002 decision 41 as amended that day); without
+  `receipts.store_document` (an older Il Conto, a run for files alone, by hand, Il Conto's
+  harness) no document is fetched, and the export drops a receipt's `document` for a server
+  that doesn't list it (`receiptsFor`). A run for both keeps them in its file too.
+- **Which document.** Each order's menu, by the link its details page gives (an anchor or a
+  popover's `url`; else by its number, `?orderId=`), fetched with GET like its other pages.
+  One seller's invoice there, on the store's own host (`/documents/download/...` or a
+  `.pdf`), is fetched and sent as `application/pdf` when its bytes are a PDF. Several (one a
+  shipment), one on another host (its host said in the log, never fetched: the manifest
+  declares only the store's host), or one that isn't a PDF: the menu's printable summary
+  instead, the whole order's. A summary that doesn't name its order is no document.
+- **The saved summary is inert** (`savedPage`), though Il Conto serves it with `sandbox` and
+  `default-src 'none'` anyway: its scripts, `noscript`, frames, embeds, style sheets
+  (`link`), `base`, `meta`, templates, form fields and buttons, media, what Amazon hides
+  (`aok-hidden`, `[hidden]`) and comments are removed; a form keeps its contents without
+  the form; every event handler, `data-` attribute (page state) and attribute naming an
+  address goes, but an `href` to the page itself and a `data:` picture; a link keeps its
+  words; remote pictures go (their host, Amazon's image host, is a third party the run
+  doesn't fetch from); its own `<style>` and `style=` stay, without `@import` and every
+  `url()` but `data:`. Its head then declares UTF-8, the same policy as a `<meta>`, and a
+  few styles of its own (its style sheets are on that other host). What remains is what
+  Amazon prints: the order, its items and amounts, the name, address and card ending.
+- **Bounded.** At most 30 orders' documents a run, the newest first, after the product pages
+  (a limit there costs only documents), each at most 10 MiB (the format's) and 24 MiB a run
+  together; one larger is left out (a seller's invoice for its summary). Back to back like
+  the adapter's other fetches; a 429 or 503 (its Retry-After said) or the robot check stops
+  them, the receipts kept and the run as it was; after the product pages stopped so, none is
+  asked for.
+- **Fetched once.** The orders sent with their document are kept (`ctx.extension.keep`,
+  `{v: 1, documents}`, their numbers without dashes, the newest first, at most 600 under the
+  extension's 16 KiB), which the extension holds only once Il Conto took the run (ADR-1002
+  decision 41); a later run fetches none of those again. An order Il Conto has complete
+  isn't read at all (ADR-1329), so a receipt sent before 1.7.0 gets its document only
+  after "Export everything again", 30 a run.
+- **The hash and base64 in the adapter.** An adapter's scope has no `crypto` and no `btoa`
+  (`runner/scope.js`), and the pinned runtime's schema needs `sha256` with the bytes: so
+  the adapter holds a SHA-256 (FIPS 180-4) and a base64 encoder of its own, some 50 lines,
+  tested against Node's. Giving every adapter `crypto.subtle` was weighed: a wider scope for
+  all adapters, which Il Conto's harness and apps don't have either.
+- **Privacy.** The document holds the person's name and address as Amazon prints them, the
+  one place the format allows them (ADR-1431: its `data` and `sha256` aren't scanned); the
+  receipts' other fields still hold none, and the log says counts and hosts only. File
+  names use the receipt's id (`amazon_111_..._invoice.pdf`, `..._order_summary.html`), as
+  Il Conto's card check scans file names and a dashed order number may read as a card.
+- **Not checked live.** No page was loaded for this change: the menu's address and its links'
+  shapes are the operator's report; which host serves a seller's invoice isn't known. The
+  adapter fetches it only from the store's own host (`www.amazon.<tld>`, declared); if
+  Amazon serves it elsewhere, or redirects there, the log names that host, and declaring it
+  is a manifest change the person approves on update. A redirect to an undeclared host is
+  blocked by the guard, which fails the run (ADR-1002), so the adapter says before each
+  seller's invoice that it fetches one, and after (`ctx.extension.cache`, which the
+  extension keeps however the run ended): a run that ended in between leaves it said, and
+  the same version's later runs send the printable summaries instead, saying why, so one
+  such redirect costs one run, not every run. The operator's first live run with a seller's
+  invoice settles which host it is.

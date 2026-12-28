@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -122,10 +123,10 @@ export function storeSuite(a, want) {
 
   test(`${a.manifest.name}: the same code as every Amazon store, its own manifest`, () => {
     assert.equal(fs.readFileSync(path.join(a.dir, 'adapter.js'), 'utf8'), fs.readFileSync(path.join(ADAPTERS, 'amazon-ca', 'adapter.js'), 'utf8'));
-    assert.deepEqual(a.manifest.hosts, [{ host: `www.${domain}`, purpose: "Your orders: the list of each year, opened in the run's tab, and each order's details; Your Payments: each order's charges" }]);
+    assert.deepEqual(a.manifest.hosts, [{ host: `www.${domain}`, purpose: "Your orders: the list of each year, opened in the run's tab, each order's details, invoice menu, printable summary and seller's invoice; Your Payments: each order's charges" }]);
     // Your Payments' next page is the page's own form, a POST that only reads.
     assert.deepEqual([a.manifest.capabilities, a.raw.writes, a.manifest.outputs], [{ navigate: true }, [{ method: 'POST', url: `${origin}/cpe/yourpayments/transactions` }], ['receipts']]);
-    assert.equal(a.manifest.version, '1.6.2');
+    assert.equal(a.manifest.version, '1.7.0');
     // Amazon's own file hosts, off the store's domain, which its pages (the sign-in
     // page's among them) draw with, and the sign-in page's encryption script.
     const files = ['scripts', 'styles', 'fonts'];
@@ -617,5 +618,222 @@ export function pathsSuite(copy, ca) {
     // Every line with a path has its first level as its department, and the receipts pass the pinned schema.
     for (const l of long.outputs.receipts.flatMap((r) => r.lines).filter((l) => l.department_path)) assert.equal(l.department, l.department_path[0]);
     runtime.receiptsFile('amazon.ca', long.outputs.receipts, '2026-11-20T12:00:00Z');
+  });
+
+  // The store's own documents (1.7.0, Il Conto's ADR-1431), for a run whose Il Conto keeps them.
+  const STORE = 'receipts.store_document';
+  const MENU = 'https://www.amazon.ca/your-orders/invoice/popover?orderId=';
+  const PRINTABLE = (n) => `https://www.amazon.ca/your-orders/order-details/printable?orderID=111-000000${n}-000000${n}&ref_=ppx_od_dt_b_invoice`;
+  const PDF = 'https://www.amazon.ca/documents/download/SYNTHETIC-0001-invoice/invoice.pdf';
+  /** A run's `ctx.extension` as the realm gives it to a run whose Il Conto lists `takes`, recording what it keeps. */
+  const realm = (takes = [STORE], kept = undefined) => {
+    const seen = [];
+    return { seen, extension: { takes, kept, keep: async (value) => { seen.push(JSON.parse(JSON.stringify(value))); } } };
+  };
+  const later = (report) => report.requests.filter((r) => /\/(invoice\/popover|order-details\/printable|documents\/download)/.test(r.url) || r.url.startsWith('https://invoices.')).map((r) => r.url.replace('https://www.amazon.ca', ''));
+  const docOf = (report, n) => report.outputs.receipts.find((r) => r.id === `amazon_111_000000${n}_000000${n}`).document;
+  const bytesOf = (d) => Buffer.from(d.data, 'base64');
+  const pdf = (size) => ({ status: 200, mediaType: 'application/pdf', headers: {}, body: new Uint8Array(Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(size - 9, 0x20)])) });
+
+  test(`${name}'s code: each order's own document for an Il Conto that keeps it: the seller's invoice (a PDF) when its menu offers one, else the printable order summary saved inert; the newest first, kept as sent`, async () => {
+    const { seen, extension } = realm();
+    const report = await go({ extension });
+    assert.equal(report.result.outcome, 'complete');
+    // After the product pages: each order's menu (its link on its details page, a popover's url, or by its number), then its document.
+    assert.deepEqual(later(report), [
+      '/your-orders/invoice/popover?orderId=111-0000001-0000001&ref_=ppx_hzod_invoice_dt_b', '/documents/download/SYNTHETIC-0001-invoice/invoice.pdf',
+      '/your-orders/invoice/popover?orderId=111-0000002-0000002', PRINTABLE(2).replace('https://www.amazon.ca', ''),
+      '/your-orders/invoice/popover?orderId=111-0000003-0000003', PRINTABLE(3).replace('https://www.amazon.ca', ''),
+      '/your-orders/invoice/popover?orderId=111-0000005-0000005', PRINTABLE(5).replace('https://www.amazon.ca', ''),
+    ]);
+    assert.ok(report.requests.findIndex((r) => r.url.startsWith(MENU)) > report.requests.findLastIndex((r) => r.url.includes('/dp/')));
+    assert.ok(report.requests.every((r) => new URL(r.url).hostname === 'www.amazon.ca'), 'nothing off the store\'s host: the seller\'s invoice elsewhere is never fetched');
+    // Order 1: its one seller's invoice, the PDF's bytes as they came.
+    const one = docOf(report, 1);
+    assert.deepEqual([one.media_type, one.file_name], ['application/pdf', 'amazon_111_0000001_0000001_invoice.pdf']);
+    assert.deepEqual(bytesOf(one), fs.readFileSync(path.join(ca.site.dir, 'invoice-111-0000001-0000001.pdf')));
+    // Orders 2 (no seller's invoice), 3 (two, one a shipment) and 5 (one on another host): the printable summary.
+    for (const n of [2, 3, 5]) {
+      const d = docOf(report, n);
+      assert.deepEqual([d.media_type, d.file_name], ['text/html', `amazon_111_000000${n}_000000${n}_order_summary.html`]);
+      assert.match(bytesOf(d).toString('utf8'), new RegExp(`Order #111-000000${n}-000000${n}`));
+    }
+    // The format's: a hash of the decoded bytes, base64 with its padding, no line break; Il Conto's schema takes them.
+    for (const r of report.outputs.receipts) {
+      assert.equal(r.document.sha256, crypto.createHash('sha256').update(bytesOf(r.document)).digest('hex'));
+      assert.match(r.document.data, /^[A-Za-z0-9+/]+={0,2}$/);
+      assert.equal(Buffer.from(r.document.data, 'base64').toString('base64'), r.document.data);
+    }
+    runtime.receiptsFile('amazon.ca', report.outputs.receipts, '2026-11-20T12:00:00Z');
+    // Outside the documents, still no holder, address or card (the documents hold them, as Amazon prints them).
+    const bare = report.outputs.receipts.map(({ document: _d, ...r }) => r);
+    assert.deepEqual(canariesIn(ca.canaries, JSON.stringify(bare), ['holder', 'addresses', 'account_numbers']), []);
+    assert.equal(scanned(bare).some(hasCardNumber), false);
+    assert.deepEqual(canariesIn(ca.canaries, JSON.stringify([report.logs, report.progress, report.result]), ['holder', 'addresses', 'account_numbers', 'payees']), []);
+    // Everything else as without documents.
+    const plain = await go();
+    assert.deepEqual(bare, plain.outputs.receipts);
+    for (const said of [
+      "Amazon.ca: 4 orders have the store's own document: 1 the seller's invoice (a PDF), 3 Amazon's printable order summary (saved without its scripts, forms, links, remote pictures and style sheets)",
+      "Amazon.ca: 1 orders have several seller's invoices: their printable order summary, the whole order's, sent instead",
+      "Amazon.ca: a seller's invoice was on invoices.seller.example, which this adapter may not reach: its order's printable summary sent instead",
+    ]) assert.ok(report.logs.includes(said), report.logs.join('\n'));
+    // Kept: the orders sent with theirs, the newest first.
+    assert.deepEqual(seen, [{ v: 1, documents: '11100000010000001 11100000020000002 11100000030000003 11100000050000005' }]);
+    // The next run (Il Conto took this one): none fetched again.
+    const next = realm([STORE], seen[0]);
+    const again = await go({ extension: next.extension });
+    assert.deepEqual([later(again), again.outputs.receipts.filter((r) => r.document).length], [[], 0]);
+    assert.ok(again.logs.includes('Amazon.ca: 4 orders were sent with their document before: not fetched again'), again.logs.join('\n'));
+    assert.deepEqual(next.seen, seen);
+    // One of them not yet: only it; what was kept but doesn't read is no order.
+    const some = await go({ extension: realm([STORE], { v: 1, documents: '11100000010000001 1110000003 x 11100000050000005' }).extension });
+    assert.deepEqual(later(some).filter((u) => u.includes('popover')).map((u) => new URL(u, 'https://x').searchParams.get('orderId')), ['111-0000002-0000002', '111-0000003-0000003']);
+    const unread = await go({ extension: realm([STORE], { v: 2, documents: '11100000010000001' }).extension });
+    assert.equal(unread.outputs.receipts.filter((r) => r.document).length, 4);
+    // Without a keep (a runner that keeps nothing): the same documents, nothing kept.
+    const unkept = await go({ extension: { takes: [STORE] } });
+    assert.deepEqual(unkept.outputs.receipts, report.outputs.receipts);
+  });
+
+  test(`${name}'s code: the saved order summary runs, loads and submits nothing: no script, frame, embed, style sheet, form or field, event handler, data attribute, remote picture or address; its words, inline styles and data: pictures kept`, async () => {
+    const report = await go({ extension: realm().extension });
+    const saved = bytesOf(docOf(report, 2)).toString('utf8');
+    assert.ok(saved.startsWith('<!doctype html>\n<html'), saved.slice(0, 80));
+    // UTF-8, and the policy Il Conto serves it with, declared first.
+    const head = /^<!doctype html>\n<html lang="en-ca"><head><meta charset="utf-8"><meta ([^>]*)><style>body\{/.exec(saved);
+    assert.ok(head, saved.slice(0, 200));
+    assert.deepEqual(head[1].match(/[a-z-]+="[^"]*"/g).sort(), ['content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; font-src data:; form-action \'none\'; base-uri \'none\'"', 'http-equiv="Content-Security-Policy"']);
+    for (const gone of [/<script/i, /<noscript/i, /<iframe/i, /<object/i, /<link/i, /<base/i, /<form/i, /<input/i, /<button/i, /\son[a-z]+=/i, /\sdata-[a-z-]+=/i, /@import/i, /SYNTHETIC-(tracker|script|csrf|state|refresh|comment|pixel|amazon-logo|bg|h1|table|link|frame|object|sprite|submit|button|more|print|logo)/, /hidden template/, /<!--/, /javascript:/i, /https?:/i, /\s(src|href|action|formaction|background|srcset|imagesrcset|srcdoc|xlink:href)="(?!#|data:image\/)/i]) {
+      assert.doesNotMatch(saved, gone);
+    }
+    // What a person reads is there: the order, its items and total, the address and the card as Amazon prints them.
+    for (const kept of ['Final Details for Order #111-0000002-0000002', 'Example USB-C Cable', '$8.43', 'Juniper Oakhart, 100 Example Way', 'Mastercard ending in 4444', 'View order history', 'Print this page for your records.', 'Back to top']) {
+      assert.ok(saved.includes(kept), kept);
+    }
+    // Its inline styles without what they load; a data: picture and a link to the page itself kept.
+    assert.match(saved, /<h1 style="color: #c45500; background: none">/);
+    assert.match(saved, /background-image: url\("data:image\/png;base64,iVBORw0KGgo="\)/);
+    assert.match(saved, /<img src="data:image\/gif;base64,R0lGODlhAQABAAAAACw=" alt="dot">/);
+    assert.match(saved, /<a href="#top">Back to top<\/a>/);
+    assert.match(saved, /<use href="#local"/);
+    assert.doesNotMatch(saved, /Request invoice/, 'a form\'s button goes with its field');
+    assert.match(saved, /<table border="1">/);
+  });
+
+  test(`${name}'s code: a run that ended while it fetched a seller's invoice (the guard stopping a redirect to an undeclared host fails it) leaves that said in what it caches: this version's next runs send the printable summaries instead`, async () => {
+    const cached = [];
+    const extension = { takes: [STORE], cache: async (value) => { cached.push(JSON.parse(JSON.stringify(value))); } };
+    const failed = await go({ extension, answer: (request) => {
+      if (request.url === PDF) throw new TypeError('network: invoices.example is blocked');
+      return undefined;
+    } });
+    assert.equal(failed.result.outcome, 'failed');
+    assert.deepEqual(cached, [{ v: 1, invoices: 'trying', version: '1.7.0' }]);
+    const marks = [];
+    const next = await go({ extension: { takes: [STORE], cached: cached.at(-1), cache: async (value) => { marks.push(value); } } });
+    assert.equal(next.result.outcome, 'complete');
+    assert.equal(next.requests.some((r) => r.url === PDF), false);
+    assert.equal(docOf(next, 1).media_type, 'text/html');
+    assert.deepEqual(marks, []);
+    assert.ok(next.logs.includes("Amazon.ca: an earlier run ended while it fetched a seller's invoice (a redirect to a host this adapter may not reach, maybe): 1 orders' printable summary sent instead, until the next version of this adapter"), next.logs.join('\n'));
+    // Another version, or a fetch that answered: tried again, said before and after.
+    for (const earlier of [{ v: 1, invoices: 'trying', version: '1.6.9' }, { v: 1, invoices: 'fetched', version: '1.7.0' }, { v: 2 }]) {
+      const said = [];
+      const again = await go({ extension: { takes: [STORE], cached: earlier, cache: async (value) => { said.push(value.invoices); } } });
+      assert.equal(docOf(again, 1).media_type, 'application/pdf', JSON.stringify(earlier));
+      assert.deepEqual(said, ['trying', 'fetched']);
+    }
+  });
+
+  test(`${name}'s code: a server without receipts.store_document (an older Il Conto, a run for files, Il Conto's harness): no document fetched or sent, nothing kept`, async () => {
+    for (const extension of [undefined, realm([]).extension, realm(['receipts.line_seller']).extension, { takes: 'receipts.store_document' }]) {
+      const report = await go(extension === undefined ? {} : { extension });
+      assert.deepEqual(expectedOf(report), ca.expected);
+      assert.deepEqual(later(report), []);
+      assert.equal(report.logs.some((l) => /document/.test(l)), false, report.logs.join('\n'));
+      if (extension?.keep) assert.equal(extension.keep.length, 1);
+    }
+    const quiet = realm([]);
+    await go({ extension: quiet.extension });
+    assert.deepEqual(quiet.seen, []);
+  });
+
+  test(`${name}'s code: a document's limits: 10 MiB each (a larger invoice, its summary instead; a larger summary, none), 24 MiB a run (the rest left for the next, said)`, async () => {
+    const big = pdf(10 * 1024 * 1024 + 1);
+    const large = await go({ extension: realm().extension, answer: (request) => (request.url === PDF ? big : undefined) });
+    assert.deepEqual([large.result.outcome, docOf(large, 1).media_type], ['complete', 'text/html']);
+    assert.ok(large.logs.includes("Amazon.ca: 1 seller's invoices were larger than a receipt or the run holds (10 MiB each, 24 MiB a run): their order's printable summary sent instead"), large.logs.join('\n'));
+    // At 10 MiB exactly, sent.
+    const most = await go({ extension: realm().extension, answer: (request) => (request.url === PDF ? pdf(10 * 1024 * 1024) : undefined) });
+    assert.equal(bytesOf(docOf(most, 1)).length, 10 * 1024 * 1024);
+    // A summary over 10 MiB: no document for its order.
+    const huge = `<html><body><h1>Order #111-0000002-0000002</h1><p>${'x'.repeat(10 * 1024 * 1024)}</p></body></html>`;
+    const long = await go({ extension: realm().extension, answer: (request) => (request.url === PRINTABLE(2) ? html(huge) : undefined) });
+    assert.equal(docOf(long, 2), undefined);
+    assert.ok(long.logs.includes('Amazon.ca: 1 documents were larger than a receipt or the run holds (10 MiB each, 24 MiB a run): left out'), long.logs.join('\n'));
+    // Each order a seller's invoice of 8 MiB: three make the run's 24 MiB, the fourth is left for the next run.
+    const menu = (n) => html(`<ul><li><a href="/documents/download/SYNTHETIC-big-${n}/invoice.pdf">Invoice</a></li></ul>`);
+    const eight = pdf(8 * 1024 * 1024);
+    const { seen, extension } = realm();
+    const full = await go({ extension, answer: (request) => {
+      if (request.url.startsWith(MENU)) return menu(new URL(request.url).searchParams.get('orderId'));
+      return request.url.includes('/SYNTHETIC-big-') ? eight : undefined;
+    } });
+    assert.deepEqual(full.outputs.receipts.filter((r) => r.document).map((r) => r.id), ['amazon_111_0000003_0000003', 'amazon_111_0000002_0000002', 'amazon_111_0000001_0000001']);
+    assert.ok(full.logs.includes('Amazon.ca: 1 orders come without their document: at most 30 a run (24 MiB), the newest first'), full.logs.join('\n'));
+    assert.deepEqual(seen, [{ v: 1, documents: '11100000010000001 11100000020000002 11100000030000003' }]);
+  });
+
+  test(`${name}'s code: documents stop at a rate limit or the robot check (the receipts kept, complete), or aren't fetched after the product pages stopped; a menu, invoice or summary that doesn't read leaves its order without one, or with its summary`, async () => {
+    const LIMIT = (status) => html('<html></html>', status, { 'retry-after': '7' });
+    const CHECK = html('<html><body><form action="/errors/validateCaptcha"></form></body></html>');
+    for (const [at, answer, reason, left] of [
+      [`${MENU}111-0000002-0000002`, LIMIT(429), 'HTTP 429, Retry-After 7', 3],
+      [PDF, LIMIT(503), 'HTTP 503, Retry-After 7', 4],
+      [PRINTABLE(3), CHECK, 'the robot check or a sign-in', 2],
+    ]) {
+      const { seen, extension } = realm();
+      const report = await go({ extension, answer: (request) => (request.url === at ? answer : undefined) });
+      assert.equal(report.result.outcome, 'complete', at);
+      assert.equal(report.outputs.receipts.length, 4);
+      assert.equal(report.outputs.receipts.filter((r) => r.document).length, 4 - left, at);
+      assert.ok(report.logs.includes(`Amazon.ca: the documents stopped (${reason}): ${left} orders come without theirs`), report.logs.join('\n'));
+      assert.equal(report.requests.at(-1).url, at, 'no request after it');
+      assert.equal(seen[0].documents.split(' ').filter(Boolean).length, 4 - left);
+    }
+    // The product pages stopped: no document asked for.
+    const stopped = await go({ extension: realm().extension, answer: (request) => (request.url === 'https://www.amazon.ca/dp/B0SYNTH001' ? LIMIT(429) : undefined) });
+    assert.deepEqual(later(stopped), []);
+    assert.ok(stopped.logs.includes('Amazon.ca: the documents stopped (HTTP 429, Retry-After 7): 4 orders come without theirs'), stopped.logs.join('\n'));
+    // A menu that doesn't open, one without a summary, a summary that doesn't open or names another order, an invoice that isn't a PDF.
+    const odd = await go({ extension: realm().extension, answer: (request) => {
+      if (request.url === PDF) return html('<html><body>Not a PDF</body></html>');
+      if (request.url === `${MENU}111-0000002-0000002`) return html('<html></html>', 404);
+      if (request.url === `${MENU}111-0000003-0000003`) return html('<ul><li><a href="/gp/help/contact/contact.html">Request invoice</a></li><li><a href="https://www.amazon.ca/your-orders/order-details/printable?orderID=111-0000003-0000003">elsewhere</a></li><li><a href="http://www.amazon.ca/documents/download/x/invoice.pdf">http</a></li><li><a href="https://[">bad</a></li><li><a href="">none</a></li></ul>'.replace('https://www.amazon.ca/your-orders', 'https://smile.amazon.ca/your-orders'));
+      if (request.url === PRINTABLE(5)) return html('<html><body><h1>Order #111-0000009-0000009</h1></body></html>');
+      return undefined;
+    } });
+    assert.equal(odd.result.outcome, 'complete');
+    assert.deepEqual(odd.outputs.receipts.filter((r) => r.document).map((r) => [r.id, r.document.media_type]), [['amazon_111_0000001_0000001', 'text/html']]);
+    for (const said of [
+      "Amazon.ca: 1 seller's invoices weren't a PDF when fetched: their order's printable summary sent instead",
+      "Amazon.ca: 1 orders' invoice menu didn't open: they come without their document",
+      "Amazon.ca: 1 orders' invoice menu offered no printable summary: they come without their document",
+      "Amazon.ca: 1 printable order summaries didn't open or didn't name their order: those orders come without their document",
+    ]) assert.ok(odd.logs.includes(said), odd.logs.join('\n'));
+    const gone = await go({ extension: realm().extension, answer: (request) => (request.url === PRINTABLE(2) ? html('<html></html>', 404) : undefined) });
+    assert.equal(docOf(gone, 2), undefined);
+    // An invoice menu its details page links elsewhere, or in a popover that doesn't read: asked by the order's number.
+    const ONE = 'https://www.amazon.ca/your-orders/order-details?orderID=111-0000001-0000001';
+    const TWO = 'https://www.amazon.ca/your-orders/order-details?orderID=111-0000002-0000002';
+    const links = await go({ extension: realm().extension, answer: (request) => {
+      if (request.url === ONE) return html(page('details-111-0000001-0000001.html').replace('href="/your-orders/invoice/popover?orderId=111-0000001-0000001&amp;ref_=ppx_hzod_invoice_dt_b"', 'href="https://www.amazon.example/your-orders/invoice/popover?orderId=1"'));
+      if (request.url === TWO) return html(page('details-111-0000002-0000002.html').replace('"url":"/your-orders', '"url":/your-orders'));
+      if (request.url === `${MENU}111-0000001-0000001`) return html(page('invoice-menu-1.html'));
+      return undefined;
+    } });
+    assert.deepEqual(later(links).filter((u) => u.includes('popover')).slice(0, 2), ['/your-orders/invoice/popover?orderId=111-0000001-0000001', '/your-orders/invoice/popover?orderId=111-0000002-0000002']);
+    assert.equal(docOf(links, 1).media_type, 'application/pdf');
   });
 }

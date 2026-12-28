@@ -17,8 +17,10 @@
 // KEPT_CHARS), kept by the export once Il Conto took a complete run;
 // `cached` and `cache(value)`, the same for what the adapter keeps of its
 // site's own answers (JSON, at most KEPT_CHARS too), kept as the run ends
-// whatever becomes of its export (2026-12-27). A local adapter's code, in
-// the tab, has none of it.
+// whatever becomes of its export (2026-12-27); `takes`, for a run whose data
+// goes to Il Conto, the capabilities its Il Conto lists that an adapter
+// reads more for (`receipts.store_document`, frozen; undefined otherwise).
+// A local adapter's code, in the tab, has none of it.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -33,11 +35,11 @@
 
   /**
    * `ctx.extension` for one run: its pause on `root`'s timer (taken now,
-   * before any adapter code runs), `kept` and `cached` (the run's
+   * before any adapter code runs), `kept`, `cached` and `takes` (the run's
    * options') frozen, and `keep` and `cache` through `host`, of JSON that
    * holds no token the adapter read (`holds`).
    */
-  function extensionOf(root, host, kept, holds, cached) {
+  function extensionOf(root, host, kept, holds, cached, takes) {
     const timer = root.setTimeout.bind(root);
     const freeze = (value) => {
       if (value !== null && typeof value === 'object') {
@@ -54,6 +56,7 @@
       keep: (value) => send('keep', value),
       cached: frozen(cached),
       cache: (value) => send('cache', value),
+      takes: frozen(takes),
     });
 
     /** `value` as JSON, frozen; undefined when none. */
@@ -284,7 +287,7 @@
     if (message.relay === true) return names.amend(await runtime.runAdapter(checked, names.wrap(relayed.run), names.host, runOptions));
     if (!FILE.test(String(file))) return hosts.failedRun(`${String(file)} isn't an adapter file of the extension`);
     // Made before the adapter's file loads: its timer is the realm's own.
-    const extension = extensionOf(root, host, options.kept, names.holds, options.cached);
+    const extension = extensionOf(root, host, options.kept, names.holds, options.cached, options.takes);
     const withExtension = (fn) => (ctx) => fn({ ...ctx, extension });
     const wrapped = [];
     root.__ilcontoAdapterFile = (fn) => {

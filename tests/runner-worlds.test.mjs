@@ -174,6 +174,21 @@ test("what the adapter caches of its site's answers (ctx.extension.cache, ADR-10
   assert.equal(realm.extensionOf({ setTimeout }, {}, undefined, () => false).cached, undefined);
 });
 
+test("what the run's Il Conto takes that an adapter reads more for (ctx.extension.takes, ADR-1002 decision 41 as amended 2026-12-27): given frozen, undefined without", async () => {
+  const source = `defineAdapter(async (ctx) => {
+    const t = ctx.extension.takes;
+    ctx.log(t === undefined ? 'none' : [Object.isFrozen(t), t.join(',')].join(' '));
+  });`;
+  const logs = async (options) => {
+    const { host, told } = fakeHost();
+    const result = await realm.start(globalThis, { manifest: MANIFEST, file: file('takes', source), options }, host);
+    assert.equal(result.outcome, 'complete', JSON.stringify(result));
+    return plain(told.filter((t) => t[0] === 'log').map((t) => t[1]));
+  };
+  assert.deepEqual(await logs({ takes: ['receipts.store_document'] }), ['true receipts.store_document']);
+  assert.deepEqual(await logs({}), ['none']);
+});
+
 test("a local adapter's run: the realm holds ctx and answers the world's calls", async () => {
   const posted = [];
   const relayed = realm.relay((m) => posted.push(m), hosts.toBase64);

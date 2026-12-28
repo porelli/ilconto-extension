@@ -78,7 +78,23 @@
 // and lists no charge says so, the receipts without their cards (accounts
 // whose last orders are years old, live on .de, .it and .com, 2026-12-01);
 // only a page that isn't recognisably Your Payments says it changed. The shipping address and the buyer's
-// name are never read into a receipt. An order number (`111-2345678-9012345`) is
+// name are never read into a receipt, but in the store's own document, which
+// holds them as Amazon prints them (1.7.0, Il Conto's ADR-1431): for a run
+// whose Il Conto keeps such documents (`ctx.extension.takes` lists
+// `receipts.store_document`, ADR-1002 decision 41; never for files alone or
+// an older Il Conto, nor in Il Conto's harness), each order's "Invoice" menu
+// is fetched (`/your-orders/invoice/popover`, the operator's check of
+// 2026-12-27, its link taken from the details page): an order with one
+// seller's invoice there, a PDF on the store's own host, sends it; any other
+// sends the menu's "Printable Order Summary" as a saved page, its scripts,
+// forms, links, remote pictures and style sheets taken out (`savedPage`), as
+// Il Conto shows it in a sandbox that loads nothing. At most DOCUMENTS
+// orders a run, the newest first, after the product pages; one that's busy or
+// asks for the robot check stops them, the receipts kept. The orders sent
+// with their document are kept (`ctx.extension.keep`, once Il Conto took the
+// run), so a later run never fetches it again; a run that ended while it
+// fetched a seller's invoice says so in what it caches (`ctx.extension.cache`),
+// and this version's later runs send the printable summaries instead. An order number (`111-2345678-9012345`) is
 // 17 digits in dash-separated groups, which Il Conto's check for card
 // numbers would take for one about once in ten: the receipt's id writes it
 // with underscores, its link with the dashes encoded. When Amazon asks to confirm a person is
@@ -754,6 +770,280 @@ function receiptOf(id, doc, odd, site) {
   return { receipt, converted };
 }
 
+// The store's own document of an order (1.7.0, Il Conto's ADR-1431), for an Il Conto that keeps it.
+const STORE_DOCUMENT = "receipts.store_document";
+// The orders a run fetches a document for at most, the newest first.
+const DOCUMENTS = 30;
+// The most a document holds (the format's, decoded), and the most a run's documents hold together.
+const DOCUMENT_BYTES = 10 * 1024 * 1024;
+const RUN_DOCUMENT_BYTES = 24 * 1024 * 1024;
+// The order numbers kept as sent with their document, the newest first (under the extension's 16 KiB).
+const KEPT_DOCUMENTS = 600;
+// An order's "Invoice" menu, linked from its details page (the operator's check, 2026-12-27).
+const INVOICE_MENU = "/your-orders/invoice/popover";
+// The menu's "Printable Order Summary" (and its older address), and a seller's own invoice, a PDF.
+const PRINTABLE = /^\/(?:your-orders\/order-details\/printable|gp\/css\/summary\/print\.html)$/;
+const SELLER_INVOICE = /^\/documents\/download\/|\.pdf$/i;
+// What a saved page loses: what runs, loads, embeds or submits anything.
+const UNSAVED = "script, noscript, iframe, frame, frameset, object, embed, applet, link, base, meta, template, input, button, select, textarea, option, video, audio, source, track, canvas, map, area, dialog, portal";
+// The attributes that name an address (each removed, but an `href` to the page itself and a `src` of a `data:` picture).
+const ADDRESSES = new Set(["href", "src", "srcset", "imagesrcset", "srcdoc", "action", "formaction", "poster", "background", "data", "ping", "cite", "longdesc", "usemap", "manifest", "lowsrc", "dynsrc", "codebase", "archive", "profile", "xlink:href"]);
+// A saved page's own few styles (its own style sheets are on another host, not fetched), and the policy it declares.
+const PAGE_STYLE = "body{font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#111;margin:16px}table{border-collapse:collapse}td,th{padding:2px 4px;vertical-align:top}h1{font-size:20px}.a-offscreen{position:absolute;left:-9999px}";
+const PAGE_POLICY = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'";
+const DATA_PICTURE = /^\s*data:image\//i;
+
+/** CSS `text` without what loads anything: its `@import`s, and each `url(...)` but a `data:` one. */
+const inert = (text) => String(text).replace(/@import[^;]*;?/gi, "").replace(/url\(\s*(?!['"]?\s*data:)[^)]*\)/gi, "none");
+
+/**
+ * Order page `doc` as a saved page that runs, loads and submits nothing, as
+ * Il Conto shows it (ADR-1431: served with `default-src 'none'` and
+ * `sandbox`): its scripts, frames, embeds, style sheets, `<base>`, `<meta>`,
+ * form fields, media, what it hides, comments and remote pictures removed;
+ * its forms' contents kept, without the forms; every event handler, `data-`
+ * attribute and address dropped (a link keeps its words); its own styles
+ * kept without what they load. Its head declares UTF-8, the same policy and
+ * a few styles of its own. Answers the page as text.
+ */
+function savedPage(doc) {
+  for (const el of [...doc.querySelectorAll(`${UNSAVED}, ${HIDDEN}`)]) el.remove();
+  for (const form of [...doc.querySelectorAll("form")]) form.replaceWith(...form.childNodes);
+  for (const img of [...doc.querySelectorAll("img")]) if (!DATA_PICTURE.test(img.getAttribute("src") ?? "")) img.remove();
+  for (const style of doc.querySelectorAll("style")) style.textContent = inert(style.textContent);
+  for (const el of doc.querySelectorAll("*")) {
+    for (const name of el.getAttributeNames()) {
+      const n = name.toLowerCase();
+      const value = el.getAttribute(name);
+      if (n === "style") el.setAttribute(name, inert(value));
+      else if (n.startsWith("on") || n.startsWith("data-")) el.removeAttribute(name);
+      else if ((ADDRESSES.has(n) || n.endsWith(":href")) && !(n === "href" && value.startsWith("#")) && !(n === "src" && DATA_PICTURE.test(value))) el.removeAttribute(name);
+    }
+  }
+  const comments = (node) => {
+    for (const child of [...node.childNodes]) {
+      if (child.nodeType === 8) child.remove();
+      else comments(child);
+    }
+  };
+  comments(doc);
+  const meta = (attributes) => {
+    const el = doc.createElement("meta");
+    for (const [k, v] of Object.entries(attributes)) el.setAttribute(k, v);
+    return el;
+  };
+  const style = doc.createElement("style");
+  style.textContent = PAGE_STYLE;
+  doc.head.prepend(meta({ charset: "utf-8" }), meta({ "http-equiv": "Content-Security-Policy", content: PAGE_POLICY }), style);
+  return `<!doctype html>\n${doc.documentElement.outerHTML}`;
+}
+
+/** Where `href` (relative or not) leads from the store at `origin`: `{ own, host, path, pathname }`, or null (none, not https, no address). */
+function placeOf(href, origin) {
+  if (typeof href !== "string" || href.trim() === "") return null;
+  let url;
+  try {
+    url = new URL(href, origin);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:") return null;
+  return { own: url.origin === origin, host: url.hostname, path: `${url.pathname}${url.search}`, pathname: url.pathname };
+}
+
+/**
+ * Order `id`'s "Invoice" menu, as its details page `doc` links it (an
+ * anchor, or a popover's `url`) on the store at `origin`; else its address
+ * by the order's number.
+ */
+function invoiceMenuOf(doc, id, origin) {
+  for (const el of doc.querySelectorAll("a[href*='/invoice/popover'], [data-a-popover*='/invoice/popover']")) {
+    let href = el.getAttribute("href");
+    if (href === null) {
+      try {
+        href = JSON.parse(el.getAttribute("data-a-popover")).url;
+      } catch {
+        href = null;
+      }
+    }
+    const at = placeOf(href, origin);
+    if (at !== null && at.own && at.pathname === INVOICE_MENU) return at.path;
+  }
+  return `${INVOICE_MENU}?orderId=${encodeURIComponent(id)}`;
+}
+
+/**
+ * What an order's "Invoice" menu `doc` offers on the store at `origin`: its
+ * printable summary's path (the first, on the store's host), the seller's
+ * invoices there (paths, each once), and the hosts of those elsewhere.
+ */
+function menuOf(doc, origin) {
+  const menu = { printable: null, invoices: [], away: [] };
+  for (const a of doc.querySelectorAll("a[href]")) {
+    const at = placeOf(a.getAttribute("href"), origin);
+    if (at === null) continue;
+    if (PRINTABLE.test(at.pathname)) {
+      if (at.own && menu.printable === null) menu.printable = at.path;
+    } else if (SELLER_INVOICE.test(at.pathname)) {
+      const list = at.own ? menu.invoices : menu.away;
+      const key = at.own ? at.path : at.host;
+      if (!list.includes(key)) list.push(key);
+    }
+  }
+  return menu;
+}
+
+// SHA-256 (FIPS 180-4): an adapter's scope has no `crypto` (runner/scope.js), and a document names its bytes' hash.
+const K256 = [
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+];
+const ror = (x, n) => (x >>> n) | (x << (32 - n));
+
+/** The SHA-256 of `bytes` (a Uint8Array), as 64 lower-case hex digits. */
+function sha256(bytes) {
+  const size = Math.ceil((bytes.length + 9) / 64) * 64;
+  const data = new Uint8Array(size);
+  data.set(bytes);
+  data[bytes.length] = 0x80;
+  const view = new DataView(data.buffer);
+  view.setUint32(size - 8, Math.floor(bytes.length / 0x20000000));
+  view.setUint32(size - 4, (bytes.length * 8) >>> 0);
+  const h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  const w = new Uint32Array(64);
+  for (let at = 0; at < size; at += 64) {
+    for (let i = 0; i < 16; i++) w[i] = view.getUint32(at + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = ror(w[i - 15], 7) ^ ror(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = ror(w[i - 2], 17) ^ ror(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+    }
+    let [a, b, c, d, e, f, g, k] = h;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (k + (ror(e, 6) ^ ror(e, 11) ^ ror(e, 25)) + ((e & f) ^ (~e & g)) + K256[i] + w[i]) | 0;
+      const t2 = ((ror(a, 2) ^ ror(a, 13) ^ ror(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      [k, g, f, e, d, c, b, a] = [g, f, e, (d + t1) | 0, c, b, a, (t1 + t2) | 0];
+    }
+    [a, b, c, d, e, f, g, k].forEach((v, i) => {
+      h[i] = (h[i] + v) | 0;
+    });
+  }
+  return h.map((v) => (v >>> 0).toString(16).padStart(8, "0")).join("");
+}
+
+const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/** `bytes` (a Uint8Array) in base64, with its padding and no line breaks (RFC 4648). */
+function base64(bytes) {
+  const parts = [];
+  for (let i = 0; i < bytes.length; i += 3) {
+    const n = (bytes[i] << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0);
+    parts.push(`${BASE64[n >>> 18]}${BASE64[(n >>> 12) & 63]}${i + 1 < bytes.length ? BASE64[(n >>> 6) & 63] : "="}${i + 2 < bytes.length ? BASE64[n & 63] : "="}`);
+  }
+  return parts.join("");
+}
+
+/** A receipt's `document` of `bytes` (format 1's, Il Conto's ADR-1431). */
+const documentOf = (bytes, mediaType, fileName) => ({ media_type: mediaType, file_name: fileName, sha256: sha256(bytes), data: base64(bytes) });
+
+/** Why an answer stops the documents (a rate limit's, the robot check or a sign-in), or null. */
+const stopOf = (answer) => (answer.stop || answer.busy ? answer.busy ?? "the robot check or a sign-in" : null);
+
+/**
+ * Order `o`'s document (`{ document, size }`, `{ stop }`, or `{}` for none):
+ * its "Invoice" menu (`get`), then its one seller's invoice when the menu
+ * offers one on the store's host (`bytesAt`, a PDF, at most `room` bytes),
+ * else its printable summary as a saved page (`savedPage`), one that names
+ * the order. Counted in `odd`.
+ */
+async function storeDocument(o, get, bytesAt, odd, site, room, breaker) {
+  const menu = await get(o.menu);
+  if (stopOf(menu) !== null) return { stop: stopOf(menu) };
+  if (!menu.doc) {
+    odd.menuless++;
+    return {};
+  }
+  const { printable, invoices, away } = menuOf(menu.doc, site.origin);
+  for (const host of away) if (!odd.invoiceHosts.includes(host)) odd.invoiceHosts.push(host);
+  const most = Math.min(DOCUMENT_BYTES, room);
+  if (invoices.length === 1 && away.length === 0 && breaker.off) {
+    odd.invoicesOff++;
+  } else if (invoices.length === 1 && away.length === 0) {
+    // Marked before, so a fetch the guard stops (a redirect off the store's host fails the run) isn't tried again.
+    await breaker.mark("trying");
+    const pdf = await bytesAt(invoices[0]);
+    await breaker.mark("fetched");
+    if (stopOf(pdf) !== null) return { stop: stopOf(pdf) };
+    if (pdf.bytes && pdf.bytes.length <= most) {
+      odd.invoices++;
+      return { document: documentOf(pdf.bytes, "application/pdf", `${receiptId(o.id)}_invoice.pdf`), size: pdf.bytes.length };
+    }
+    if (pdf.bytes) odd.largeInvoices++;
+    else odd.unreadInvoices++;
+  } else if (invoices.length + away.length > 1) {
+    odd.severalInvoices++;
+  }
+  if (printable === null) {
+    odd.summaryless++;
+    return {};
+  }
+  const page = await get(printable);
+  if (stopOf(page) !== null) return { stop: stopOf(page) };
+  if (!page.doc || !(textOf(page.doc.body) ?? "").includes(o.id)) {
+    odd.summaryUnread++;
+    return {};
+  }
+  const bytes = new TextEncoder().encode(savedPage(page.doc));
+  if (bytes.length > most) {
+    odd.tooLarge++;
+    return {};
+  }
+  odd.summaries++;
+  return { document: documentOf(bytes, "text/html", `${receiptId(o.id)}_order_summary.html`), size: bytes.length };
+}
+
+/**
+ * Each of `orders`' receipts with its store's document (`storeDocument`),
+ * the newest first, at most DOCUMENTS and RUN_DOCUMENT_BYTES a run, but an
+ * order `extension.kept` says was sent with one; a busy page or the robot
+ * check stops them (`stopped`, the product pages' own stop: none fetched).
+ * The orders sent with one, this run's first, kept with `extension.keep`.
+ * Before each seller's invoice is fetched, `extension.cache` says so, and
+ * after: a run that ended in between (the guard stopping a redirect to a
+ * host the manifest doesn't declare fails it) leaves it said, and the next
+ * runs of this version send the printable summaries instead. Counted in
+ * `odd`.
+ */
+async function withDocuments(orders, get, bytesAt, odd, site, extension, stopped) {
+  const cached = extension.cached;
+  const breaker = typeof extension.cache !== "function" ? { off: false, mark: async () => {} } : {
+    off: cached?.v === 1 && cached.invoices === "trying" && cached.version === site.version,
+    mark: (state) => extension.cache({ v: 1, invoices: state, version: site.version }),
+  };
+  const compact = (id) => id.replaceAll("-", "");
+  const kept = extension.kept?.v === 1 ? String(extension.kept.documents ?? "").split(" ").filter((n) => /^\d{17}$/.test(n)) : [];
+  const before = new Set(kept);
+  const wanted = [...orders].sort((a, b) => b.receipt.date.localeCompare(a.receipt.date)).filter((o) => !before.has(compact(o.id)));
+  odd.documentsKnown = orders.length - wanted.length;
+  const sent = [];
+  let bytes = 0;
+  for (const [i, o] of wanted.entries()) {
+    const got = stopped ?? (i === DOCUMENTS || bytes >= RUN_DOCUMENT_BYTES ? null : await storeDocument(o, get, bytesAt, odd, site, RUN_DOCUMENT_BYTES - bytes, breaker));
+    if (got === null || typeof got === "string" || got.stop) {
+      odd.documentsStopped = typeof got === "string" ? got : got?.stop ?? null;
+      odd.documentsLeft = wanted.length - i;
+      break;
+    }
+    if (got.document === undefined) continue;
+    o.receipt.document = got.document;
+    bytes += got.size;
+    sent.push(compact(o.id));
+  }
+  if (typeof extension.keep === "function") await extension.keep({ v: 1, documents: [...new Set([...sent, ...kept])].slice(0, KEPT_DOCUMENTS).join(" ") });
+}
+
 // Amazon's alert boxes, by kind, and the words of an order list's title in each store's language.
 const ALERTS = ["error", "warning", "info"];
 const ORDERS_TITLE = /order|commande|ordini|bestellung/i;
@@ -835,7 +1125,7 @@ defineAdapter(async (ctx) => {
     ctx.status("failed", { reason: `Amazon: no store is known for ${domain || "this adapter"}` });
     return;
   }
-  const site = { ...SITES[domain], domain, origin: `https://www.${domain}` };
+  const site = { ...SITES[domain], domain, origin: `https://www.${domain}`, version: String(ctx.manifest.version) };
   /** What Amazon answered (a fetch's, or a page the tab opened): `{ doc, html }`, or `{ stop }` with the run's status. */
   function answerOf(response, html) {
     const kind = pageKind(response, html);
@@ -850,6 +1140,13 @@ defineAdapter(async (ctx) => {
   async function get(path, init = {}) {
     const response = await ctx.fetch(`${site.origin}${path}`, { ...init, headers: { accept: "text/html", ...init.headers } });
     return answerOf(response, response.text());
+  }
+  /** A seller's invoice, fetched: `{ bytes }` when it is a PDF, else what Amazon answered (answerOf's). */
+  async function bytesAt(path) {
+    const response = await ctx.fetch(`${site.origin}${path}`, { headers: { accept: "application/pdf" } });
+    const bytes = response.bytes();
+    if (response.ok && String.fromCharCode(...bytes.subarray(0, 5)) === "%PDF-") return { bytes };
+    return answerOf(response, new TextDecoder().decode(bytes));
   }
   /** One of Amazon's pages, opened in the run's tab as a person opens it, once it loaded (ADR-1228). */
   async function open(path) {
@@ -935,7 +1232,7 @@ defineAdapter(async (ctx) => {
   let early = 0;
   // The details pages that showed an error box, and its headings.
   const noticed = { pages: 0, headings: [] };
-  const odd = { digital: 0, digitalRefunds: 0, unlabelled: 0, unread: 0, cancelled: 0, refunded: 0, converted: 0, unconverted: 0, shared: 0, uneven: 0, unplaced: 0, refunds: 0, offCharged: 0, chargeless: 0, summed: 0, returnable: 0, returnOff: 0, departments: 0, departmentless: 0, departmentsLeft: 0, departmentsStopped: null, departmentsKnown: 0 };
+  const odd = { digital: 0, digitalRefunds: 0, unlabelled: 0, unread: 0, cancelled: 0, refunded: 0, converted: 0, unconverted: 0, shared: 0, uneven: 0, unplaced: 0, refunds: 0, offCharged: 0, chargeless: 0, summed: 0, returnable: 0, returnOff: 0, departments: 0, departmentless: 0, departmentsLeft: 0, departmentsStopped: null, departmentsKnown: 0, documentsKnown: 0, documentsLeft: 0, documentsStopped: null, invoices: 0, summaries: 0, menuless: 0, invoiceHosts: [], unreadInvoices: 0, severalInvoices: 0, summaryless: 0, summaryUnread: 0, tooLarge: 0, largeInvoices: 0, invoicesOff: 0 };
   // What Il Conto already has of this store (the manifest's `known`, Il Conto's ADR-1283): an order whose
   // receipt it has complete isn't read again, nor the product page of an item whose department it has.
   // A run for files, or without an Il Conto, knows nothing: every page is read.
@@ -996,7 +1293,7 @@ defineAdapter(async (ctx) => {
       early++;
       continue;
     }
-    orders.push({ id, receipt: order.receipt, converted: order.converted });
+    orders.push({ id, receipt: order.receipt, converted: order.converted, menu: invoiceMenuOf(answer.doc, id, site.origin) });
   }
   ctx.progress({ message: `${site.merchant}: orders`, done: retail.length, total: retail.length });
 
@@ -1069,12 +1366,35 @@ defineAdapter(async (ctx) => {
     ctx.progress({ message: `${site.merchant}: product pages` });
     await withDepartments(receipts, get, odd, knownItems);
   }
+  // Then each order's own document, for an Il Conto that keeps it (ADR-1431): a limit here costs only documents.
+  const extension = ctx.extension ?? {};
+  const documents = orders.length > 0 && Array.isArray(extension.takes) && extension.takes.includes(STORE_DOCUMENT);
+  if (documents) {
+    ctx.progress({ message: `${site.merchant}: the orders' own documents` });
+    await withDocuments(orders, get, bytesAt, odd, site, extension, odd.departmentsStopped ?? undefined);
+  }
   if (had.size) ctx.log(`${site.merchant}: ${had.size} orders Il Conto already has, complete, were not read again`);
   if (odd.departmentsKnown) ctx.log(`${site.merchant}: ${odd.departmentsKnown} items' departments Il Conto already has: their product pages were not read again`);
   if (odd.departments) ctx.log(`${site.merchant}: ${odd.departments} items have their department from their product page`);
   if (odd.departmentless) ctx.log(`${site.merchant}: ${odd.departmentless} product pages showed no department: their items have none`);
   if (odd.departmentsStopped) ctx.log(`${site.merchant}: the product pages stopped (${odd.departmentsStopped}): ${odd.departmentsLeft} items have no department`);
   else if (odd.departmentsLeft) ctx.log(`${site.merchant}: ${odd.departmentsLeft} items have no department: at most ${PRODUCT_PAGES} product pages are read a run, the newest orders' first`);
+  if (documents) {
+    const sent = odd.invoices + odd.summaries;
+    if (sent) ctx.log(`${site.merchant}: ${sent} orders have the store's own document: ${odd.invoices} the seller's invoice (a PDF), ${odd.summaries} Amazon's printable order summary (saved without its scripts, forms, links, remote pictures and style sheets)`);
+    if (odd.documentsKnown) ctx.log(`${site.merchant}: ${odd.documentsKnown} orders were sent with their document before: not fetched again`);
+    if (odd.severalInvoices) ctx.log(`${site.merchant}: ${odd.severalInvoices} orders have several seller's invoices: their printable order summary, the whole order's, sent instead`);
+    if (odd.invoiceHosts.length) ctx.log(`${site.merchant}: a seller's invoice was on ${odd.invoiceHosts.join(", ")}, which this adapter may not reach: its order's printable summary sent instead`);
+    if (odd.invoicesOff) ctx.log(`${site.merchant}: an earlier run ended while it fetched a seller's invoice (a redirect to a host this adapter may not reach, maybe): ${odd.invoicesOff} orders' printable summary sent instead, until the next version of this adapter`);
+    if (odd.largeInvoices) ctx.log(`${site.merchant}: ${odd.largeInvoices} seller's invoices were larger than a receipt or the run holds (10 MiB each, 24 MiB a run): their order's printable summary sent instead`);
+    if (odd.unreadInvoices) ctx.log(`${site.merchant}: ${odd.unreadInvoices} seller's invoices weren't a PDF when fetched: their order's printable summary sent instead`);
+    if (odd.menuless) ctx.log(`${site.merchant}: ${odd.menuless} orders' invoice menu didn't open: they come without their document`);
+    if (odd.summaryless) ctx.log(`${site.merchant}: ${odd.summaryless} orders' invoice menu offered no printable summary: they come without their document`);
+    if (odd.summaryUnread) ctx.log(`${site.merchant}: ${odd.summaryUnread} printable order summaries didn't open or didn't name their order: those orders come without their document`);
+    if (odd.tooLarge) ctx.log(`${site.merchant}: ${odd.tooLarge} documents were larger than a receipt or the run holds (10 MiB each, 24 MiB a run): left out`);
+    if (odd.documentsStopped) ctx.log(`${site.merchant}: the documents stopped (${odd.documentsStopped}): ${odd.documentsLeft} orders come without theirs`);
+    else if (odd.documentsLeft) ctx.log(`${site.merchant}: ${odd.documentsLeft} orders come without their document: at most ${DOCUMENTS} a run (24 MiB), the newest first`);
+  }
   if (shape.shown.error) ctx.log(`${site.merchant}: the order lists showed alert boxes (${describeAlerts({ shown: shape.shown, headings: shape.headings })}): Amazon's notices, read as usual`);
   if (noticed.pages) ctx.log(`${site.merchant}: ${noticed.pages} orders' details showed an error box (${noticed.headings.length ? `error headings: ${noticed.headings.map((h) => `"${h}"`).join(", ")}` : "no error heading"}): Amazon's notices, read as usual`);
   if (opened) ctx.log(`${site.merchant}: an order's details page came without its date, items or summary when fetched: it and the ${opened - 1} after it were opened in the tab`);

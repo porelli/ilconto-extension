@@ -1,5 +1,5 @@
 {
-  "//": "Synthetic: Amazon.ca's Your Orders and Your Payments pages as the adapter reads them, with made-up orders, people and numbers (ADR-1004). A route marked `navigation` answers only a page the run's tab opens (Il Conto's ADR-1228): Amazon's order lists, whose fetch gets cards without their order links since 2026-11-30 (the `.fetched` pages). SPDX-License-Identifier: AGPL-3.0-or-later",
+  "//": "Synthetic: Amazon.ca's Your Orders and Your Payments pages as the adapter reads them, with made-up orders, people and numbers (ADR-1004). A route marked `navigation` answers only a page the run's tab opens (Il Conto's ADR-1228): Amazon's order lists, whose fetch gets cards without their order links since 2026-11-30 (the `.fetched` pages). Each order's \"Invoice\" menu, printable summary and one seller's invoice (a PDF) are made up too (1.7.0, Il Conto's ADR-1431). SPDX-License-Identifier: AGPL-3.0-or-later",
   "not_found": "not-found.html",
   "routes": [
     {
@@ -280,6 +280,51 @@
       "method": "GET",
       "url": "https://www.amazon.ca/dp/B0SYNTH007",
       "file": "product-B0SYNTH007.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/invoice/popover?orderId=111-0000001-0000001&ref_=ppx_hzod_invoice_dt_b",
+      "file": "invoice-menu-1.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/invoice/popover?orderId=111-0000002-0000002",
+      "file": "invoice-menu-2.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/invoice/popover?orderId=111-0000003-0000003",
+      "file": "invoice-menu-3.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/invoice/popover?orderId=111-0000005-0000005",
+      "file": "invoice-menu-5.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/documents/download/SYNTHETIC-0001-invoice/invoice.pdf",
+      "file": "invoice-111-0000001-0000001.pdf"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/order-details/printable?orderID=111-0000001-0000001&ref_=ppx_od_dt_b_invoice",
+      "file": "printable-111-0000001-0000001.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/order-details/printable?orderID=111-0000002-0000002&ref_=ppx_od_dt_b_invoice",
+      "file": "printable-111-0000002-0000002.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/order-details/printable?orderID=111-0000003-0000003&ref_=ppx_od_dt_b_invoice",
+      "file": "printable-111-0000003-0000003.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/order-details/printable?orderID=111-0000005-0000005&ref_=ppx_od_dt_b_invoice",
+      "file": "printable-111-0000005-0000005.html"
     }
   ]
 }

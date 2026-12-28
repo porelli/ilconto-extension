@@ -380,6 +380,8 @@
     // The receipts format 1.3's optional fields: a line's seller and its department's path.
     lineSeller: 'receipts.line_seller',
     lineDepartmentPath: 'receipts.line_department_path',
+    // A receipt's `document`, the store's own (its invoice PDF, or its saved order page), kept beside its lines (Il Conto's ADR-1431).
+    storeDocument: 'receipts.store_document',
     // A review batch's `started_at` and `ended_at`: when the run that read it began and ended, so
     // its source run in Il Conto's history lasts as long as the run did (not 0 s from the batch's arrival).
     runTimes: 'import.run_times',
@@ -396,6 +398,15 @@
     // `POST /api/v1/import/claims`: an adapter's benefit claims (Il Conto's ADR-1393).
     claims: 'import.claims',
   };
+
+  /**
+   * What a run whose data goes to Il Conto is told its Il Conto takes
+   * (`ctx.extension.takes`, ADR-1002 decision 41): the capabilities an
+   * adapter reads more for, so it reads nothing a server would drop. Only
+   * `receipts.store_document` so far: a store's adapter fetches its
+   * receipts' documents only for an Il Conto that keeps them.
+   */
+  const RUN_TAKES = new Set([CAPABILITIES.storeDocument]);
 
   /** The most accounts a review batch names, or a run's report says it couldn't read (Il Conto's ADR-1391). */
   const MAX_ACCOUNTS = 1000;
@@ -617,7 +628,9 @@
    * `charged` or `paid_on`; without `receipts.line_return_by` (format 1.2,
    * ADR-1261), a line has no `return_by`; without `receipts.line_seller` or
    * `receipts.line_department_path` (format 1.3), no `seller` or
-   * `department_path`. The adapters write them all; a
+   * `department_path`; without `receipts.store_document` (Il Conto's
+   * ADR-1431), a receipt has no `document` (an older one holds such a
+   * receipt back). The adapters write them all; a
    * receipts file keeps them (it is read by an Il Conto that takes them).
    */
   function receiptsFor(receipts, takes) {
@@ -627,7 +640,8 @@
     const returnBy = takes.includes(CAPABILITIES.lineReturnBy);
     const seller = takes.includes(CAPABILITIES.lineSeller);
     const departmentPath = takes.includes(CAPABILITIES.lineDepartmentPath);
-    if (included && charged && paidOn && returnBy && seller && departmentPath) return receipts;
+    const document = takes.includes(CAPABILITIES.storeDocument);
+    if (included && charged && paidOn && returnBy && seller && departmentPath && document) return receipts;
     const line = (l) => {
       const { return_by: r, seller: s, department_path: d, ...rest } = l;
       return { ...rest, ...(returnBy && r !== undefined ? { return_by: r } : {}), ...(seller && s !== undefined ? { seller: s } : {}), ...(departmentPath && d !== undefined ? { department_path: d } : {}) };
@@ -636,8 +650,9 @@
       const { charged: c, paid_on: p, ...rest } = t;
       return { ...rest, ...(charged && c !== undefined ? { charged: c } : {}), ...(paidOn && p !== undefined ? { paid_on: p } : {}) };
     };
-    return receipts.map((r) => ({
+    return receipts.map(({ document: d, ...r }) => ({
       ...r,
+      ...(document && d !== undefined ? { document: d } : {}),
       ...(Array.isArray(r.taxes) && !included ? { taxes: r.taxes.filter((t) => !t.included).map(({ included: _drop, ...t }) => t) } : {}),
       ...(Array.isArray(r.tenders) ? { tenders: r.tenders.map(tender) } : {}),
       ...(Array.isArray(r.lines) ? { lines: r.lines.map(line) } : {}),
@@ -1325,7 +1340,9 @@
         const kept = destinations.ilconto && source.last && source.last.ilconto && source.everything !== true ? source.kept : undefined;
         // What it cached of its site's own answers (2026-12-27): to every run of the source.
         const cached = source.cached;
-        report = await env.runner.start({ ...where, adapter, since, trigger: 'all', known: knows(source, destinations), ...(kept === undefined ? {} : { kept }), ...(cached === undefined ? {} : { cached }) }, (p) => {
+        // What its Il Conto takes that the adapter reads more for (RUN_TAKES): asked now, before the run's guard holds the extension's own requests.
+        const takes = destinations.ilconto && env.server.capabilities ? (await env.server.capabilities()).filter((c) => RUN_TAKES.has(c)) : [];
+        report = await env.runner.start({ ...where, adapter, since, trigger: 'all', known: knows(source, destinations), ...(kept === undefined ? {} : { kept }), ...(cached === undefined ? {} : { cached }), ...(takes.length === 0 ? {} : { takes }) }, (p) => {
           result.progress = p;
           heard(result, p);
           // The run's own tab, for "Go to its tab" (ADR-1351); the person's own, for "Reading in your tab" (ADR-1002 decision 32).
@@ -2654,5 +2671,5 @@
     };
   }
 
-  return { SOURCES, UNSENT, CHANGED, UNSENT_CHARS, CAPABILITIES, delivers, stepUpOf, pageOf, PAGE_TITLE_CHARS, MAX_ACCOUNTS, siteAccounts, failedAccounts, ranAs, runReport, reviewUrl, storeStartOf, isStore, isClaims, readsAccounts, ROWS, problemsOf, receiptsFor, stepOf, OVERLAP_DAYS, startFor, lacks, lacksBy, latestOf, accountsIn, newestTaken, newestTakenBy, lastDayOf, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, STOPPED, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
+  return { SOURCES, UNSENT, CHANGED, UNSENT_CHARS, CAPABILITIES, RUN_TAKES, delivers, stepUpOf, pageOf, PAGE_TITLE_CHARS, MAX_ACCOUNTS, siteAccounts, failedAccounts, ranAs, runReport, reviewUrl, storeStartOf, isStore, isClaims, readsAccounts, ROWS, problemsOf, receiptsFor, stepOf, OVERLAP_DAYS, startFor, lacks, lacksBy, latestOf, accountsIn, newestTaken, newestTakenBy, lastDayOf, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, STOPPED, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
 });

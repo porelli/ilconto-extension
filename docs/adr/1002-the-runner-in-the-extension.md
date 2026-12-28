@@ -1053,6 +1053,14 @@ no timer and no state: the coordinator's call, the extension adds them until it 
      it ended and whether or not Il Conto took it, gives it to every run of the source, and
      keeps it through "Export everything again"; removing the source removes it. Like `kept`
      it stays in the browser.
+   - `takes` (amended 2026-12-27, for Amazon 1.7.0, ADR-1003 "Amazon's own documents"): for
+     a run whose data goes to Il Conto (alone or with files), the capabilities its Il Conto's
+     `GET /api/v1/version` lists that an adapter reads more for (`RUN_TAKES` in
+     `runner/export-all.js`: `receipts.store_document` only), frozen; undefined otherwise (a
+     run for files alone, by hand, a check or synthetic run, an Il Conto listing none of
+     them). Asked by Export all before the run, as the guard holds the extension's own
+     requests during it. An adapter reads nothing for a field its Il Conto would drop, and
+     the export still drops such a field for a server that doesn't list it.
    A local adapter's code (in the tab) has none of it; Il Conto's harness and apps have none
    either, so an adapter uses it only when present and says what it does without. When Il
    Conto's runtime gives these, the adapters move to its API and this goes.

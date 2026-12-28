@@ -1184,7 +1184,8 @@
           page: resolved.page,
           recipe: resolved.recipe,
           about,
-          options: { ...(request.since === undefined ? {} : { since: request.since }), ...(request.kept === undefined ? {} : { kept: request.kept }), ...(request.cached === undefined ? {} : { cached: request.cached }) },
+          // What its Il Conto takes that the adapter reads more for (`ctx.extension.takes`, ADR-1002 decision 41): capability names only.
+          options: { ...(request.since === undefined ? {} : { since: request.since }), ...(request.kept === undefined ? {} : { kept: request.kept }), ...(request.cached === undefined ? {} : { cached: request.cached }), ...(Array.isArray(request.takes) ? { takes: request.takes.filter((c) => typeof c === 'string') } : {}) },
           // Told what Il Conto has (ADR-1329): a run whose data goes to Il Conto alone.
           knows: request.known === true,
           known: null,

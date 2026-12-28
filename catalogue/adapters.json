@@ -103,6 +103,17 @@
       },
       "changes": [
         {
+          "version": "1.7.0",
+          "summary": {
+            "en": "Each order comes with Amazon’s own document, for an Il Conto that keeps it: the seller’s invoice (a PDF) when the order has one, else Amazon’s printable order summary, saved without its scripts, forms, links and remote pictures. It holds your name and address as Amazon prints them, and Il Conto shows it only to who sees the receipt. At most 30 orders a run, the newest first, each fetched once.",
+            "fr": "Chaque commande arrive avec le document d’Amazon, pour un Il Conto qui le garde : la facture du vendeur (un PDF) quand la commande en a une, sinon le récapitulatif imprimable de la commande, enregistré sans ses scripts, formulaires, liens ni images distantes. Il contient votre nom et votre adresse tels qu’Amazon les imprime, et Il Conto ne le montre qu’à qui voit le reçu. Au plus 30 commandes par exécution, les plus récentes d’abord, chacune récupérée une seule fois.",
+            "it": "Ogni ordine arriva con il documento di Amazon, per un Il Conto che lo conserva: la fattura del venditore (un PDF) quando l’ordine ne ha una, altrimenti il riepilogo stampabile dell’ordine, salvato senza script, moduli, link né immagini remote. Contiene il tuo nome e il tuo indirizzo come li stampa Amazon, e Il Conto lo mostra solo a chi vede la ricevuta. Al massimo 30 ordini per esecuzione, i più recenti per primi, ciascuno scaricato una sola volta.",
+            "de": "Jede Bestellung kommt mit Amazons eigenem Dokument, für ein Il Conto, das es aufbewahrt: die Rechnung des Verkäufers (ein PDF), wenn die Bestellung eine hat, sonst Amazons druckbare Bestellübersicht, gespeichert ohne ihre Skripte, Formulare, Links und entfernten Bilder. Das Dokument enthält deinen Namen und deine Adresse, wie Amazon sie druckt, und Il Conto zeigt es nur denen, die den Beleg sehen. Höchstens 30 Bestellungen pro Lauf, die neuesten zuerst, jede nur einmal abgerufen.",
+            "es": "Cada pedido llega con el documento de Amazon, para un Il Conto que lo guarda: la factura del vendedor (un PDF) cuando el pedido tiene una, si no el resumen imprimible del pedido, guardado sin sus scripts, formularios, enlaces ni imágenes remotas. Contiene tu nombre y tu dirección tal como los imprime Amazon, e Il Conto solo lo muestra a quien ve el recibo. Como mucho 30 pedidos por ejecución, los más recientes primero, cada uno descargado una sola vez.",
+            "pt": "Cada pedido chega com o documento da própria Amazon, para um Il Conto que o guarda: a nota fiscal do vendedor (um PDF) quando o pedido tem uma, senão o resumo imprimível do pedido, salvo sem seus scripts, formulários, links e imagens remotas. Ele traz seu nome e endereço como a Amazon os imprime, e o Il Conto só o mostra a quem vê o recibo. No máximo 30 pedidos por execução, os mais recentes primeiro, cada um baixado uma só vez."
+          }
+        },
+        {
           "version": "1.6.2",
           "summary": {
             "en": "Digital and subscription orders (their number starts with a letter, such as Prime membership) come in from Your Payments: each charge a receipt with Amazon’s label for it, and each refund a refund receipt, where before they were left out. A card Amazon names by its holder rather than its brand is sent by its last four digits only, never the name. Alert boxes are counted once each in the log.",
@@ -291,6 +302,17 @@
         "pt": "Os pedidos da Amazon.com como recibos, item por item, com cada produto."
       },
       "changes": [
+        {
+          "version": "1.7.0",
+          "summary": {
+            "en": "Each order comes with Amazon’s own document, for an Il Conto that keeps it: the seller’s invoice (a PDF) when the order has one, else Amazon’s printable order summary, saved without its scripts, forms, links and remote pictures. It holds your name and address as Amazon prints them, and Il Conto shows it only to who sees the receipt. At most 30 orders a run, the newest first, each fetched once.",
+            "fr": "Chaque commande arrive avec le document d’Amazon, pour un Il Conto qui le garde : la facture du vendeur (un PDF) quand la commande en a une, sinon le récapitulatif imprimable de la commande, enregistré sans ses scripts, formulaires, liens ni images distantes. Il contient votre nom et votre adresse tels qu’Amazon les imprime, et Il Conto ne le montre qu’à qui voit le reçu. Au plus 30 commandes par exécution, les plus récentes d’abord, chacune récupérée une seule fois.",
+            "it": "Ogni ordine arriva con il documento di Amazon, per un Il Conto che lo conserva: la fattura del venditore (un PDF) quando l’ordine ne ha una, altrimenti il riepilogo stampabile dell’ordine, salvato senza script, moduli, link né immagini remote. Contiene il tuo nome e il tuo indirizzo come li stampa Amazon, e Il Conto lo mostra solo a chi vede la ricevuta. Al massimo 30 ordini per esecuzione, i più recenti per primi, ciascuno scaricato una sola volta.",
+            "de": "Jede Bestellung kommt mit Amazons eigenem Dokument, für ein Il Conto, das es aufbewahrt: die Rechnung des Verkäufers (ein PDF), wenn die Bestellung eine hat, sonst Amazons druckbare Bestellübersicht, gespeichert ohne ihre Skripte, Formulare, Links und entfernten Bilder. Das Dokument enthält deinen Namen und deine Adresse, wie Amazon sie druckt, und Il Conto zeigt es nur denen, die den Beleg sehen. Höchstens 30 Bestellungen pro Lauf, die neuesten zuerst, jede nur einmal abgerufen.",
+            "es": "Cada pedido llega con el documento de Amazon, para un Il Conto que lo guarda: la factura del vendedor (un PDF) cuando el pedido tiene una, si no el resumen imprimible del pedido, guardado sin sus scripts, formularios, enlaces ni imágenes remotas. Contiene tu nombre y tu dirección tal como los imprime Amazon, e Il Conto solo lo muestra a quien ve el recibo. Como mucho 30 pedidos por ejecución, los más recientes primero, cada uno descargado una sola vez.",
+            "pt": "Cada pedido chega com o documento da própria Amazon, para um Il Conto que o guarda: a nota fiscal do vendedor (um PDF) quando o pedido tem uma, senão o resumo imprimível do pedido, salvo sem seus scripts, formulários, links e imagens remotas. Ele traz seu nome e endereço como a Amazon os imprime, e o Il Conto só o mostra a quem vê o recibo. No máximo 30 pedidos por execução, os mais recentes primeiro, cada um baixado uma só vez."
+          }
+        },
         {
           "version": "1.6.2",
           "summary": {
@@ -481,6 +503,17 @@
       },
       "changes": [
         {
+          "version": "1.7.0",
+          "summary": {
+            "en": "Each order comes with Amazon’s own document, for an Il Conto that keeps it: the seller’s invoice (a PDF) when the order has one, else Amazon’s printable order summary, saved without its scripts, forms, links and remote pictures. It holds your name and address as Amazon prints them, and Il Conto shows it only to who sees the receipt. At most 30 orders a run, the newest first, each fetched once.",
+            "fr": "Chaque commande arrive avec le document d’Amazon, pour un Il Conto qui le garde : la facture du vendeur (un PDF) quand la commande en a une, sinon le récapitulatif imprimable de la commande, enregistré sans ses scripts, formulaires, liens ni images distantes. Il contient votre nom et votre adresse tels qu’Amazon les imprime, et Il Conto ne le montre qu’à qui voit le reçu. Au plus 30 commandes par exécution, les plus récentes d’abord, chacune récupérée une seule fois.",
+            "it": "Ogni ordine arriva con il documento di Amazon, per un Il Conto che lo conserva: la fattura del venditore (un PDF) quando l’ordine ne ha una, altrimenti il riepilogo stampabile dell’ordine, salvato senza script, moduli, link né immagini remote. Contiene il tuo nome e il tuo indirizzo come li stampa Amazon, e Il Conto lo mostra solo a chi vede la ricevuta. Al massimo 30 ordini per esecuzione, i più recenti per primi, ciascuno scaricato una sola volta.",
+            "de": "Jede Bestellung kommt mit Amazons eigenem Dokument, für ein Il Conto, das es aufbewahrt: die Rechnung des Verkäufers (ein PDF), wenn die Bestellung eine hat, sonst Amazons druckbare Bestellübersicht, gespeichert ohne ihre Skripte, Formulare, Links und entfernten Bilder. Das Dokument enthält deinen Namen und deine Adresse, wie Amazon sie druckt, und Il Conto zeigt es nur denen, die den Beleg sehen. Höchstens 30 Bestellungen pro Lauf, die neuesten zuerst, jede nur einmal abgerufen.",
+            "es": "Cada pedido llega con el documento de Amazon, para un Il Conto que lo guarda: la factura del vendedor (un PDF) cuando el pedido tiene una, si no el resumen imprimible del pedido, guardado sin sus scripts, formularios, enlaces ni imágenes remotas. Contiene tu nombre y tu dirección tal como los imprime Amazon, e Il Conto solo lo muestra a quien ve el recibo. Como mucho 30 pedidos por ejecución, los más recientes primero, cada uno descargado una sola vez.",
+            "pt": "Cada pedido chega com o documento da própria Amazon, para um Il Conto que o guarda: a nota fiscal do vendedor (um PDF) quando o pedido tem uma, senão o resumo imprimível do pedido, salvo sem seus scripts, formulários, links e imagens remotas. Ele traz seu nome e endereço como a Amazon os imprime, e o Il Conto só o mostra a quem vê o recibo. No máximo 30 pedidos por execução, os mais recentes primeiro, cada um baixado uma só vez."
+          }
+        },
+        {
           "version": "1.6.2",
           "summary": {
             "en": "Digital and subscription orders (their number starts with a letter, such as Prime membership) come in from Your Payments: each charge a receipt with Amazon’s label for it, and each refund a refund receipt, where before they were left out. A card Amazon names by its holder rather than its brand is sent by its last four digits only, never the name. Alert boxes are counted once each in the log.",
@@ -669,6 +702,17 @@
         "pt": "Os pedidos da Amazon.de como recibos, item por item, com cada produto."
       },
       "changes": [
+        {
+          "version": "1.7.0",
+          "summary": {
+            "en": "Each order comes with Amazon’s own document, for an Il Conto that keeps it: the seller’s invoice (a PDF) when the order has one, else Amazon’s printable order summary, saved without its scripts, forms, links and remote pictures. It holds your name and address as Amazon prints them, and Il Conto shows it only to who sees the receipt. At most 30 orders a run, the newest first, each fetched once.",
+            "fr": "Chaque commande arrive avec le document d’Amazon, pour un Il Conto qui le garde : la facture du vendeur (un PDF) quand la commande en a une, sinon le récapitulatif imprimable de la commande, enregistré sans ses scripts, formulaires, liens ni images distantes. Il contient votre nom et votre adresse tels qu’Amazon les imprime, et Il Conto ne le montre qu’à qui voit le reçu. Au plus 30 commandes par exécution, les plus récentes d’abord, chacune récupérée une seule fois.",
+            "it": "Ogni ordine arriva con il documento di Amazon, per un Il Conto che lo conserva: la fattura del venditore (un PDF) quando l’ordine ne ha una, altrimenti il riepilogo stampabile dell’ordine, salvato senza script, moduli, link né immagini remote. Contiene il tuo nome e il tuo indirizzo come li stampa Amazon, e Il Conto lo mostra solo a chi vede la ricevuta. Al massimo 30 ordini per esecuzione, i più recenti per primi, ciascuno scaricato una sola volta.",
+            "de": "Jede Bestellung kommt mit Amazons eigenem Dokument, für ein Il Conto, das es aufbewahrt: die Rechnung des Verkäufers (ein PDF), wenn die Bestellung eine hat, sonst Amazons druckbare Bestellübersicht, gespeichert ohne ihre Skripte, Formulare, Links und entfernten Bilder. Das Dokument enthält deinen Namen und deine Adresse, wie Amazon sie druckt, und Il Conto zeigt es nur denen, die den Beleg sehen. Höchstens 30 Bestellungen pro Lauf, die neuesten zuerst, jede nur einmal abgerufen.",
+            "es": "Cada pedido llega con el documento de Amazon, para un Il Conto que lo guarda: la factura del vendedor (un PDF) cuando el pedido tiene una, si no el resumen imprimible del pedido, guardado sin sus scripts, formularios, enlaces ni imágenes remotas. Contiene tu nombre y tu dirección tal como los imprime Amazon, e Il Conto solo lo muestra a quien ve el recibo. Como mucho 30 pedidos por ejecución, los más recientes primero, cada uno descargado una sola vez.",
+            "pt": "Cada pedido chega com o documento da própria Amazon, para um Il Conto que o guarda: a nota fiscal do vendedor (um PDF) quando o pedido tem uma, senão o resumo imprimível do pedido, salvo sem seus scripts, formulários, links e imagens remotas. Ele traz seu nome e endereço como a Amazon os imprime, e o Il Conto só o mostra a quem vê o recibo. No máximo 30 pedidos por execução, os mais recentes primeiro, cada um baixado uma só vez."
+          }
+        },
         {
           "version": "1.6.2",
           "summary": {
@@ -859,6 +903,17 @@
       },
       "changes": [
         {
+          "version": "1.7.0",
+          "summary": {
+            "en": "Each order comes with Amazon’s own document, for an Il Conto that keeps it: the seller’s invoice (a PDF) when the order has one, else Amazon’s printable order summary, saved without its scripts, forms, links and remote pictures. It holds your name and address as Amazon prints them, and Il Conto shows it only to who sees the receipt. At most 30 orders a run, the newest first, each fetched once.",
+            "fr": "Chaque commande arrive avec le document d’Amazon, pour un Il Conto qui le garde : la facture du vendeur (un PDF) quand la commande en a une, sinon le récapitulatif imprimable de la commande, enregistré sans ses scripts, formulaires, liens ni images distantes. Il contient votre nom et votre adresse tels qu’Amazon les imprime, et Il Conto ne le montre qu’à qui voit le reçu. Au plus 30 commandes par exécution, les plus récentes d’abord, chacune récupérée une seule fois.",
+            "it": "Ogni ordine arriva con il documento di Amazon, per un Il Conto che lo conserva: la fattura del venditore (un PDF) quando l’ordine ne ha una, altrimenti il riepilogo stampabile dell’ordine, salvato senza script, moduli, link né immagini remote. Contiene il tuo nome e il tuo indirizzo come li stampa Amazon, e Il Conto lo mostra solo a chi vede la ricevuta. Al massimo 30 ordini per esecuzione, i più recenti per primi, ciascuno scaricato una sola volta.",
+            "de": "Jede Bestellung kommt mit Amazons eigenem Dokument, für ein Il Conto, das es aufbewahrt: die Rechnung des Verkäufers (ein PDF), wenn die Bestellung eine hat, sonst Amazons druckbare Bestellübersicht, gespeichert ohne ihre Skripte, Formulare, Links und entfernten Bilder. Das Dokument enthält deinen Namen und deine Adresse, wie Amazon sie druckt, und Il Conto zeigt es nur denen, die den Beleg sehen. Höchstens 30 Bestellungen pro Lauf, die neuesten zuerst, jede nur einmal abgerufen.",
+            "es": "Cada pedido llega con el documento de Amazon, para un Il Conto que lo guarda: la factura del vendedor (un PDF) cuando el pedido tiene una, si no el resumen imprimible del pedido, guardado sin sus scripts, formularios, enlaces ni imágenes remotas. Contiene tu nombre y tu dirección tal como los imprime Amazon, e Il Conto solo lo muestra a quien ve el recibo. Como mucho 30 pedidos por ejecución, los más recientes primero, cada uno descargado una sola vez.",
+            "pt": "Cada pedido chega com o documento da própria Amazon, para um Il Conto que o guarda: a nota fiscal do vendedor (um PDF) quando o pedido tem uma, senão o resumo imprimível do pedido, salvo sem seus scripts, formulários, links e imagens remotas. Ele traz seu nome e endereço como a Amazon os imprime, e o Il Conto só o mostra a quem vê o recibo. No máximo 30 pedidos por execução, os mais recentes primeiro, cada um baixado uma só vez."
+          }
+        },
+        {
           "version": "1.6.2",
           "summary": {
             "en": "Digital and subscription orders (their number starts with a letter, such as Prime membership) come in from Your Payments: each charge a receipt with Amazon’s label for it, and each refund a refund receipt, where before they were left out. A card Amazon names by its holder rather than its brand is sent by its last four digits only, never the name. Alert boxes are counted once each in the log.",
@@ -1047,6 +1102,17 @@
         "pt": "Os pedidos da Amazon.it como recibos, item por item, com cada produto."
       },
       "changes": [
+        {
+          "version": "1.7.0",
+          "summary": {
+            "en": "Each order comes with Amazon’s own document, for an Il Conto that keeps it: the seller’s invoice (a PDF) when the order has one, else Amazon’s printable order summary, saved without its scripts, forms, links and remote pictures. It holds your name and address as Amazon prints them, and Il Conto shows it only to who sees the receipt. At most 30 orders a run, the newest first, each fetched once.",
+            "fr": "Chaque commande arrive avec le document d’Amazon, pour un Il Conto qui le garde : la facture du vendeur (un PDF) quand la commande en a une, sinon le récapitulatif imprimable de la commande, enregistré sans ses scripts, formulaires, liens ni images distantes. Il contient votre nom et votre adresse tels qu’Amazon les imprime, et Il Conto ne le montre qu’à qui voit le reçu. Au plus 30 commandes par exécution, les plus récentes d’abord, chacune récupérée une seule fois.",
+            "it": "Ogni ordine arriva con il documento di Amazon, per un Il Conto che lo conserva: la fattura del venditore (un PDF) quando l’ordine ne ha una, altrimenti il riepilogo stampabile dell’ordine, salvato senza script, moduli, link né immagini remote. Contiene il tuo nome e il tuo indirizzo come li stampa Amazon, e Il Conto lo mostra solo a chi vede la ricevuta. Al massimo 30 ordini per esecuzione, i più recenti per primi, ciascuno scaricato una sola volta.",
+            "de": "Jede Bestellung kommt mit Amazons eigenem Dokument, für ein Il Conto, das es aufbewahrt: die Rechnung des Verkäufers (ein PDF), wenn die Bestellung eine hat, sonst Amazons druckbare Bestellübersicht, gespeichert ohne ihre Skripte, Formulare, Links und entfernten Bilder. Das Dokument enthält deinen Namen und deine Adresse, wie Amazon sie druckt, und Il Conto zeigt es nur denen, die den Beleg sehen. Höchstens 30 Bestellungen pro Lauf, die neuesten zuerst, jede nur einmal abgerufen.",
+            "es": "Cada pedido llega con el documento de Amazon, para un Il Conto que lo guarda: la factura del vendedor (un PDF) cuando el pedido tiene una, si no el resumen imprimible del pedido, guardado sin sus scripts, formularios, enlaces ni imágenes remotas. Contiene tu nombre y tu dirección tal como los imprime Amazon, e Il Conto solo lo muestra a quien ve el recibo. Como mucho 30 pedidos por ejecución, los más recientes primero, cada uno descargado una sola vez.",
+            "pt": "Cada pedido chega com o documento da própria Amazon, para um Il Conto que o guarda: a nota fiscal do vendedor (um PDF) quando o pedido tem uma, senão o resumo imprimível do pedido, salvo sem seus scripts, formulários, links e imagens remotas. Ele traz seu nome e endereço como a Amazon os imprime, e o Il Conto só o mostra a quem vê o recibo. No máximo 30 pedidos por execução, os mais recentes primeiro, cada um baixado uma só vez."
+          }
+        },
         {
           "version": "1.6.2",
           "summary": {
