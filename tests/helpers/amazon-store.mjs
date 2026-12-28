@@ -126,7 +126,7 @@ export function storeSuite(a, want) {
     assert.deepEqual(a.manifest.hosts, [{ host: `www.${domain}`, purpose: "Your orders: the list of each year, opened in the run's tab, each order's details, invoice menu, printable summary and seller's invoice; Your Payments: each order's charges" }]);
     // Your Payments' next page is the page's own form, a POST that only reads.
     assert.deepEqual([a.manifest.capabilities, a.raw.writes, a.manifest.outputs], [{ navigate: true }, [{ method: 'POST', url: `${origin}/cpe/yourpayments/transactions` }], ['receipts']]);
-    assert.equal(a.manifest.version, '1.7.0');
+    assert.equal(a.manifest.version, '1.7.1');
     // Amazon's own file hosts, off the store's domain, which its pages (the sign-in
     // page's among them) draw with, and the sign-in page's encryption script.
     const files = ['scripts', 'styles', 'fonts'];
@@ -628,7 +628,8 @@ export function pathsSuite(copy, ca) {
   /** A run's `ctx.extension` as the realm gives it to a run whose Il Conto lists `takes`, recording what it keeps. */
   const realm = (takes = [STORE], kept = undefined) => {
     const seen = [];
-    return { seen, extension: { takes, kept, keep: async (value) => { seen.push(JSON.parse(JSON.stringify(value))); } } };
+    const stayed = [];
+    return { seen, stayed, extension: { takes, kept, keep: async (value) => { seen.push(JSON.parse(JSON.stringify(value))); }, stay: (url) => { stayed.push(url); } } };
   };
   const later = (report) => report.requests.filter((r) => /\/(invoice\/popover|order-details\/printable|documents\/download)/.test(r.url) || r.url.startsWith('https://invoices.')).map((r) => r.url.replace('https://www.amazon.ca', ''));
   const docOf = (report, n) => report.outputs.receipts.find((r) => r.id === `amazon_111_000000${n}_000000${n}`).document;
@@ -676,7 +677,7 @@ export function pathsSuite(copy, ca) {
     for (const said of [
       "Amazon.ca: 4 orders have the store's own document: 1 the seller's invoice (a PDF), 3 Amazon's printable order summary (saved without its scripts, forms, links, remote pictures and style sheets)",
       "Amazon.ca: 1 orders have several seller's invoices: their printable order summary, the whole order's, sent instead",
-      "Amazon.ca: a seller's invoice was on invoices.seller.example, which this adapter may not reach: its order's printable summary sent instead",
+      "Amazon.ca: a seller's invoice was on or led to invoices.seller.example, which this adapter may not reach: its order's printable summary sent instead",
     ]) assert.ok(report.logs.includes(said), report.logs.join('\n'));
     // Kept: the orders sent with theirs, the newest first.
     assert.deepEqual(seen, [{ v: 1, documents: '11100000010000001 11100000020000002 11100000030000003 11100000050000005' }]);
@@ -692,7 +693,7 @@ export function pathsSuite(copy, ca) {
     const unread = await go({ extension: realm([STORE], { v: 2, documents: '11100000010000001' }).extension });
     assert.equal(unread.outputs.receipts.filter((r) => r.document).length, 4);
     // Without a keep (a runner that keeps nothing): the same documents, nothing kept.
-    const unkept = await go({ extension: { takes: [STORE] } });
+    const unkept = await go({ extension: { takes: [STORE], stay: () => {} } });
     assert.deepEqual(unkept.outputs.receipts, report.outputs.receipts);
   });
 
@@ -721,33 +722,34 @@ export function pathsSuite(copy, ca) {
     assert.match(saved, /<table border="1">/);
   });
 
-  test(`${name}'s code: a run that ended while it fetched a seller's invoice (the guard stopping a redirect to an undeclared host fails it) leaves that said in what it caches: this version's next runs send the printable summaries instead`, async () => {
-    const cached = [];
-    const extension = { takes: [STORE], cache: async (value) => { cached.push(JSON.parse(JSON.stringify(value))); } };
-    const failed = await go({ extension, answer: (request) => {
-      if (request.url === PDF) throw new TypeError('network: invoices.example is blocked');
+  test(`${name}'s code: a seller's invoice redirected off the hosts this adapter may reach (the guard blocks the hop, ctx.extension.stay) fails only its fetch: its host said, never its path, the printable summary sent instead, the run complete`, async () => {
+    const { stayed, extension } = realm();
+    const REDIRECTED = "redirected to invoices.elsewhere.example, a host the adapter doesn't declare";
+    const report = await go({ extension, answer: (request) => {
+      if (request.url !== PDF) return undefined;
+      // Asked to stay before it was fetched, as the runner's ctx.extension.stay is.
+      assert.deepEqual(stayed, [PDF]);
+      throw Object.assign(new Error(REDIRECTED), { code: 'redirected_away', host: 'invoices.elsewhere.example' });
+    } });
+    assert.equal(report.result.outcome, 'complete');
+    assert.deepEqual(stayed, [PDF], 'only the seller\'s invoice stays');
+    const one = docOf(report, 1);
+    assert.deepEqual([one.media_type, one.file_name], ['text/html', 'amazon_111_0000001_0000001_order_summary.html']);
+    assert.ok(later(report).includes(PRINTABLE(1).replace('https://www.amazon.ca', '')));
+    assert.ok(report.logs.includes("Amazon.ca: a seller's invoice was on or led to invoices.elsewhere.example, invoices.seller.example, which this adapter may not reach: its order's printable summary sent instead"), report.logs.join('\n'));
+    assert.equal(report.logs.some((l) => /SYNTHETIC-0001|documents\/download|\.pdf/.test(l)), false, 'the host only, never the path');
+    assert.ok(report.logs.includes("Amazon.ca: 4 orders have the store's own document: 0 the seller's invoice (a PDF), 4 Amazon's printable order summary (saved without its scripts, forms, links, remote pictures and style sheets)"), report.logs.join('\n'));
+    // Another failure of its fetch is the run's, as any fetch's.
+    const failed = await go({ extension: realm().extension, answer: (request) => {
+      if (request.url === PDF) throw Object.assign(new Error('the request was blocked'), { code: 'request_blocked' });
       return undefined;
     } });
     assert.equal(failed.result.outcome, 'failed');
-    assert.deepEqual(cached, [{ v: 1, invoices: 'trying', version: '1.7.0' }]);
-    const marks = [];
-    const next = await go({ extension: { takes: [STORE], cached: cached.at(-1), cache: async (value) => { marks.push(value); } } });
-    assert.equal(next.result.outcome, 'complete');
-    assert.equal(next.requests.some((r) => r.url === PDF), false);
-    assert.equal(docOf(next, 1).media_type, 'text/html');
-    assert.deepEqual(marks, []);
-    assert.ok(next.logs.includes("Amazon.ca: an earlier run ended while it fetched a seller's invoice (a redirect to a host this adapter may not reach, maybe): 1 orders' printable summary sent instead, until the next version of this adapter"), next.logs.join('\n'));
-    // Another version, or a fetch that answered: tried again, said before and after.
-    for (const earlier of [{ v: 1, invoices: 'trying', version: '1.6.9' }, { v: 1, invoices: 'fetched', version: '1.7.0' }, { v: 2 }]) {
-      const said = [];
-      const again = await go({ extension: { takes: [STORE], cached: earlier, cache: async (value) => { said.push(value.invoices); } } });
-      assert.equal(docOf(again, 1).media_type, 'application/pdf', JSON.stringify(earlier));
-      assert.deepEqual(said, ['trying', 'fetched']);
-    }
   });
 
   test(`${name}'s code: a server without receipts.store_document (an older Il Conto, a run for files, Il Conto's harness): no document fetched or sent, nothing kept`, async () => {
-    for (const extension of [undefined, realm([]).extension, realm(['receipts.line_seller']).extension, { takes: 'receipts.store_document' }]) {
+    // A runner without ctx.extension.stay too: no seller's invoice could be fetched safely.
+    for (const extension of [undefined, realm([]).extension, realm(['receipts.line_seller']).extension, { takes: 'receipts.store_document' }, { takes: [STORE] }]) {
       const report = await go(extension === undefined ? {} : { extension });
       assert.deepEqual(expectedOf(report), ca.expected);
       assert.deepEqual(later(report), []);

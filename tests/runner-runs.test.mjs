@@ -80,6 +80,7 @@ function fakes(over = {}) {
           // As the guard's: each without its tab, time and URL, `own` where `isOwn` says.
           blocked: (isOwn = () => false) => blocked.map(({ tabId: _tab, ms: _ms, url, ...b }) => (isOwn(b.method, url) ? { ...b, own: true } : b)),
           blockedFor: (tabId, since, method, url) => blocked.some((b) => b.tabId === tabId && b.ms >= since && b.method === method && b.url === url),
+          blockedHost: (tabId, since, method, url) => blocked.find((b) => b.tabId === tabId && b.ms >= since && b.method === method && b.url === url)?.host ?? null,
           // As the guard's (ADR-1002 decision 29): the files under bank.example came, the rest of the page's timing is blocked.
           ownDomains: ['bank.example'],
           split: split('bank.example'),
@@ -950,6 +951,36 @@ test("the adapter's own request the guard blocked fails the run; one that failed
   assert.match(replies()[2].error.message, /blocked the request to bank\.example, or where it was redirected/);
   await say({ id: 0, op: 'done', result: { outcome: 'complete', refusals: [] } });
   assert.equal((await report).result.reason, 'request_blocked');
+});
+
+test("a GET the adapter asked to stay on its hosts, redirected off them, fails only itself (ctx.extension.stay)", async () => {
+  const world = fakes({ sendAgent: async (tabId, m) => (m.ilcontoAgent === 'fetch' ? { ok: false, error: { code: 'network', message: "the page's fetch() failed" } } : { ok: true, value: null }) });
+  const { say, report, replies } = await started(world, { adapter: { kind: 'bundled', id: 'test.bank' } });
+  const hop = (url, host) => {
+    world.env.onSleep = () => world.env.blocked.push({ host, method: 'GET', at: 't', tabId: OWN, ms: 1000, url });
+  };
+  // Redirected to a host the manifest doesn't declare: named, the path and query never.
+  hop('https://bank.example/invoice.pdf?id=7', 'invoices.elsewhere.example');
+  await say({ id: 1, op: 'fetch', request: { method: 'GET', url: 'https://bank.example/invoice.pdf?id=7', headers: {}, body: null, stay: true } });
+  assert.deepEqual(replies()[0].error, { code: 'redirected_away', message: "redirected to invoices.elsewhere.example, a host the adapter doesn't declare", host: 'invoices.elsewhere.example' });
+  // Without stay, the same is the run's failure; so is a request blocked on its own host, and a write.
+  hop('https://bank.example/other.pdf', 'invoices.elsewhere.example');
+  await say({ id: 2, op: 'fetch', request: { method: 'GET', url: 'https://bank.example/other.pdf', headers: {}, body: null } });
+  assert.equal(replies()[1].error.code, 'request_blocked');
+  hop('https://bank.example/own.pdf', 'bank.example');
+  await say({ id: 3, op: 'fetch', request: { method: 'GET', url: 'https://bank.example/own.pdf', headers: {}, body: null, stay: true } });
+  assert.equal(replies()[2].error.code, 'request_blocked');
+  await say({ id: 0, op: 'done', result: { outcome: 'complete', refusals: [] } });
+  assert.equal((await report).result.reason, 'request_blocked');
+
+  // Alone, a stayed redirect leaves the run complete.
+  const alone = fakes({ sendAgent: async (tabId, m) => (m.ilcontoAgent === 'fetch' ? { ok: false, error: { code: 'network', message: "the page's fetch() failed" } } : { ok: true, value: null }) });
+  const second = await started(alone, { adapter: { kind: 'bundled', id: 'test.bank' } });
+  alone.env.onSleep = () => alone.env.blocked.push({ host: 'elsewhere.example', method: 'GET', at: 't', tabId: OWN, ms: 1000, url: 'https://bank.example/i.pdf' });
+  await second.say({ id: 1, op: 'fetch', request: { method: 'GET', url: 'https://bank.example/i.pdf', headers: {}, body: null, stay: true } });
+  assert.equal(second.replies()[0].error.code, 'redirected_away');
+  await second.say({ id: 0, op: 'done', result: { outcome: 'complete', refusals: [] } });
+  assert.equal((await second.report).result.outcome, 'complete');
 });
 
 test('tabs opened from the run\'s tab close with it; others are left alone', async () => {

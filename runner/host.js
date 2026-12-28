@@ -49,10 +49,12 @@
 
   /** A failure the background answered: its code and what it says. */
   class RunnerRefused extends Error {
-    constructor(code, message) {
+    constructor(code, message, host) {
       super(message);
       this.name = 'RunnerRefused';
       this.code = code;
+      // Where a request the adapter asked to stay was redirected (`redirected_away`).
+      if (typeof host === 'string') this.host = host;
     }
   }
 
@@ -77,7 +79,8 @@
     const host = {
       network: {
         async fetch(asked) {
-          const answer = await ask('fetch', { request: request(asked) });
+          // `stay`: a redirect off the adapter's hosts fails only this request (ctx.extension.stay).
+          const answer = await ask('fetch', { request: asked.stay === true ? { ...request(asked), stay: true } : request(asked) });
           return { status: answer.status, url: answer.url, headers: answer.headers, body: fromBase64(answer.body) };
         },
         captured: (name, hosts, path) => ask('captured', path === undefined ? { name, hosts: [...hosts] } : { name, hosts: [...hosts], path }),
@@ -141,7 +144,7 @@
         if (asked === undefined) return;
         pending.delete(message.id);
         if (message.ok) asked.resolve(message.value);
-        else asked.reject(new RunnerRefused(message.error.code, message.error.message));
+        else asked.reject(new RunnerRefused(message.error.code, message.error.message, message.error.host));
       },
     };
   }

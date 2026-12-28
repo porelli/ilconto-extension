@@ -691,6 +691,11 @@
         listeners.push([api.webRequest.onHeadersReceived, onSecurity]);
       }
     }
+    function blockedHost(tabId, since, method, url) {
+      const found = records.find((r) => r.tabId === tabId && Date.parse(r.at) >= since
+        && r.method === String(method).toUpperCase() && r.url === bare(url));
+      return found === undefined ? null : found.host;
+    }
     return {
       covered,
       hosts: hostNames(manifest),
@@ -746,8 +751,12 @@
        * was redirected to, was blocked at or after `since` (ms): another
        * request blocked meanwhile (the page's tracker) doesn't count.
        */
-      blockedFor: (tabId, since, method, url) => records.some((r) => r.tabId === tabId && Date.parse(r.at) >= since
-        && r.method === String(method).toUpperCase() && r.url === bare(url)),
+      blockedFor: (tabId, since, method, url) => blockedHost(tabId, since, method, url) !== null,
+      /**
+       * The host where `blockedFor`'s request was blocked: its own, or that
+       * of the hop it was redirected to; null when it wasn't.
+       */
+      blockedHost,
       /**
        * The hosts the site sent the run's tab to that the guard kept it
        * from (a navigation of its top frame it blocked: Firefox keeps the

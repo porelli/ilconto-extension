@@ -19,7 +19,10 @@
 // site's own answers (JSON, at most KEPT_CHARS too), kept as the run ends
 // whatever becomes of its export (2026-12-27); `takes`, for a run whose data
 // goes to Il Conto, the capabilities its Il Conto lists that an adapter
-// reads more for (`receipts.store_document`, frozen; undefined otherwise).
+// reads more for (`receipts.store_document`, frozen; undefined otherwise);
+// `stay(url)`, for the adapter's next GET of `url`: redirected to a host its
+// manifest doesn't declare, the hop is blocked as any is, but the request
+// fails alone (coded `redirected_away`, with `host`), not the run (2026-12-28).
 // A local adapter's code, in the tab, has none of it.
 (function (root, factory) {
   const api = factory();
@@ -39,7 +42,7 @@
    * options') frozen, and `keep` and `cache` through `host`, of JSON that
    * holds no token the adapter read (`holds`).
    */
-  function extensionOf(root, host, kept, holds, cached, takes) {
+  function extensionOf(root, host, kept, holds, cached, takes, staying = new Set()) {
     const timer = root.setTimeout.bind(root);
     const freeze = (value) => {
       if (value !== null && typeof value === 'object') {
@@ -57,6 +60,9 @@
       cached: frozen(cached),
       cache: (value) => send('cache', value),
       takes: frozen(takes),
+      stay: (url) => {
+        staying.add(new URL(String(url)).href);
+      },
     });
 
     /** `value` as JSON, frozen; undefined when none. */
@@ -167,7 +173,7 @@
    * refusal, and the run's result amended (`amend`). Without `manifest`, a
    * refresh's token is the runtime's alone, and its words stay as they were.
    */
-  function fieldNames(runtime, host, manifest) {
+  function fieldNames(runtime, host, manifest, staying = new Set()) {
     const secrets = new runtime.Secrets();
     const named = new Map();
     const rules = manifest === undefined ? [] : runtime.writeRules(manifest);
@@ -212,7 +218,9 @@
       network: {
         ...host.network,
         async fetch(request) {
-          const response = await host.network.fetch(request);
+          // A GET `ctx.extension.stay` named: once.
+          const stay = String(request.method).toUpperCase() === 'GET' && staying.delete(request.url);
+          const response = await host.network.fetch(stay ? { ...request, stay: true } : request);
           if (refresh(request) && response.status >= 200 && response.status < 300) secrets.addRead(new TextDecoder().decode(response.body), true);
           return response;
         },
@@ -283,11 +291,12 @@
       return hosts.failedRun(error.message);
     }
     const runOptions = options.since === undefined ? {} : { since: options.since };
-    const names = fieldNames(runtime, host, checked);
+    const staying = new Set();
+    const names = fieldNames(runtime, host, checked, staying);
     if (message.relay === true) return names.amend(await runtime.runAdapter(checked, names.wrap(relayed.run), names.host, runOptions));
     if (!FILE.test(String(file))) return hosts.failedRun(`${String(file)} isn't an adapter file of the extension`);
     // Made before the adapter's file loads: its timer is the realm's own.
-    const extension = extensionOf(root, host, options.kept, names.holds, options.cached, options.takes);
+    const extension = extensionOf(root, host, options.kept, names.holds, options.cached, options.takes, staying);
     const withExtension = (fn) => (ctx) => fn({ ...ctx, extension });
     const wrapped = [];
     root.__ilcontoAdapterFile = (fn) => {

@@ -1,7 +1,7 @@
 # ADR-1003: The extension's adapters, ported
 
 - Status: Proposed
-- Date: 2026-11-24; amended 2026-11-25 (the pin moved to Il Conto's ADR-1009, "The ports finished" below, then to Il Conto's `main` at `5b3154a28`) 2026-11-26 (Fidelity's tranches per grant, "Fidelity's tranches are per grant" below), 2026-11-27 (CTFS's statements read again, "CTFS's statements read as code" below) and 2026-11-29 (Fidelity's core fund is the cash, "Fidelity's core money-market fund is the cash" below; Wealthsimple's sources, X-3c decision 4) and 2026-12-02 (CTFS's profile call stays refused, "CTFS's profile call stays refused" below; then CTFS reads its cards from session storage and the call is gone, "CTFS reads its cards from session storage" below; then CTFS takes its csrftoken from its cookie, "CTFS takes its csrftoken from its cookie" below, which supersedes 1.2.0's capture) and 2026-12-27 (Loblaw reads its products' barcodes, "Loblaw's barcodes" near the end, amended for 1.0.14; Amazon sends each order's own document, "Amazon's own documents" at the end)
+- Date: 2026-11-24; amended 2026-11-25 (the pin moved to Il Conto's ADR-1009, "The ports finished" below, then to Il Conto's `main` at `5b3154a28`) 2026-11-26 (Fidelity's tranches per grant, "Fidelity's tranches are per grant" below), 2026-11-27 (CTFS's statements read again, "CTFS's statements read as code" below) and 2026-11-29 (Fidelity's core fund is the cash, "Fidelity's core money-market fund is the cash" below; Wealthsimple's sources, X-3c decision 4) and 2026-12-02 (CTFS's profile call stays refused, "CTFS's profile call stays refused" below; then CTFS reads its cards from session storage and the call is gone, "CTFS reads its cards from session storage" below; then CTFS takes its csrftoken from its cookie, "CTFS takes its csrftoken from its cookie" below, which supersedes 1.2.0's capture) and 2026-12-27 (Loblaw reads its products' barcodes, "Loblaw's barcodes" near the end, amended for 1.0.14; Amazon sends each order's own document, "Amazon's own documents" at the end) and 2026-12-28 (Amazon 1.7.1: a seller's invoice redirected off Amazon fails only its fetch, same section)
 - Builds on ADR-1002 (the runner in the extension) and Il Conto's ADR-0987 (the adapter package, manifest and runtime); stream X-3 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md` (three streams: X-3a, X-3b, X-3c; calls 7, 13 and 14), design Decisions 1, 2 and 7
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 - One record, one part per stream, each as the stream decided it: X-3a (Tangerine, TD EasyWeb, TD WebBroker, BMO, and since 2026-11-25 CTFS, in the extension only until 2026-12-02), X-3b (ubank, ING Australia, CommBank, Vanguard Australia, AustralianSuper, Canada Life), X-3c (Wealthsimple, and since 2026-11-25 Morgan Stanley at Work and Fidelity NetBenefits). The parts below are kept as each stream wrote them; "The ports finished" says what the new pin closed and what is still open
@@ -1210,10 +1210,18 @@ the designer's call.
   shapes are the operator's report; which host serves a seller's invoice isn't known. The
   adapter fetches it only from the store's own host (`www.amazon.<tld>`, declared); if
   Amazon serves it elsewhere, or redirects there, the log names that host, and declaring it
-  is a manifest change the person approves on update. A redirect to an undeclared host is
-  blocked by the guard, which fails the run (ADR-1002), so the adapter says before each
-  seller's invoice that it fetches one, and after (`ctx.extension.cache`, which the
-  extension keeps however the run ended): a run that ended in between leaves it said, and
-  the same version's later runs send the printable summaries instead, saying why, so one
-  such redirect costs one run, not every run. The operator's first live run with a seller's
-  invoice settles which host it is.
+  is a manifest change the person approves on update. The operator's first live run with a
+  seller's invoice settles which host it is.
+- **A redirect off Amazon fails only its fetch** (amended 2026-12-28, 1.7.1, at the
+  coordinator's request before release: in 1.7.0 the guard's block of such a redirect failed
+  the person's whole run once, the adapter then sending this version's summaries instead, and
+  with the live site unseen that first failed run was the likely case). Each seller's invoice
+  is now fetched after `ctx.extension.stay(url)` (ADR-1002 decision 41 as amended that day):
+  the guard still blocks a hop to a host the manifest doesn't declare, as it blocks any, but
+  the runner then fails only that request (`redirected_away`, with the hop's host), the
+  adapter names that host in its log ("a seller's invoice was on or led to ..."), never the
+  URL's path or query, and sends the order's printable summary instead; the run goes on.
+  Without `stay` (an older extension) no document is fetched. The pinned runtime's
+  `ctx.fetch` has no `redirect` option, and a page's `redirect: 'manual'` reports no target,
+  so the guard's own record of the blocked hop is what names the host. 1.7.0's mark in
+  `ctx.extension.cache` is gone with it: 1.7.1 caches nothing.

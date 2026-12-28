@@ -189,6 +189,34 @@ test("what the run's Il Conto takes that an adapter reads more for (ctx.extensio
   assert.deepEqual(await logs({}), ['none']);
 });
 
+test("a GET the adapter asks to stay on its hosts (ctx.extension.stay, 2026-12-28): the next fetch of its URL only, a redirect off them failing it alone", async () => {
+  const source = `defineAdapter(async (ctx) => {
+    ctx.extension.stay('https://bank.example/i.pdf?n=1');
+    try { await ctx.fetch('https://bank.example/i.pdf?n=1'); } catch (error) { ctx.log([error.code, error.host].join(' ')); }
+    await ctx.fetch('https://bank.example/i.pdf?n=1');
+    try { ctx.extension.stay('not a url'); } catch (error) { ctx.log(error.name); }
+  });`;
+  const { host, told } = fakeHost();
+  const asked = [];
+  host.network.fetch = async (request) => {
+    asked.push(request.stay === true);
+    if (request.stay === true) throw new hosts.RunnerRefused('redirected_away', "redirected to x.example, a host the adapter doesn't declare", 'x.example');
+    return { status: 200, url: request.url, headers: {}, body: new Uint8Array() };
+  };
+  const result = await realm.start(globalThis, { manifest: MANIFEST, file: file('stay', source) }, host);
+  assert.equal(result.outcome, 'complete', JSON.stringify(result));
+  assert.deepEqual(plain(told.filter((t) => t[0] === 'log').map((t) => t[1])), ['redirected_away x.example', 'TypeError']);
+  // Once only.
+  assert.deepEqual(asked, [true, false]);
+  // The Host sends it, and takes the host back.
+  const posted = [];
+  const made = hosts.createHost((m) => posted.push(m));
+  const sent = made.host.network.fetch({ method: 'GET', url: 'https://bank.example/i.pdf', headers: {}, stay: true });
+  assert.equal(posted[0].request.stay, true);
+  made.answer({ id: 1, ok: false, error: { code: 'redirected_away', message: 'm', host: 'x.example' } });
+  await assert.rejects(sent, (e) => e.code === 'redirected_away' && e.host === 'x.example');
+});
+
 test("a local adapter's run: the realm holds ctx and answers the world's calls", async () => {
   const posted = [];
   const relayed = realm.relay((m) => posted.push(m), hosts.toBase64);

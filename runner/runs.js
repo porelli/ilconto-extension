@@ -414,7 +414,10 @@
      * The agent's request for the adapter: one the guard blocked (it, or a
      * hop it was redirected to) fails the run; one that failed otherwise is
      * the page's fetch() failing, a CORS refusal or the network, and says so
-     * (ADR-1002, amendment of 2026-11-27).
+     * (ADR-1002, amendment of 2026-11-27). A GET the adapter asked to `stay`
+     * on its hosts (`ctx.extension.stay`, decision 41) that was redirected to
+     * a host the manifest doesn't declare, its hop blocked as any is, fails
+     * only itself: `redirected_away`, naming that host (2026-12-28).
      */
     async function guarded(run, op, request) {
       const since = env.ms();
@@ -431,6 +434,11 @@
           }
           await env.sleep(50);
           waited += 50;
+        }
+        const hop = run.guard.blockedHost(run.tabId, since, request.method, request.url);
+        if (request.stay === true && String(request.method).toUpperCase() === 'GET'
+          && hop !== new URL(request.url).hostname && !runtime.hostAllowed(run.manifest.hosts, hop)) {
+          throw Object.assign(new Error(`redirected to ${hop}, a host the adapter doesn't declare`), { code: 'redirected_away', host: hop });
         }
         throw new Refusal('request_blocked', I18n.coded('error_request_blocked', { host: new URL(request.url).hostname }));
       }
@@ -814,7 +822,7 @@
         reply = { id: message.id, ok: true, value: await op(run, message) };
       } catch (error) {
         if (error instanceof Refusal && run.refusal === null) run.refusal = kept(error);
-        reply = { id: message.id, ok: false, error: { code: error.code || 'failed', message: error.message } };
+        reply = { id: message.id, ok: false, error: { code: error.code || 'failed', message: error.message, ...(typeof error.host === 'string' ? { host: error.host } : {}) } };
       }
       if (!run.ended) run.port.postMessage(JSON.stringify(reply));
     }

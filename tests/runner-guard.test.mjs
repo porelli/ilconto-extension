@@ -1075,6 +1075,9 @@ test('a write the manifest knows the page sends is kept with its entry; a reques
   ]);
   assert.equal(g.blockedFor(3, 0, 'GET', 'https://bank.example/api/next'), true);
   assert.equal(g.blockedFor(3, 0, 'GET', 'https://elsewhere.example/landing'), false, 'by the request it started as');
+  assert.equal(g.blockedHost(3, 0, 'GET', 'https://bank.example/api/next'), 'elsewhere.example', 'where its hop was blocked');
+  assert.equal(g.blockedHost(3, 0, 'GET', 'https://tracker.example/rb_1'), 'tracker.example', 'a request blocked itself: its own host');
+  assert.equal(g.blockedHost(3, 0, 'GET', 'https://elsewhere.example/landing'), null);
   await g.remove();
   assert.equal(api.webRequest.onBeforeRedirect.listeners.length, 0);
 });

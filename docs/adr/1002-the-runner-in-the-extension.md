@@ -1061,6 +1061,17 @@ no timer and no state: the coordinator's call, the extension adds them until it 
      them). Asked by Export all before the run, as the guard holds the extension's own
      requests during it. An adapter reads nothing for a field its Il Conto would drop, and
      the export still drops such a field for a server that doesn't list it.
+   - `stay(url)` (amended 2026-12-28, for Amazon 1.7.1, ADR-1003 "Amazon's own documents"):
+     the adapter's next GET of `url` through `ctx.fetch` (once, by its URL as the runtime
+     writes it) is sent with `stay`. When the guard blocks it at a hop it was redirected to,
+     on a host other than its own that the manifest doesn't declare, that request alone fails,
+     coded `redirected_away` with the hop's `host` (never its path or query), and the run goes
+     on; any other block of it, and every request without `stay`, still fails the run
+     (`request_blocked`). The guard and its rules are unchanged: the hop is blocked, recorded
+     and listed in the run's network report as before (`blockedHost` says where). The pinned
+     runtime's `ctx.fetch` takes no `redirect` option, and a page's `redirect: 'manual'`
+     would say nothing of the target (an opaque redirect), so the guard's own record is the
+     one that knows the host.
    A local adapter's code (in the tab) has none of it; Il Conto's harness and apps have none
    either, so an adapter uses it only when present and says what it does without. When Il
    Conto's runtime gives these, the adapters move to its API and this goes.

@@ -92,9 +92,11 @@
 // orders a run, the newest first, after the product pages; one that's busy or
 // asks for the robot check stops them, the receipts kept. The orders sent
 // with their document are kept (`ctx.extension.keep`, once Il Conto took the
-// run), so a later run never fetches it again; a run that ended while it
-// fetched a seller's invoice says so in what it caches (`ctx.extension.cache`),
-// and this version's later runs send the printable summaries instead. An order number (`111-2345678-9012345`) is
+// run), so a later run never fetches it again. A seller's invoice is fetched
+// with `ctx.extension.stay` (1.7.1): redirected to a host the manifest doesn't
+// declare, the guard blocks it as any, but only that fetch fails, its host
+// named (never its path or query) and the order's printable summary sent
+// instead; the run goes on. An order number (`111-2345678-9012345`) is
 // 17 digits in dash-separated groups, which Il Conto's check for card
 // numbers would take for one about once in ten: the receipt's id writes it
 // with underscores, its link with the dashes encoded. When Amazon asks to confirm a person is
@@ -958,7 +960,7 @@ const stopOf = (answer) => (answer.stop || answer.busy ? answer.busy ?? "the rob
  * else its printable summary as a saved page (`savedPage`), one that names
  * the order. Counted in `odd`.
  */
-async function storeDocument(o, get, bytesAt, odd, site, room, breaker) {
+async function storeDocument(o, get, bytesAt, odd, site, room) {
   const menu = await get(o.menu);
   if (stopOf(menu) !== null) return { stop: stopOf(menu) };
   if (!menu.doc) {
@@ -966,17 +968,16 @@ async function storeDocument(o, get, bytesAt, odd, site, room, breaker) {
     return {};
   }
   const { printable, invoices, away } = menuOf(menu.doc, site.origin);
-  for (const host of away) if (!odd.invoiceHosts.includes(host)) odd.invoiceHosts.push(host);
+  const offHost = (host) => {
+    if (!odd.invoiceHosts.includes(host)) odd.invoiceHosts.push(host);
+  };
+  away.forEach(offHost);
   const most = Math.min(DOCUMENT_BYTES, room);
-  if (invoices.length === 1 && away.length === 0 && breaker.off) {
-    odd.invoicesOff++;
-  } else if (invoices.length === 1 && away.length === 0) {
-    // Marked before, so a fetch the guard stops (a redirect off the store's host fails the run) isn't tried again.
-    await breaker.mark("trying");
+  if (invoices.length === 1 && away.length === 0) {
     const pdf = await bytesAt(invoices[0]);
-    await breaker.mark("fetched");
     if (stopOf(pdf) !== null) return { stop: stopOf(pdf) };
-    if (pdf.bytes && pdf.bytes.length <= most) {
+    if (pdf.away !== undefined) offHost(pdf.away);
+    else if (pdf.bytes && pdf.bytes.length <= most) {
       odd.invoices++;
       return { document: documentOf(pdf.bytes, "application/pdf", `${receiptId(o.id)}_invoice.pdf`), size: pdf.bytes.length };
     }
@@ -1010,18 +1011,9 @@ async function storeDocument(o, get, bytesAt, odd, site, room, breaker) {
  * order `extension.kept` says was sent with one; a busy page or the robot
  * check stops them (`stopped`, the product pages' own stop: none fetched).
  * The orders sent with one, this run's first, kept with `extension.keep`.
- * Before each seller's invoice is fetched, `extension.cache` says so, and
- * after: a run that ended in between (the guard stopping a redirect to a
- * host the manifest doesn't declare fails it) leaves it said, and the next
- * runs of this version send the printable summaries instead. Counted in
- * `odd`.
+ * Counted in `odd`.
  */
 async function withDocuments(orders, get, bytesAt, odd, site, extension, stopped) {
-  const cached = extension.cached;
-  const breaker = typeof extension.cache !== "function" ? { off: false, mark: async () => {} } : {
-    off: cached?.v === 1 && cached.invoices === "trying" && cached.version === site.version,
-    mark: (state) => extension.cache({ v: 1, invoices: state, version: site.version }),
-  };
   const compact = (id) => id.replaceAll("-", "");
   const kept = extension.kept?.v === 1 ? String(extension.kept.documents ?? "").split(" ").filter((n) => /^\d{17}$/.test(n)) : [];
   const before = new Set(kept);
@@ -1030,7 +1022,7 @@ async function withDocuments(orders, get, bytesAt, odd, site, extension, stopped
   const sent = [];
   let bytes = 0;
   for (const [i, o] of wanted.entries()) {
-    const got = stopped ?? (i === DOCUMENTS || bytes >= RUN_DOCUMENT_BYTES ? null : await storeDocument(o, get, bytesAt, odd, site, RUN_DOCUMENT_BYTES - bytes, breaker));
+    const got = stopped ?? (i === DOCUMENTS || bytes >= RUN_DOCUMENT_BYTES ? null : await storeDocument(o, get, bytesAt, odd, site, RUN_DOCUMENT_BYTES - bytes));
     if (got === null || typeof got === "string" || got.stop) {
       odd.documentsStopped = typeof got === "string" ? got : got?.stop ?? null;
       odd.documentsLeft = wanted.length - i;
@@ -1125,7 +1117,7 @@ defineAdapter(async (ctx) => {
     ctx.status("failed", { reason: `Amazon: no store is known for ${domain || "this adapter"}` });
     return;
   }
-  const site = { ...SITES[domain], domain, origin: `https://www.${domain}`, version: String(ctx.manifest.version) };
+  const site = { ...SITES[domain], domain, origin: `https://www.${domain}` };
   /** What Amazon answered (a fetch's, or a page the tab opened): `{ doc, html }`, or `{ stop }` with the run's status. */
   function answerOf(response, html) {
     const kind = pageKind(response, html);
@@ -1141,9 +1133,21 @@ defineAdapter(async (ctx) => {
     const response = await ctx.fetch(`${site.origin}${path}`, { ...init, headers: { accept: "text/html", ...init.headers } });
     return answerOf(response, response.text());
   }
-  /** A seller's invoice, fetched: `{ bytes }` when it is a PDF, else what Amazon answered (answerOf's). */
+  /**
+   * A seller's invoice, fetched: `{ bytes }` when it is a PDF, `{ away }`
+   * (the host) when it was redirected off the hosts this adapter may reach,
+   * else what Amazon answered (answerOf's).
+   */
   async function bytesAt(path) {
-    const response = await ctx.fetch(`${site.origin}${path}`, { headers: { accept: "application/pdf" } });
+    const url = `${site.origin}${path}`;
+    ctx.extension.stay(url);
+    let response;
+    try {
+      response = await ctx.fetch(url, { headers: { accept: "application/pdf" } });
+    } catch (error) {
+      if (error?.code === "redirected_away") return { away: String(error.host) };
+      throw error;
+    }
     const bytes = response.bytes();
     if (response.ok && String.fromCharCode(...bytes.subarray(0, 5)) === "%PDF-") return { bytes };
     return answerOf(response, new TextDecoder().decode(bytes));
@@ -1232,7 +1236,7 @@ defineAdapter(async (ctx) => {
   let early = 0;
   // The details pages that showed an error box, and its headings.
   const noticed = { pages: 0, headings: [] };
-  const odd = { digital: 0, digitalRefunds: 0, unlabelled: 0, unread: 0, cancelled: 0, refunded: 0, converted: 0, unconverted: 0, shared: 0, uneven: 0, unplaced: 0, refunds: 0, offCharged: 0, chargeless: 0, summed: 0, returnable: 0, returnOff: 0, departments: 0, departmentless: 0, departmentsLeft: 0, departmentsStopped: null, departmentsKnown: 0, documentsKnown: 0, documentsLeft: 0, documentsStopped: null, invoices: 0, summaries: 0, menuless: 0, invoiceHosts: [], unreadInvoices: 0, severalInvoices: 0, summaryless: 0, summaryUnread: 0, tooLarge: 0, largeInvoices: 0, invoicesOff: 0 };
+  const odd = { digital: 0, digitalRefunds: 0, unlabelled: 0, unread: 0, cancelled: 0, refunded: 0, converted: 0, unconverted: 0, shared: 0, uneven: 0, unplaced: 0, refunds: 0, offCharged: 0, chargeless: 0, summed: 0, returnable: 0, returnOff: 0, departments: 0, departmentless: 0, departmentsLeft: 0, departmentsStopped: null, departmentsKnown: 0, documentsKnown: 0, documentsLeft: 0, documentsStopped: null, invoices: 0, summaries: 0, menuless: 0, invoiceHosts: [], unreadInvoices: 0, severalInvoices: 0, summaryless: 0, summaryUnread: 0, tooLarge: 0, largeInvoices: 0 };
   // What Il Conto already has of this store (the manifest's `known`, Il Conto's ADR-1283): an order whose
   // receipt it has complete isn't read again, nor the product page of an item whose department it has.
   // A run for files, or without an Il Conto, knows nothing: every page is read.
@@ -1368,7 +1372,7 @@ defineAdapter(async (ctx) => {
   }
   // Then each order's own document, for an Il Conto that keeps it (ADR-1431): a limit here costs only documents.
   const extension = ctx.extension ?? {};
-  const documents = orders.length > 0 && Array.isArray(extension.takes) && extension.takes.includes(STORE_DOCUMENT);
+  const documents = orders.length > 0 && Array.isArray(extension.takes) && extension.takes.includes(STORE_DOCUMENT) && typeof extension.stay === "function";
   if (documents) {
     ctx.progress({ message: `${site.merchant}: the orders' own documents` });
     await withDocuments(orders, get, bytesAt, odd, site, extension, odd.departmentsStopped ?? undefined);
@@ -1384,8 +1388,7 @@ defineAdapter(async (ctx) => {
     if (sent) ctx.log(`${site.merchant}: ${sent} orders have the store's own document: ${odd.invoices} the seller's invoice (a PDF), ${odd.summaries} Amazon's printable order summary (saved without its scripts, forms, links, remote pictures and style sheets)`);
     if (odd.documentsKnown) ctx.log(`${site.merchant}: ${odd.documentsKnown} orders were sent with their document before: not fetched again`);
     if (odd.severalInvoices) ctx.log(`${site.merchant}: ${odd.severalInvoices} orders have several seller's invoices: their printable order summary, the whole order's, sent instead`);
-    if (odd.invoiceHosts.length) ctx.log(`${site.merchant}: a seller's invoice was on ${odd.invoiceHosts.join(", ")}, which this adapter may not reach: its order's printable summary sent instead`);
-    if (odd.invoicesOff) ctx.log(`${site.merchant}: an earlier run ended while it fetched a seller's invoice (a redirect to a host this adapter may not reach, maybe): ${odd.invoicesOff} orders' printable summary sent instead, until the next version of this adapter`);
+    if (odd.invoiceHosts.length) ctx.log(`${site.merchant}: a seller's invoice was on or led to ${odd.invoiceHosts.join(", ")}, which this adapter may not reach: its order's printable summary sent instead`);
     if (odd.largeInvoices) ctx.log(`${site.merchant}: ${odd.largeInvoices} seller's invoices were larger than a receipt or the run holds (10 MiB each, 24 MiB a run): their order's printable summary sent instead`);
     if (odd.unreadInvoices) ctx.log(`${site.merchant}: ${odd.unreadInvoices} seller's invoices weren't a PDF when fetched: their order's printable summary sent instead`);
     if (odd.menuless) ctx.log(`${site.merchant}: ${odd.menuless} orders' invoice menu didn't open: they come without their document`);

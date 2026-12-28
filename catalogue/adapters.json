@@ -103,6 +103,17 @@
       },
       "changes": [
         {
+          "version": "1.7.1",
+          "summary": {
+            "en": "A seller’s invoice that Amazon sends to another site no longer stops the run: that order gets its printable order summary instead, and the log names the site.",
+            "fr": "Une facture de vendeur qu’Amazon envoie vers un autre site n’arrête plus l’exécution : cette commande reçoit à la place son récapitulatif imprimable, et le journal nomme le site.",
+            "it": "Una fattura del venditore che Amazon manda a un altro sito non interrompe più l’esecuzione: quell’ordine riceve invece il suo riepilogo stampabile, e il registro indica il sito.",
+            "de": "Eine Verkäuferrechnung, die Amazon auf eine andere Website weiterleitet, beendet den Lauf nicht mehr: Diese Bestellung bekommt stattdessen ihre druckbare Bestellübersicht, und das Protokoll nennt die Website.",
+            "es": "Una factura del vendedor que Amazon envía a otro sitio ya no detiene la ejecución: ese pedido recibe en su lugar su resumen imprimible, y el registro nombra el sitio.",
+            "pt": "Uma nota fiscal do vendedor que a Amazon envia para outro site não interrompe mais a execução: esse pedido recebe em vez disso o seu resumo imprimível, e o registro indica o site."
+          }
+        },
+        {
           "version": "1.7.0",
           "summary": {
             "en": "Each order comes with Amazon’s own document, for an Il Conto that keeps it: the seller’s invoice (a PDF) when the order has one, else Amazon’s printable order summary, saved without its scripts, forms, links and remote pictures. It holds your name and address as Amazon prints them, and Il Conto shows it only to who sees the receipt. At most 30 orders a run, the newest first, each fetched once.",
@@ -302,6 +313,17 @@
         "pt": "Os pedidos da Amazon.com como recibos, item por item, com cada produto."
       },
       "changes": [
+        {
+          "version": "1.7.1",
+          "summary": {
+            "en": "A seller’s invoice that Amazon sends to another site no longer stops the run: that order gets its printable order summary instead, and the log names the site.",
+            "fr": "Une facture de vendeur qu’Amazon envoie vers un autre site n’arrête plus l’exécution : cette commande reçoit à la place son récapitulatif imprimable, et le journal nomme le site.",
+            "it": "Una fattura del venditore che Amazon manda a un altro sito non interrompe più l’esecuzione: quell’ordine riceve invece il suo riepilogo stampabile, e il registro indica il sito.",
+            "de": "Eine Verkäuferrechnung, die Amazon auf eine andere Website weiterleitet, beendet den Lauf nicht mehr: Diese Bestellung bekommt stattdessen ihre druckbare Bestellübersicht, und das Protokoll nennt die Website.",
+            "es": "Una factura del vendedor que Amazon envía a otro sitio ya no detiene la ejecución: ese pedido recibe en su lugar su resumen imprimible, y el registro nombra el sitio.",
+            "pt": "Uma nota fiscal do vendedor que a Amazon envia para outro site não interrompe mais a execução: esse pedido recebe em vez disso o seu resumo imprimível, e o registro indica o site."
+          }
+        },
         {
           "version": "1.7.0",
           "summary": {
@@ -503,6 +525,17 @@
       },
       "changes": [
         {
+          "version": "1.7.1",
+          "summary": {
+            "en": "A seller’s invoice that Amazon sends to another site no longer stops the run: that order gets its printable order summary instead, and the log names the site.",
+            "fr": "Une facture de vendeur qu’Amazon envoie vers un autre site n’arrête plus l’exécution : cette commande reçoit à la place son récapitulatif imprimable, et le journal nomme le site.",
+            "it": "Una fattura del venditore che Amazon manda a un altro sito non interrompe più l’esecuzione: quell’ordine riceve invece il suo riepilogo stampabile, e il registro indica il sito.",
+            "de": "Eine Verkäuferrechnung, die Amazon auf eine andere Website weiterleitet, beendet den Lauf nicht mehr: Diese Bestellung bekommt stattdessen ihre druckbare Bestellübersicht, und das Protokoll nennt die Website.",
+            "es": "Una factura del vendedor que Amazon envía a otro sitio ya no detiene la ejecución: ese pedido recibe en su lugar su resumen imprimible, y el registro nombra el sitio.",
+            "pt": "Uma nota fiscal do vendedor que a Amazon envia para outro site não interrompe mais a execução: esse pedido recebe em vez disso o seu resumo imprimível, e o registro indica o site."
+          }
+        },
+        {
           "version": "1.7.0",
           "summary": {
             "en": "Each order comes with Amazon’s own document, for an Il Conto that keeps it: the seller’s invoice (a PDF) when the order has one, else Amazon’s printable order summary, saved without its scripts, forms, links and remote pictures. It holds your name and address as Amazon prints them, and Il Conto shows it only to who sees the receipt. At most 30 orders a run, the newest first, each fetched once.",
@@ -702,6 +735,17 @@
         "pt": "Os pedidos da Amazon.de como recibos, item por item, com cada produto."
       },
       "changes": [
+        {
+          "version": "1.7.1",
+          "summary": {
+            "en": "A seller’s invoice that Amazon sends to another site no longer stops the run: that order gets its printable order summary instead, and the log names the site.",
+            "fr": "Une facture de vendeur qu’Amazon envoie vers un autre site n’arrête plus l’exécution : cette commande reçoit à la place son récapitulatif imprimable, et le journal nomme le site.",
+            "it": "Una fattura del venditore che Amazon manda a un altro sito non interrompe più l’esecuzione: quell’ordine riceve invece il suo riepilogo stampabile, e il registro indica il sito.",
+            "de": "Eine Verkäuferrechnung, die Amazon auf eine andere Website weiterleitet, beendet den Lauf nicht mehr: Diese Bestellung bekommt stattdessen ihre druckbare Bestellübersicht, und das Protokoll nennt die Website.",
+            "es": "Una factura del vendedor que Amazon envía a otro sitio ya no detiene la ejecución: ese pedido recibe en su lugar su resumen imprimible, y el registro nombra el sitio.",
+            "pt": "Uma nota fiscal do vendedor que a Amazon envia para outro site não interrompe mais a execução: esse pedido recebe em vez disso o seu resumo imprimível, e o registro indica o site."
+          }
+        },
         {
           "version": "1.7.0",
           "summary": {
@@ -903,6 +947,17 @@
       },
       "changes": [
         {
+          "version": "1.7.1",
+          "summary": {
+            "en": "A seller’s invoice that Amazon sends to another site no longer stops the run: that order gets its printable order summary instead, and the log names the site.",
+            "fr": "Une facture de vendeur qu’Amazon envoie vers un autre site n’arrête plus l’exécution : cette commande reçoit à la place son récapitulatif imprimable, et le journal nomme le site.",
+            "it": "Una fattura del venditore che Amazon manda a un altro sito non interrompe più l’esecuzione: quell’ordine riceve invece il suo riepilogo stampabile, e il registro indica il sito.",
+            "de": "Eine Verkäuferrechnung, die Amazon auf eine andere Website weiterleitet, beendet den Lauf nicht mehr: Diese Bestellung bekommt stattdessen ihre druckbare Bestellübersicht, und das Protokoll nennt die Website.",
+            "es": "Una factura del vendedor que Amazon envía a otro sitio ya no detiene la ejecución: ese pedido recibe en su lugar su resumen imprimible, y el registro nombra el sitio.",
+            "pt": "Uma nota fiscal do vendedor que a Amazon envia para outro site não interrompe mais a execução: esse pedido recebe em vez disso o seu resumo imprimível, e o registro indica o site."
+          }
+        },
+        {
           "version": "1.7.0",
           "summary": {
             "en": "Each order comes with Amazon’s own document, for an Il Conto that keeps it: the seller’s invoice (a PDF) when the order has one, else Amazon’s printable order summary, saved without its scripts, forms, links and remote pictures. It holds your name and address as Amazon prints them, and Il Conto shows it only to who sees the receipt. At most 30 orders a run, the newest first, each fetched once.",
@@ -1102,6 +1157,17 @@
         "pt": "Os pedidos da Amazon.it como recibos, item por item, com cada produto."
       },
       "changes": [
+        {
+          "version": "1.7.1",
+          "summary": {
+            "en": "A seller’s invoice that Amazon sends to another site no longer stops the run: that order gets its printable order summary instead, and the log names the site.",
+            "fr": "Une facture de vendeur qu’Amazon envoie vers un autre site n’arrête plus l’exécution : cette commande reçoit à la place son récapitulatif imprimable, et le journal nomme le site.",
+            "it": "Una fattura del venditore che Amazon manda a un altro sito non interrompe più l’esecuzione: quell’ordine riceve invece il suo riepilogo stampabile, e il registro indica il sito.",
+            "de": "Eine Verkäuferrechnung, die Amazon auf eine andere Website weiterleitet, beendet den Lauf nicht mehr: Diese Bestellung bekommt stattdessen ihre druckbare Bestellübersicht, und das Protokoll nennt die Website.",
+            "es": "Una factura del vendedor que Amazon envía a otro sitio ya no detiene la ejecución: ese pedido recibe en su lugar su resumen imprimible, y el registro nombra el sitio.",
+            "pt": "Uma nota fiscal do vendedor que a Amazon envia para outro site não interrompe mais a execução: esse pedido recebe em vez disso o seu resumo imprimível, e o registro indica o site."
+          }
+        },
         {
           "version": "1.7.0",
           "summary": {
