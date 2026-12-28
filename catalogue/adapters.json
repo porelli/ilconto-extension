@@ -103,6 +103,17 @@
       },
       "changes": [
         {
+          "version": "1.7.2",
+          "summary": {
+            "en": "Orders Il Conto already had without the store’s own document get it: up to 30 a run are read again, the newest first, and sent with their document.",
+            "fr": "Les commandes qu’Il Conto avait déjà sans le document du magasin le reçoivent : jusqu’à 30 par exécution sont relues, les plus récentes d’abord, et envoyées avec leur document.",
+            "it": "Gli ordini che Il Conto aveva già senza il documento del negozio lo ricevono: fino a 30 per esecuzione vengono riletti, dai più recenti, e inviati con il loro documento.",
+            "de": "Bestellungen, die Il Conto schon ohne das eigene Dokument des Shops hatte, bekommen es: bis zu 30 pro Lauf werden erneut gelesen, die neuesten zuerst, und mit ihrem Dokument gesendet.",
+            "es": "Los pedidos que Il Conto ya tenía sin el documento propio de la tienda lo reciben: hasta 30 por ejecución se leen de nuevo, los más recientes primero, y se envían con su documento.",
+            "pt": "Os pedidos que o Il Conto já tinha sem o documento próprio da loja o recebem: até 30 por execução são lidos de novo, os mais recentes primeiro, e enviados com o seu documento."
+          }
+        },
+        {
           "version": "1.7.1",
           "summary": {
             "en": "A seller’s invoice that Amazon sends to another site no longer stops the run: that order gets its printable order summary instead, and the log names the site.",
@@ -313,6 +324,17 @@
         "pt": "Os pedidos da Amazon.com como recibos, item por item, com cada produto."
       },
       "changes": [
+        {
+          "version": "1.7.2",
+          "summary": {
+            "en": "Orders Il Conto already had without the store’s own document get it: up to 30 a run are read again, the newest first, and sent with their document.",
+            "fr": "Les commandes qu’Il Conto avait déjà sans le document du magasin le reçoivent : jusqu’à 30 par exécution sont relues, les plus récentes d’abord, et envoyées avec leur document.",
+            "it": "Gli ordini che Il Conto aveva già senza il documento del negozio lo ricevono: fino a 30 per esecuzione vengono riletti, dai più recenti, e inviati con il loro documento.",
+            "de": "Bestellungen, die Il Conto schon ohne das eigene Dokument des Shops hatte, bekommen es: bis zu 30 pro Lauf werden erneut gelesen, die neuesten zuerst, und mit ihrem Dokument gesendet.",
+            "es": "Los pedidos que Il Conto ya tenía sin el documento propio de la tienda lo reciben: hasta 30 por ejecución se leen de nuevo, los más recientes primero, y se envían con su documento.",
+            "pt": "Os pedidos que o Il Conto já tinha sem o documento próprio da loja o recebem: até 30 por execução são lidos de novo, os mais recentes primeiro, e enviados com o seu documento."
+          }
+        },
         {
           "version": "1.7.1",
           "summary": {
@@ -525,6 +547,17 @@
       },
       "changes": [
         {
+          "version": "1.7.2",
+          "summary": {
+            "en": "Orders Il Conto already had without the store’s own document get it: up to 30 a run are read again, the newest first, and sent with their document.",
+            "fr": "Les commandes qu’Il Conto avait déjà sans le document du magasin le reçoivent : jusqu’à 30 par exécution sont relues, les plus récentes d’abord, et envoyées avec leur document.",
+            "it": "Gli ordini che Il Conto aveva già senza il documento del negozio lo ricevono: fino a 30 per esecuzione vengono riletti, dai più recenti, e inviati con il loro documento.",
+            "de": "Bestellungen, die Il Conto schon ohne das eigene Dokument des Shops hatte, bekommen es: bis zu 30 pro Lauf werden erneut gelesen, die neuesten zuerst, und mit ihrem Dokument gesendet.",
+            "es": "Los pedidos que Il Conto ya tenía sin el documento propio de la tienda lo reciben: hasta 30 por ejecución se leen de nuevo, los más recientes primero, y se envían con su documento.",
+            "pt": "Os pedidos que o Il Conto já tinha sem o documento próprio da loja o recebem: até 30 por execução são lidos de novo, os mais recentes primeiro, e enviados com o seu documento."
+          }
+        },
+        {
           "version": "1.7.1",
           "summary": {
             "en": "A seller’s invoice that Amazon sends to another site no longer stops the run: that order gets its printable order summary instead, and the log names the site.",
@@ -735,6 +768,17 @@
         "pt": "Os pedidos da Amazon.de como recibos, item por item, com cada produto."
       },
       "changes": [
+        {
+          "version": "1.7.2",
+          "summary": {
+            "en": "Orders Il Conto already had without the store’s own document get it: up to 30 a run are read again, the newest first, and sent with their document.",
+            "fr": "Les commandes qu’Il Conto avait déjà sans le document du magasin le reçoivent : jusqu’à 30 par exécution sont relues, les plus récentes d’abord, et envoyées avec leur document.",
+            "it": "Gli ordini che Il Conto aveva già senza il documento del negozio lo ricevono: fino a 30 per esecuzione vengono riletti, dai più recenti, e inviati con il loro documento.",
+            "de": "Bestellungen, die Il Conto schon ohne das eigene Dokument des Shops hatte, bekommen es: bis zu 30 pro Lauf werden erneut gelesen, die neuesten zuerst, und mit ihrem Dokument gesendet.",
+            "es": "Los pedidos que Il Conto ya tenía sin el documento propio de la tienda lo reciben: hasta 30 por ejecución se leen de nuevo, los más recientes primero, y se envían con su documento.",
+            "pt": "Os pedidos que o Il Conto já tinha sem o documento próprio da loja o recebem: até 30 por execução são lidos de novo, os mais recentes primeiro, e enviados com o seu documento."
+          }
+        },
         {
           "version": "1.7.1",
           "summary": {
@@ -947,6 +991,17 @@
       },
       "changes": [
         {
+          "version": "1.7.2",
+          "summary": {
+            "en": "Orders Il Conto already had without the store’s own document get it: up to 30 a run are read again, the newest first, and sent with their document.",
+            "fr": "Les commandes qu’Il Conto avait déjà sans le document du magasin le reçoivent : jusqu’à 30 par exécution sont relues, les plus récentes d’abord, et envoyées avec leur document.",
+            "it": "Gli ordini che Il Conto aveva già senza il documento del negozio lo ricevono: fino a 30 per esecuzione vengono riletti, dai più recenti, e inviati con il loro documento.",
+            "de": "Bestellungen, die Il Conto schon ohne das eigene Dokument des Shops hatte, bekommen es: bis zu 30 pro Lauf werden erneut gelesen, die neuesten zuerst, und mit ihrem Dokument gesendet.",
+            "es": "Los pedidos que Il Conto ya tenía sin el documento propio de la tienda lo reciben: hasta 30 por ejecución se leen de nuevo, los más recientes primero, y se envían con su documento.",
+            "pt": "Os pedidos que o Il Conto já tinha sem o documento próprio da loja o recebem: até 30 por execução são lidos de novo, os mais recentes primeiro, e enviados com o seu documento."
+          }
+        },
+        {
           "version": "1.7.1",
           "summary": {
             "en": "A seller’s invoice that Amazon sends to another site no longer stops the run: that order gets its printable order summary instead, and the log names the site.",
@@ -1157,6 +1212,17 @@
         "pt": "Os pedidos da Amazon.it como recibos, item por item, com cada produto."
       },
       "changes": [
+        {
+          "version": "1.7.2",
+          "summary": {
+            "en": "Orders Il Conto already had without the store’s own document get it: up to 30 a run are read again, the newest first, and sent with their document.",
+            "fr": "Les commandes qu’Il Conto avait déjà sans le document du magasin le reçoivent : jusqu’à 30 par exécution sont relues, les plus récentes d’abord, et envoyées avec leur document.",
+            "it": "Gli ordini che Il Conto aveva già senza il documento del negozio lo ricevono: fino a 30 per esecuzione vengono riletti, dai più recenti, e inviati con il loro documento.",
+            "de": "Bestellungen, die Il Conto schon ohne das eigene Dokument des Shops hatte, bekommen es: bis zu 30 pro Lauf werden erneut gelesen, die neuesten zuerst, und mit ihrem Dokument gesendet.",
+            "es": "Los pedidos que Il Conto ya tenía sin el documento propio de la tienda lo reciben: hasta 30 por ejecución se leen de nuevo, los más recientes primero, y se envían con su documento.",
+            "pt": "Os pedidos que o Il Conto já tinha sem o documento próprio da loja o recebem: até 30 por execução são lidos de novo, os mais recentes primeiro, e enviados com o seu documento."
+          }
+        },
         {
           "version": "1.7.1",
           "summary": {

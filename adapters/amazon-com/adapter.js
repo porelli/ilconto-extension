@@ -96,7 +96,10 @@
 // with `ctx.extension.stay` (1.7.1): redirected to a host the manifest doesn't
 // declare, the guard blocks it as any, but only that fetch fails, its host
 // named (never its path or query) and the order's printable summary sent
-// instead; the run goes on. An order number (`111-2345678-9012345`) is
+// instead; the run goes on. An order Il Conto has complete but without its
+// document (an Il Conto that says so, `import.known.documents`) is read again
+// for it (1.7.2): within the run's days and the same limits, the newest first,
+// sent again as it was with its document, or not at all. An order number (`111-2345678-9012345`) is
 // 17 digits in dash-separated groups, which Il Conto's check for card
 // numbers would take for one about once in ten: the receipt's id writes it
 // with underscores, its link with the dashes encoded. When Amazon asks to confirm a person is
@@ -1013,9 +1016,14 @@ async function storeDocument(o, get, bytesAt, odd, site, room) {
  * The orders sent with one, this run's first, kept with `extension.keep`.
  * Counted in `odd`.
  */
+/** An order's number as the orders sent with their document are kept: its digits. */
+const compact = (id) => id.replaceAll("-", "");
+
+/** The orders a run before sent with their document (`ctx.extension.kept`), by their digits, the newest first. */
+const keptOf = (extension) => (extension.kept?.v === 1 ? String(extension.kept.documents ?? "").split(" ").filter((n) => /^\d{17}$/.test(n)) : []);
+
 async function withDocuments(orders, get, bytesAt, odd, site, extension, stopped) {
-  const compact = (id) => id.replaceAll("-", "");
-  const kept = extension.kept?.v === 1 ? String(extension.kept.documents ?? "").split(" ").filter((n) => /^\d{17}$/.test(n)) : [];
+  const kept = keptOf(extension);
   const before = new Set(kept);
   const wanted = [...orders].sort((a, b) => b.receipt.date.localeCompare(a.receipt.date)).filter((o) => !before.has(compact(o.id)));
   odd.documentsKnown = orders.length - wanted.length;
@@ -1247,6 +1255,23 @@ defineAdapter(async (ctx) => {
   // An order its list shows placed before the day before `since` (a day's slack for the
   // list's time zone) isn't fetched: its details page would only be left out.
   const cutoff = since ? dayBefore(since) : null;
+  const beforeCutoff = (id) => Boolean(cutoff && listed.has(id) && listed.get(id) < cutoff);
+  // For an Il Conto that keeps each order's own document (ADR-1431).
+  const extension = ctx.extension ?? {};
+  const takesDocuments = Array.isArray(extension.takes) && extension.takes.includes(STORE_DOCUMENT) && typeof extension.stay === "function";
+  // The backfill (1.7.2): a complete order Il Conto has without the store's own document, from an Il Conto
+  // that says whether it keeps one (`document`, its `import.known.documents`; an older one never says, and
+  // nothing is backfilled), is read again for its document alone, unless a run sent it with one before. Only
+  // orders of the days this run reads (their charges are in this run's Your Payments, so the receipt goes
+  // again as it was), at most DOCUMENTS, the newest first; one that gets no document isn't sent again.
+  const sentBefore = new Set(takesDocuments ? keptOf(extension) : []);
+  const owes = (id) => {
+    const known = knownReceipts.get(receiptId(id));
+    return known?.complete === true && known.document === false && !sentBefore.has(compact(id));
+  };
+  // How many such orders Il Conto has of this store, of any day (a digital order's receipt is none: it has no document).
+  const owed = takesDocuments ? [...knownReceipts].filter(([, r]) => r.complete === true && r.document === false).map(([rid]) => rid.slice(ID_PREFIX.length).replaceAll("_", "")).filter((n) => /^\d{17}$/.test(n) && !sentBefore.has(n)).length : 0;
+  const backfill = new Set(takesDocuments ? ids.filter((id) => !digital(id) && !beforeCutoff(id) && owes(id)).slice(0, DOCUMENTS) : []);
   // A fetched details page that came without its date, items or summary: it, and every one after it, opened in the tab.
   let opening = false;
   let opened = 0;
@@ -1256,11 +1281,11 @@ defineAdapter(async (ctx) => {
   const retail = ids.filter((id) => !digital(id));
   for (const [i, id] of retail.entries()) {
     ctx.progress({ message: `${site.merchant}: orders`, done: i, total: retail.length });
-    if (cutoff && listed.has(id) && listed.get(id) < cutoff) {
+    if (beforeCutoff(id)) {
       early++;
       continue;
     }
-    if (knownReceipts.get(receiptId(id))?.complete === true) {
+    if (knownReceipts.get(receiptId(id))?.complete === true && !backfill.has(id)) {
       had.add(id);
       continue;
     }
@@ -1371,13 +1396,18 @@ defineAdapter(async (ctx) => {
     await withDepartments(receipts, get, odd, knownItems);
   }
   // Then each order's own document, for an Il Conto that keeps it (ADR-1431): a limit here costs only documents.
-  const extension = ctx.extension ?? {};
-  const documents = orders.length > 0 && Array.isArray(extension.takes) && extension.takes.includes(STORE_DOCUMENT) && typeof extension.stay === "function";
+  const documents = orders.length > 0 && takesDocuments;
   if (documents) {
     ctx.progress({ message: `${site.merchant}: the orders' own documents` });
     await withDocuments(orders, get, bytesAt, odd, site, extension, odd.departmentsStopped ?? undefined);
   }
+  // A backfilled order goes again only with its document: as it was, Il Conto has it already.
+  const refetched = orders.filter((o) => backfill.has(o.id));
+  const filled = refetched.filter((o) => o.receipt.document !== undefined).length;
+  for (const o of refetched) if (o.receipt.document === undefined) receipts.splice(receipts.indexOf(o.receipt), 1);
   if (had.size) ctx.log(`${site.merchant}: ${had.size} orders Il Conto already has, complete, were not read again`);
+  if (refetched.length) ctx.log(`${site.merchant}: ${refetched.length} orders Il Conto has without the store's own document were read again for it: ${filled} sent again with it`);
+  if (owed - filled > 0) ctx.log(`${site.merchant}: ${owed - filled} orders Il Conto has still lack the store's own document: at most ${DOCUMENTS} a run are read again for it, the newest first, of the days the run reads`);
   if (odd.departmentsKnown) ctx.log(`${site.merchant}: ${odd.departmentsKnown} items' departments Il Conto already has: their product pages were not read again`);
   if (odd.departments) ctx.log(`${site.merchant}: ${odd.departments} items have their department from their product page`);
   if (odd.departmentless) ctx.log(`${site.merchant}: ${odd.departmentless} product pages showed no department: their items have none`);
@@ -1416,7 +1446,7 @@ defineAdapter(async (ctx) => {
   if (odd.returnOff) ctx.log(`${site.merchant}: ${odd.returnOff} items' return day, as their order list says it, is before their order or years after it: left out`);
   if (odd.summed) ctx.log(`${site.merchant}: ${odd.summed} orders had more charges than a receipt holds: each card's charges are summed into one tender`);
   const read = new Set(receipts.map((r) => r.id));
-  const others = charged.filter(([id]) => !read.has(receiptId(id)) && !had.has(id)).reduce((s, [, list]) => s + list.length, 0);
+  const others = charged.filter(([id]) => !read.has(receiptId(id)) && !had.has(id) && !backfill.has(id)).reduce((s, [, list]) => s + list.length, 0);
   if (others) ctx.log(`${site.merchant}: ${others} charges in Your Payments are of orders not read here: left out`);
   if (tally.pending) ctx.log(`${site.merchant}: ${tally.pending} charges in Your Payments are pending: left out until they complete`);
   if (tally.unread) ctx.log(`${site.merchant}: ${tally.unread} charges in Your Payments couldn't be read: left out`);

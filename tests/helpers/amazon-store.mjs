@@ -126,7 +126,7 @@ export function storeSuite(a, want) {
     assert.deepEqual(a.manifest.hosts, [{ host: `www.${domain}`, purpose: "Your orders: the list of each year, opened in the run's tab, each order's details, invoice menu, printable summary and seller's invoice; Your Payments: each order's charges" }]);
     // Your Payments' next page is the page's own form, a POST that only reads.
     assert.deepEqual([a.manifest.capabilities, a.raw.writes, a.manifest.outputs], [{ navigate: true }, [{ method: 'POST', url: `${origin}/cpe/yourpayments/transactions` }], ['receipts']]);
-    assert.equal(a.manifest.version, '1.7.1');
+    assert.equal(a.manifest.version, '1.7.2');
     // Amazon's own file hosts, off the store's domain, which its pages (the sign-in
     // page's among them) draw with, and the sign-in page's encryption script.
     const files = ['scripts', 'styles', 'fonts'];
@@ -837,5 +837,81 @@ export function pathsSuite(copy, ca) {
     } });
     assert.deepEqual(later(links).filter((u) => u.includes('popover')).slice(0, 2), ['/your-orders/invoice/popover?orderId=111-0000001-0000001', '/your-orders/invoice/popover?orderId=111-0000002-0000002']);
     assert.equal(docOf(links, 1).media_type, 'application/pdf');
+  });
+
+  // The backfill (1.7.2): what Il Conto has complete without the store's own document (its `document`,
+  // `import.known.documents`, Il Conto's ADR-1283 as amended 2026-12-28) is read again for it.
+  const rid = (n) => `amazon_111_000000${n}_000000${n}`;
+  const had = (n, more = {}) => ({ store: 'amazon.ca', id: rid(n), complete: true, imported_at: '2026-11-01T00:00:00Z', ...more });
+  const detailsOf = (report) => report.requests.filter((r) => r.url.includes('/order-details?')).map((r) => new URL(r.url).searchParams.get('orderID').slice(-1));
+
+  test(`${name}'s code: the backfill: a complete order Il Conto has without its document is read again for it, the newest first, and sent as it was with it; one with its document, one sent with it before, or one before the run's days isn't`, async () => {
+    const plain = await go();
+    // Order 1 owed, 2 has its document, 3 was sent with it before (kept), 4 is before the run's days; 5 is new.
+    const known = { receipts: [had(1, { document: false }), had(2, { document: true }), had(3, { document: false }), had(4, { document: false })] };
+    const { seen, extension } = realm([STORE], { v: 1, documents: '11100000030000003' });
+    const report = await go({ known, extension });
+    assert.equal(report.result.outcome, 'complete');
+    assert.deepEqual(detailsOf(report), ['1', '5']);
+    assert.deepEqual(report.outputs.receipts.map((r) => r.id), [rid(5), rid(1)]);
+    // Order 1 as it was, now with its document (Il Conto takes it as `updated`, `changed: ["document"]`).
+    const { document, ...bare } = report.outputs.receipts.find((r) => r.id === rid(1));
+    assert.deepEqual(bare, plain.outputs.receipts.find((r) => r.id === rid(1)));
+    assert.deepEqual([document.media_type, document.file_name], ['application/pdf', 'amazon_111_0000001_0000001_invoice.pdf']);
+    runtime.receiptsFile('amazon.ca', report.outputs.receipts, '2026-11-20T12:00:00Z');
+    for (const said of [
+      'Amazon.ca: 2 orders Il Conto already has, complete, were not read again',
+      "Amazon.ca: 1 orders Il Conto has without the store's own document were read again for it: 1 sent again with it",
+      "Amazon.ca: 1 orders Il Conto has still lack the store's own document: at most 30 a run are read again for it, the newest first, of the days the run reads",
+    ]) assert.ok(report.logs.includes(said), report.logs.join('\n'));
+    // Its charges are of an order read here.
+    assert.equal(report.logs.some((l) => /charges in Your Payments are of orders not read here/.test(l)), plain.logs.some((l) => /charges in Your Payments are of orders not read here/.test(l)));
+    // Kept as sent: the next run fetches it no more.
+    assert.deepEqual(seen, [{ v: 1, documents: '11100000010000001 11100000050000005 11100000030000003' }]);
+    const next = await go({ known, extension: realm([STORE], seen[0]).extension });
+    assert.deepEqual(detailsOf(next), ['5']);
+    assert.equal(next.logs.some((l) => /without the store's own document/.test(l)), false, next.logs.join('\n'));
+    // Order 4, before the run's days, is still owed: a run from an earlier day reads it.
+    assert.ok(next.logs.some((l) => l.startsWith('Amazon.ca: 1 orders Il Conto has still lack')), next.logs.join('\n'));
+    // Nothing owed: nothing more said.
+    const done = await go({ known: { receipts: [had(1, { document: true })] }, extension: realm().extension });
+    assert.deepEqual(detailsOf(done), ['2', '3', '5']);
+    assert.equal(done.logs.some((l) => /without the store's own document|still lack/.test(l)), false, done.logs.join('\n'));
+  });
+
+  test(`${name}'s code: the backfill holds to the run's documents' limits (24 MiB a run here): an order read again whose document didn't fit isn't sent again, and is still owed`, async () => {
+    const menu = (n) => html(`<ul><li><a href="/documents/download/SYNTHETIC-big-${n}/invoice.pdf">Invoice</a></li></ul>`);
+    const eight = pdf(8 * 1024 * 1024);
+    const known = { receipts: [1, 2, 3, 5].map((n) => had(n, { document: false })) };
+    const { seen, extension } = realm();
+    const report = await go({ known, extension, answer: (request) => {
+      if (request.url.startsWith(MENU)) return menu(new URL(request.url).searchParams.get('orderId'));
+      return request.url.includes('/SYNTHETIC-big-') ? eight : undefined;
+    } });
+    assert.equal(report.result.outcome, 'complete');
+    assert.deepEqual(detailsOf(report), ['1', '2', '3', '5']);
+    // Three make the run's 24 MiB, the newest first; the oldest isn't sent again without it.
+    assert.deepEqual(report.outputs.receipts.map((r) => [r.id, Boolean(r.document)]), [[rid(3), true], [rid(2), true], [rid(1), true]]);
+    for (const said of [
+      "Amazon.ca: 4 orders Il Conto has without the store's own document were read again for it: 3 sent again with it",
+      "Amazon.ca: 1 orders Il Conto has still lack the store's own document: at most 30 a run are read again for it, the newest first, of the days the run reads",
+      'Amazon.ca: 1 orders come without their document: at most 30 a run (24 MiB), the newest first',
+    ]) assert.ok(report.logs.includes(said), report.logs.join('\n'));
+    assert.deepEqual(seen, [{ v: 1, documents: '11100000010000001 11100000020000002 11100000030000003' }]);
+  });
+
+  test(`${name}'s code: no backfill from an Il Conto that doesn't say whether it keeps a document (an older one), nor for a run whose Il Conto keeps none`, async () => {
+    const without = { receipts: [1, 2, 3, 5].map((n) => had(n)) };
+    const older = await go({ known: without, extension: realm().extension });
+    assert.deepEqual([detailsOf(older), older.outputs.receipts ?? []], [[], []]);
+    assert.ok(older.logs.includes('Amazon.ca: 4 orders Il Conto already has, complete, were not read again'), older.logs.join('\n'));
+    assert.equal(older.logs.some((l) => /without the store's own document|still lack/.test(l)), false, older.logs.join('\n'));
+    // One that says, for a run whose Il Conto takes no document (files, the harness): nothing read again either.
+    const owed = { receipts: [1, 2, 3, 5].map((n) => had(n, { document: false })) };
+    for (const extension of [undefined, realm([]).extension]) {
+      const report = await go(extension === undefined ? { known: owed } : { known: owed, extension });
+      assert.deepEqual([detailsOf(report), report.outputs.receipts ?? []], [[], []]);
+      assert.equal(report.logs.some((l) => /document/.test(l)), false, report.logs.join('\n'));
+    }
   });
 }

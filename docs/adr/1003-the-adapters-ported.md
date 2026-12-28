@@ -1,7 +1,7 @@
 # ADR-1003: The extension's adapters, ported
 
 - Status: Proposed
-- Date: 2026-11-24; amended 2026-11-25 (the pin moved to Il Conto's ADR-1009, "The ports finished" below, then to Il Conto's `main` at `5b3154a28`) 2026-11-26 (Fidelity's tranches per grant, "Fidelity's tranches are per grant" below), 2026-11-27 (CTFS's statements read again, "CTFS's statements read as code" below) and 2026-11-29 (Fidelity's core fund is the cash, "Fidelity's core money-market fund is the cash" below; Wealthsimple's sources, X-3c decision 4) and 2026-12-02 (CTFS's profile call stays refused, "CTFS's profile call stays refused" below; then CTFS reads its cards from session storage and the call is gone, "CTFS reads its cards from session storage" below; then CTFS takes its csrftoken from its cookie, "CTFS takes its csrftoken from its cookie" below, which supersedes 1.2.0's capture) and 2026-12-27 (Loblaw reads its products' barcodes, "Loblaw's barcodes" near the end, amended for 1.0.14; Amazon sends each order's own document, "Amazon's own documents" at the end) and 2026-12-28 (Amazon 1.7.1: a seller's invoice redirected off Amazon fails only its fetch, same section)
+- Date: 2026-11-24; amended 2026-11-25 (the pin moved to Il Conto's ADR-1009, "The ports finished" below, then to Il Conto's `main` at `5b3154a28`) 2026-11-26 (Fidelity's tranches per grant, "Fidelity's tranches are per grant" below), 2026-11-27 (CTFS's statements read again, "CTFS's statements read as code" below) and 2026-11-29 (Fidelity's core fund is the cash, "Fidelity's core money-market fund is the cash" below; Wealthsimple's sources, X-3c decision 4) and 2026-12-02 (CTFS's profile call stays refused, "CTFS's profile call stays refused" below; then CTFS reads its cards from session storage and the call is gone, "CTFS reads its cards from session storage" below; then CTFS takes its csrftoken from its cookie, "CTFS takes its csrftoken from its cookie" below, which supersedes 1.2.0's capture) and 2026-12-27 (Loblaw reads its products' barcodes, "Loblaw's barcodes" near the end, amended for 1.0.14; Amazon sends each order's own document, "Amazon's own documents" at the end) and 2026-12-28 (Amazon 1.7.1: a seller's invoice redirected off Amazon fails only its fetch, same section; then Amazon 1.7.2: the documents of orders Il Conto already has, "The backfill" in the same section)
 - Builds on ADR-1002 (the runner in the extension) and Il Conto's ADR-0987 (the adapter package, manifest and runtime); stream X-3 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md` (three streams: X-3a, X-3b, X-3c; calls 7, 13 and 14), design Decisions 1, 2 and 7
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 - One record, one part per stream, each as the stream decided it: X-3a (Tangerine, TD EasyWeb, TD WebBroker, BMO, and since 2026-11-25 CTFS, in the extension only until 2026-12-02), X-3b (ubank, ING Australia, CommBank, Vanguard Australia, AustralianSuper, Canada Life), X-3c (Wealthsimple, and since 2026-11-25 Morgan Stanley at Work and Fidelity NetBenefits). The parts below are kept as each stream wrote them; "The ports finished" says what the new pin closed and what is still open
@@ -1195,7 +1195,7 @@ the designer's call.
   extension's 16 KiB), which the extension holds only once Il Conto took the run (ADR-1002
   decision 41); a later run fetches none of those again. An order Il Conto has complete
   isn't read at all (ADR-1329), so a receipt sent before 1.7.0 gets its document only
-  after "Export everything again", 30 a run.
+  after "Export everything again", 30 a run (until 1.7.2's backfill, below).
 - **The hash and base64 in the adapter.** An adapter's scope has no `crypto` and no `btoa`
   (`runner/scope.js`), and the pinned runtime's schema needs `sha256` with the bytes: so
   the adapter holds a SHA-256 (FIPS 180-4) and a base64 encoder of its own, some 50 lines,
@@ -1225,3 +1225,20 @@ the designer's call.
   `ctx.fetch` has no `redirect` option, and a page's `redirect: 'manual'` reports no target,
   so the guard's own record of the blocked hop is what names the host. 1.7.0's mark in
   `ctx.extension.cache` is gone with it: 1.7.1 caches nothing.
+- **The backfill** (amended 2026-12-28, 1.7.2, the operator's retest: "2 orders Il Conto
+  already has, complete, were not read again", then "Nothing to send", so every receipt sent
+  before 1.0.30 kept its drawn receipt for good). Il Conto now says of each known receipt
+  whether it keeps the store's own document (`document`, listed as `import.known.documents`,
+  Il Conto's ADR-1283 as amended that day; the pin moved to Il Conto's `main` for its
+  runtime 0.1.5, whose `ctx.known.receipts()` gives `document` only from an Il Conto that
+  sends it). For a run whose Il Conto takes documents, an order Il Conto has complete with
+  `document: false`, not kept as sent with one before, is read again like a new order, its
+  details, charges and returns as before: only orders of the days the run reads (their
+  charges are in this run's Your Payments, so the receipt goes as it was), at most 30, the
+  newest first, sharing the run's 30 documents and 24 MiB with the new orders. One that gets
+  its document is sent again with it, which Il Conto's import takes as `updated` with
+  `changed: ["document"]`, edited receipts too (Il Conto's ADR-1431 decision 3); one that
+  doesn't (the limits, a menu that didn't read) isn't sent again. The log says how many were
+  read again and sent, and how many Il Conto still has without one, of any day ("a run from
+  an earlier day reads it"). An Il Conto without the flag (`document` absent) gets no
+  backfill, as before.
