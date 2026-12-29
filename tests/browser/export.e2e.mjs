@@ -29,7 +29,9 @@
 //   example catalogue has (Il Conto's ADR-1353, ADR-1357), "Add sources"
 //   opens on them as the person's, "Stop suggesting this" and "Suggest
 //   again" are kept there; and a run told what Il Conto has (its ADR-1283)
-//   leaves out the receipts it imported.
+//   leaves out the receipts it imported, the runner passing on each one's
+//   `document` as Il Conto says it (`import.known.documents`, 1.0.32: 1.0.31
+//   dropped it, so the Amazon stores' backfill never ran).
 
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -41,7 +43,7 @@ import { BROWSERS, eventually, runOn, settled, suite } from './harness.mjs';
 import { fakeIlConto, realIlConto } from './ilconto.mjs';
 import { action, addSources, connect, exportAll, key, savedFiles, serve, signedIn, sleep, until } from './exporting.mjs';
 import { pages as formats } from '../helpers/source-pages.mjs';
-import '../helpers/runner.mjs';
+import { load } from '../helpers/runner.mjs';
 
 
 
@@ -626,6 +628,14 @@ for (const name of BROWSERS) {
       assert.deepEqual(known.body.receipts.map((r) => r.id).sort(), [...ids].sort(), JSON.stringify(known.body));
       const complete = new Set(known.body.receipts.filter((r) => r.complete).map((r) => r.id));
       assert.ok(complete.size > 0, JSON.stringify(known.body));
+      // Whether Il Conto keeps each one's document, from one that says (`import.known.documents`):
+      // the runner's answer to the adapter (runner/runs.js) holds it as Il Conto sent it.
+      const version = await ilconto.api('GET', '/api/v1/version');
+      if ((version.body.capabilities || []).includes('import.known.documents')) {
+        assert.ok(known.body.receipts.every((r) => typeof r.document === 'boolean'), JSON.stringify(known.body));
+        const mapped = load('runner/runs.js').knownAnswer(known.body, ['receipts']).receipts;
+        assert.deepEqual(mapped.map((r) => [r.id, r.document]), known.body.receipts.map((r) => [r.id, r.document]));
+      }
       const sites = world.sites.state.site;
       try {
         const report = await runOn(world, { site: store.site, url: store.setup.page.url, setup: store.setup.page, adapter: { kind: 'bundled', id: store.manifest.id }, since: store.setup.since, known: true });

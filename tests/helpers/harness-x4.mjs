@@ -291,11 +291,13 @@ export function adapter(id) {
  * Runs adapter `a` (from `adapter`) on `site` (its own by default), with
  * `since` and `today` from its harness.json unless given, `page` changes to
  * its setup, `answer` (see FakeBrowser), and `known`, what Il Conto
- * already has (`ctx.known`'s answer; nothing without), and `extension`,
+ * already has (`ctx.known`'s answer; nothing without), or `knows`, the
+ * Host's `known` itself (runner/host.js's over a run of the runner's, so the
+ * answer is the runner's mapping of Il Conto's), and `extension`,
  * the run's `ctx.extension` (what the extension's realm adds: `wait`,
  * `kept`, `keep`; absent without it, as in Il Conto's harness). Answers the report.
  */
-export async function run(a, { site = a.site, since = a.setup.since, today = a.setup.today, page = {}, answer, known, extension } = {}) {
+export async function run(a, { site = a.site, since = a.setup.since, today = a.setup.today, page = {}, answer, known, knows, extension } = {}) {
   const run = runtime.loadAdapter((defineAdapter) => {
     // DOMParser as the extension's realm gives it (runner/scope.js), from linkedom as Il Conto's harness has it.
     const context = vm.createContext({ defineAdapter, DOMParser, URL, URLSearchParams, TextEncoder, TextDecoder });
@@ -311,6 +313,7 @@ export async function run(a, { site = a.site, since = a.setup.since, today = a.s
       return known;
     } };
   }
+  if (knows !== undefined) browser.known = knows;
   const withExtension = extension === undefined ? run : (ctx) => run({ ...ctx, extension });
   const result = await runtime.runAdapter(a.manifest, withExtension, browser, since === undefined || since === null ? {} : { since });
   return {

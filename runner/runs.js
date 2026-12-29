@@ -272,7 +272,11 @@
   /**
    * Il Conto's answer `got` (its `GET /api/v1/import/known`) for `kinds`
    * only: each entry's ids and flags, as the runtime reads them, nothing
-   * else it might hold, at most KNOWN_LIMITS of each.
+   * else it might hold, at most KNOWN_LIMITS of each. A receipt's
+   * `document` (whether Il Conto keeps the store's own document, from one
+   * listing `import.known.documents`) and `date` (its purchase day, from
+   * one listing `import.known.dates`) go on only as Il Conto sent them: an
+   * older Il Conto's receipt has neither, so nothing is backfilled for it.
    */
   function knownAnswer(got, kinds) {
     const text = (v) => typeof v === 'string';
@@ -281,7 +285,14 @@
     if (kinds.includes('receipts')) {
       out.receipts = list('receipts').filter((r) => r && text(r.store) && text(r.id) && text(r.imported_at))
         .slice(0, KNOWN_LIMITS.receipts)
-        .map((r) => ({ store: r.store, id: r.id, complete: r.complete === true, imported_at: r.imported_at }));
+        .map((r) => ({
+          store: r.store,
+          id: r.id,
+          complete: r.complete === true,
+          imported_at: r.imported_at,
+          ...(typeof r.document === 'boolean' ? { document: r.document } : {}),
+          ...(text(r.date) ? { date: r.date } : {}),
+        }));
     }
     if (kinds.includes('item_details')) {
       out.item_details = list('item_details').filter((i) => i && text(i.store) && text(i.code) && text(i.since))
