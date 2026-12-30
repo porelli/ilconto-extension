@@ -24,7 +24,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { eventually, settled } from './harness.mjs';
+import { BOUND_MS, eventually, settled } from './harness.mjs';
 
 const DRIVER = 'https://driver.example/';
 
@@ -48,6 +48,19 @@ const SEND = `window.__send = (message) => new Promise((resolve) => {
  */
 const started = (evaluate, file) => eventually(() => evaluate('Promise.resolve(globalThis.IlContoPageStarted).then(() => true)'), `${file} never finished starting`);
 
+/**
+ * The extension's service worker in `context`, waited for up to the startup
+ * bound ({@link BOUND_MS}, `ILCONTO_TEST_STARTUP_SECS`): Playwright's own 30 s
+ * ran out on a loaded GitHub runner (CI's run 52687790608, publish.e2e.mjs).
+ */
+async function extensionWorker(context) {
+  const [worker] = context.serviceWorkers();
+  if (worker) return worker;
+  return context.waitForEvent('serviceworker', { timeout: BOUND_MS }).catch((e) => {
+    throw new Error(`chromium never started the extension's service worker in ${BOUND_MS / 1000} s (ILCONTO_TEST_STARTUP_SECS): ${e.message}`);
+  });
+}
+
 async function chromium({ extension, proxyPort, locale, args = [] }) {
   const { chromium: browserType } = await import('playwright-core');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ilconto-ext-chromium-'));
@@ -66,12 +79,21 @@ async function chromium({ extension, proxyPort, locale, args = [] }) {
     ],
     env: { ...process.env, TZ: 'UTC' },
   });
-  let [worker] = context.serviceWorkers();
-  if (!worker) worker = await context.waitForEvent('serviceworker');
-  const id = new URL(worker.url()).host;
-  const driver = await context.newPage();
-  await driver.goto(DRIVER);
-  await driver.evaluate(SEND);
+  let id;
+  let driver;
+  try {
+    id = new URL((await extensionWorker(context)).url()).host;
+    driver = await context.newPage();
+    await driver.goto(DRIVER);
+    await driver.evaluate(SEND);
+  } catch (e) {
+    // A browser that didn't start as asked is ended, not left running: its
+    // connection would keep the test file alive after its suite failed, until
+    // the bound on a file (CI's run 52687790608: 29 minutes lost).
+    await context.close().catch(() => {});
+    fs.rmSync(profile, { recursive: true, force: true });
+    throw e;
+  }
   return {
     name: 'chromium',
     id,
@@ -187,6 +209,23 @@ async function startFirefox(extra) {
     env: { ...process.env, TZ: 'UTC', MOZ_CRASHREPORTER_DISABLE: '1', MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '1' },
   });
   firefoxes.set(proc, profile);
+  let socket = null;
+  try {
+    return await session(proc, profile, (opened) => {
+      socket = opened;
+    });
+  } catch (e) {
+    // No session: this Firefox ended, not left running to keep the test file alive.
+    if (socket !== null) socket.close();
+    if (proc.exitCode === null && proc.signalCode === null) proc.kill('SIGKILL');
+    firefoxes.delete(proc);
+    fs.rmSync(profile, { recursive: true, force: true });
+    throw e;
+  }
+}
+
+/** The BiDi session with the Firefox `proc` just started (its socket given to `opening` first), as startFirefox() answers it. */
+async function session(proc, profile, opening) {
   const endpoint = await new Promise((resolve, reject) => {
     let seen = '';
     const on = (chunk) => {
@@ -201,6 +240,7 @@ async function startFirefox(extra) {
     proc.on('error', (error) => reject(new Error(`firefox didn't start (${error.message}): set FIREFOX to its binary`)));
   });
   const socket = new WebSocket(`${endpoint}/session`);
+  opening(socket);
   await new Promise((resolve, reject) => {
     socket.onopen = resolve;
     socket.onerror = reject;
@@ -261,7 +301,6 @@ async function firefox({ extension, proxyPort, prefs = {} }) {
     'network.proxy.allow_hijacking_localhost': true,
   };
   const { bidi, close } = await startFirefox({ ...proxy, ...prefs });
-  await bidi('webExtension.install', { extensionData: { type: 'path', path: extension } });
   const evaluate = async (context, expression) => {
     const r = await bidi('script.evaluate', { expression, target: { context }, awaitPromise: true, resultOwnership: 'none', serializationOptions: { maxObjectDepth: 64 } });
     if (r.type === 'exception') throw new Error(r.exceptionDetails.text);
@@ -303,8 +342,16 @@ async function firefox({ extension, proxyPort, prefs = {} }) {
       return true;
     })()`);
   };
-  const driver = await open(DRIVER);
-  await evaluate(driver, `${SEND}; 1`);
+  let driver;
+  try {
+    await bidi('webExtension.install', { extensionData: { type: 'path', path: extension } });
+    driver = await open(DRIVER);
+    await evaluate(driver, `${SEND}; 1`);
+  } catch (e) {
+    // Not started as asked: ended, not left running to keep the test file alive (as chromium()).
+    await close();
+    throw e;
+  }
   const send = (message) => evaluate(driver, `window.__send(${JSON.stringify(message)}).then((a) => JSON.stringify(a))`).then((t) => JSON.parse(t));
   return {
     name: 'firefox',
