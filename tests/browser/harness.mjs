@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { launch } from './browsers.mjs';
+import { killBrowsers, launch } from './browsers.mjs';
 import { buildTestExtension, FIXTURES } from './extension.mjs';
 import { Site, startSites } from './sites.mjs';
 
@@ -126,6 +126,19 @@ export { Site };
 export const BOUND_MS = 1000 * (Number(process.env.ILCONTO_TEST_STARTUP_SECS) || 120);
 
 /**
+ * How long one test file may run (`ILCONTO_TEST_FILE_SECS`, default 1800 s,
+ * well above the slowest file on a loaded host): then it fails, saying so,
+ * its browsers killed. A browser that never answers a command kept runs
+ * waiting for days on the build hosts, each holding a slot (2026-12-30).
+ */
+export const FILE_MS = 1000 * (Number(process.env.ILCONTO_TEST_FILE_SECS) || 1800);
+setTimeout(() => {
+  process.stderr.write(`\n${path.relative(process.cwd(), process.argv[1] || 'this test file')} still ran after ${FILE_MS / 1000} s (ILCONTO_TEST_FILE_SECS): stopped, its browsers killed\n`);
+  killBrowsers();
+  process.exit(1);
+}, FILE_MS).unref();
+
+/**
  * `check()`'s first truthy answer, asked every 100 ms, or its last answer
  * once `bound` ({@link BOUND_MS} unless given) has passed: for a wait the test asserts on after it,
  * so that a miss fails with the assertion's own message.
@@ -133,9 +146,26 @@ export const BOUND_MS = 1000 * (Number(process.env.ILCONTO_TEST_STARTUP_SECS) ||
 export async function settled(check, bound = BOUND_MS) {
   const end = Date.now() + bound;
   for (;;) {
-    const value = await check();
+    const value = await within(check(), end);
     if (value || Date.now() > end) return value;
     await new Promise((r) => setTimeout(r, 100));
+  }
+}
+
+/**
+ * What `answer` (a check's) resolves to, or undefined once `end` passed
+ * first: a check that never answers (a page's promise that never settles)
+ * ends its wait at the wait's own bound, with the wait's own message.
+ */
+async function within(answer, end) {
+  let timer;
+  const late = new Promise((r) => {
+    timer = setTimeout(() => r(undefined), Math.max(0, end - Date.now()));
+  });
+  try {
+    return await Promise.race([answer, late]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 

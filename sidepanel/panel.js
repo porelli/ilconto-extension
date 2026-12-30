@@ -123,7 +123,13 @@
   page.onSteps(renderChip);
   chip.addEventListener('click', () => openSettings('ilconto'));
 
-  (async () => {
+  /**
+   * The panel's start: its listeners, then the tab it follows first (the
+   * window's active one, or none). Kept as IlContoPageStarted, which the
+   * tests' page() waits on: a tab followed before it ends is replaced by
+   * the start's own (accepted.e2e.mjs lost its screen so, 2026-12-30).
+   */
+  globalThis.IlContoPageStarted = (async () => {
     const own = ext.tabs.getCurrent ? await ext.tabs.getCurrent() : undefined;
     // The same panel in a tab, from the side panel or sidebar (none in a tab already).
     const inTab = document.getElementById('be-panel-tab');

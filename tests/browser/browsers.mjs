@@ -40,6 +40,14 @@ const SEND = `window.__send = (message) => new Promise((resolve) => {
   window.postMessage({ toExtension: true, n, message }, window.location.origin);
 });`;
 
+/**
+ * Waits for an extension page's own start, for one that keeps it as
+ * `IlContoPageStarted` (the side panel's: the tab it follows first): a
+ * test that drives the page before then has its doing replaced by the
+ * start's. `evaluate(expression)` evaluates in the page.
+ */
+const started = (evaluate, file) => eventually(() => evaluate('Promise.resolve(globalThis.IlContoPageStarted).then(() => true)'), `${file} never finished starting`);
+
 async function chromium({ extension, proxyPort, locale, args = [] }) {
   const { chromium: browserType } = await import('playwright-core');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ilconto-ext-chromium-'));
@@ -91,10 +99,12 @@ async function chromium({ extension, proxyPort, locale, args = [] }) {
         await driver.evaluate((m) => window.__send(m), { ilcontoTest: 'open-page', path: file, window });
         const page = await opened;
         await page.waitForLoadState('load');
+        await started((e) => page.evaluate(e), file);
         return page;
       }
       const page = await context.newPage();
       await page.goto(`chrome-extension://${id}/${file}`);
+      await started((e) => page.evaluate(e), file);
       return page;
     },
     /** The service worker stopped, as Chrome stops an idle one: the next event starts it again. */
@@ -117,6 +127,24 @@ async function chromium({ extension, proxyPort, locale, args = [] }) {
     },
   };
 }
+
+/**
+ * The Firefox processes started and not closed yet, with their profiles:
+ * Playwright ends its Chromium when this process exits, nothing ends a
+ * Firefox started here. A test file stopped mid-way (harness.mjs's bound on
+ * a file) ends them with killBrowsers(), as does this process's exit.
+ */
+const firefoxes = new Map();
+
+/** Every Firefox still running killed, its profile removed: synchronous, for an exiting process. */
+export function killBrowsers() {
+  for (const [proc, profile] of firefoxes) {
+    if (proc.exitCode === null && proc.signalCode === null) proc.kill('SIGKILL');
+    fs.rmSync(profile, { recursive: true, force: true });
+  }
+  firefoxes.clear();
+}
+process.on('exit', killBrowsers);
 
 /**
  * Firefox in a temporary profile with `prefs`, and a WebDriver BiDi session
@@ -158,6 +186,7 @@ async function startFirefox(extra) {
     // System access is required"), so page() never saw one load; older ones ignore it.
     env: { ...process.env, TZ: 'UTC', MOZ_CRASHREPORTER_DISABLE: '1', MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '1' },
   });
+  firefoxes.set(proc, profile);
   const endpoint = await new Promise((resolve, reject) => {
     let seen = '';
     const on = (chunk) => {
@@ -186,7 +215,19 @@ async function startFirefox(extra) {
     if (m.type === 'error') w.reject(new Error(`${m.error}: ${m.message}`));
     else w.resolve(m.result);
   };
+  // Firefox gone (crashed, killed): what waits for it fails, and so does anything asked after,
+  // rather than waiting forever for an answer that can't come (a closed socket drops what it is sent).
+  let closed = null;
+  socket.onclose = () => {
+    closed = new Error('firefox closed its BiDi session');
+    for (const w of waiting.values()) w.reject(closed);
+    waiting.clear();
+  };
   const bidi = (method, params = {}) => new Promise((resolve, reject) => {
+    if (closed !== null) {
+      reject(closed);
+      return;
+    }
     n += 1;
     waiting.set(n, { resolve, reject });
     socket.send(JSON.stringify({ id: n, method, params }));
@@ -200,7 +241,9 @@ async function startFirefox(extra) {
     }
     socket.close();
     proc.kill();
-    await new Promise((r) => (proc.exitCode !== null ? r() : proc.on('exit', r)));
+    // Ended already (its exit code, or the signal that ended it, as a crash's): nothing to wait for.
+    await new Promise((r) => (proc.exitCode !== null || proc.signalCode !== null ? r() : proc.on('exit', r)));
+    firefoxes.delete(proc);
     fs.rmSync(profile, { recursive: true, force: true });
   }
   return { bidi, close };
@@ -281,6 +324,7 @@ async function firefox({ extension, proxyPort, prefs = {} }) {
         return last === 'complete' && found.context;
       });
       if (!opened) throw new Error(`${file} didn't open (${last})`);
+      await started((e) => evaluate(opened, e), file);
       return opened;
     },
     allowUserScripts: async () => {},

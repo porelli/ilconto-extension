@@ -106,7 +106,7 @@ export const key = (ex) => `bundled:${ex.manifest.id}`;
  * screen shown, clicked ("All sources" first when neither is there); waits until it shows.
  */
 export function screen(world, panel, k) {
-  return until(() => world.browser.evaluate(panel, `(() => {
+  return eventually(() => world.browser.evaluate(panel, `(() => {
     const k = ${JSON.stringify(k)};
     const shown = !document.getElementById('be-source').hidden;
     if (shown && globalThis.IlContoPanelScreens && IlContoPanelScreens.current === k) return true;
@@ -114,7 +114,7 @@ export function screen(world, panel, k) {
     if (b) b.click();
     else if (shown) document.getElementById('be-back').click();
     return false;
-  })()`));
+  })()`), `the panel never showed the screen of ${k}`);
 }
 
 /** The side panel's home, as a person goes back to it ("All sources"); waits until it shows. */
