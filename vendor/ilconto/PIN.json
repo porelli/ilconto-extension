@@ -1,12 +1,12 @@
 {
   "about": "Il Conto files pinned by scripts/pin-ilconto.mjs (ADR-1002): rerun it to move the pin; scripts/check-pin.mjs holds the tree to this file.",
-  "commit": "4439485f89f91ab05f57ed8ccfc639ed3d703d5c",
-  "runtime": "0.1.5",
+  "commit": "29aed0080c73ab979dcfc73c2c9ff7295a944b43",
+  "runtime": "0.1.6",
   "built": {
-    "adapter-runtime.js": "d1a60db469589c6a709f38b01e7fc37b45c97f6c9acc0b434f49dfc388f11ae2",
-    "recipe-runner.js": "2a5854913b5e62b33d24ed811b81a404701d321dea9a42e5728637537db22eec",
-    "recipe-adapter.js": "e51e299053b560ab1b956e10ba7bd6dc63b6f08476ed5c6dcc807cd8d6772841",
-    "source-pages.js": "893b8b9373e2eb514e190506556a6c280d37249755c25ddc292c0bdb11a96929"
+    "adapter-runtime.js": "a11e5ecf260cd872d70cb01cca3de794ebe556a6863b80967b5ca709a4b58956",
+    "recipe-runner.js": "e001ac563cfc533099e8a52bd4820db28ff3ea48b5ec3e631ff6d0d6eb555e49",
+    "recipe-adapter.js": "2f23273d03c0e96e881aa1a273d293c3457746c8ac296316e07faa1b9b351e7d",
+    "source-pages.js": "0b1735a06f8152763eac64109b6df7bca6bee029a0db069d124d859201a27998"
   },
   "fixtures": {
     "adapters/examples/example-bank/adapter.js": "1a656878dfdf837489724c1afa6e011ab3989298",
@@ -203,7 +203,7 @@
     "crates/datapacks/schema/index.schema.json": "2e5d730a88850085a8d39f3780adf1a09a63c0e4",
     "crates/datapacks/schema/adapters.schema.json": "938469fec3ce82546165a7c47a8612aa8381e993",
     "crates/datapacks/schema/site-recipes.schema.json": "89b539ffa108a2f3004f7a4ccf295e0bc822dc2c",
-    "crates/datapacks/tests/fixtures/adapters/example.example-bank.json": "ec8ef0951361f91ef702e867c5caea9b5d037a4f",
+    "crates/datapacks/tests/fixtures/adapters/example.example-bank.json": "bfd12507d068045007b4343baed87e28beabc60a",
     "adapters/source-pages/fixtures/cases.json": "27767449f85546f79fca6138e01c6dfc57adf4c0",
     "adapters/source-pages/fixtures/conformance.json": "de41d70f7009013393e1b3d9febcdd751e06847b",
     "adapters/source-pages/fixtures/files-expected.json": "035016197909c48ea37bcf42672765f705452d30",
