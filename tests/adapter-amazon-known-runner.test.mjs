@@ -1,11 +1,13 @@
-// Il Conto extension: the Amazon adapters' backfill (1.7.2) the way a run
+// Il Conto extension: the Amazon adapters' backfills (1.7.2, 1.7.3) the way a run
 // gets what Il Conto already has: Il Conto's `GET /api/v1/import/known`
 // answer through the runner (runner/runs.js asks it before the run, then
 // answers the adapter's `known` from it), over the realm's Host
 // (runner/host.js), into the pinned runtime's `ctx.known` and the adapter.
 // The adapters' own tests hand the runtime `ctx.known`'s answer; this one
 // holds the runner's mapping to what the adapter reads (`document`, dropped
-// by 1.0.31's runner, so nothing was ever backfilled).
+// by 1.0.31's runner, so nothing was ever backfilled), and since 1.7.3 the
+// older orders' documents alone (`document` and `date`, for an Il Conto that
+// takes `receipts.document_only`).
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,7 +32,7 @@ const detailsOf = (report) => report.requests.filter((r) => r.url.includes('/ord
  * Host relaying `known` to it, the adapter on its synthetic pages. Answers
  * the adapter's report and what the runner asked Il Conto.
  */
-async function backfill(answer) {
+async function backfill(answer, { takes = ['receipts.store_document'], pages } = {}) {
   const asked = [];
   const world = fakes({
     bundled: async () => ({ [amazon.manifest.id]: { manifest: amazon.raw, file: `runner/adapters/${amazon.manifest.id}.js`, page: null } }),
@@ -53,8 +55,8 @@ async function backfill(answer) {
     })();
   });
   // Order 3 was sent with its document before (kept, ADR-1002 decision 41).
-  const extension = { takes: ['receipts.store_document'], kept: { v: 1, documents: '11100000030000003' }, keep: async () => {}, stay: () => {} };
-  const adapted = await run(amazon, { knows: relay.host.known, extension });
+  const extension = { takes, kept: { v: 1, documents: '11100000030000003' }, keep: async () => {}, stay: () => {} };
+  const adapted = await run(amazon, { knows: relay.host.known, extension, answer: pages });
   await say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
   assert.equal((await report).result.outcome, 'complete');
   return { adapted, asked };
@@ -84,4 +86,31 @@ test("Amazon.ca through the runner, from an Il Conto that doesn't say whether it
   assert.deepEqual(detailsOf(adapted), ['5']);
   assert.ok(adapted.logs.includes('Amazon.ca: 3 orders Il Conto already has, complete, were not read again'), adapted.logs.join('\n'));
   assert.equal(adapted.logs.some((l) => /without the store's own document|still lack/.test(l)), false, adapted.logs.join('\n'));
+});
+
+/** An older order (outside the run's days): its number, and Amazon's menu and printable summary of it. */
+const oid = (n) => `222-${String(n).padStart(7, '0')}-${String(n).padStart(7, '0')}`;
+const olderPages = (request) => {
+  const url = new URL(request.url);
+  const id = url.searchParams.get('orderId') ?? url.searchParams.get('orderID');
+  if (!id?.startsWith('222-')) return undefined;
+  const html = (text) => ({ status: 200, mediaType: 'text/html', headers: {}, body: new TextEncoder().encode(text) });
+  if (url.pathname === '/your-orders/invoice/popover') return html(`<ul><li><a href="/your-orders/order-details/printable?orderID=${id}">Printable Order Summary</a></li></ul>`);
+  if (url.pathname === '/your-orders/order-details/printable') return html(`<html><body><h1>Order #${id}</h1></body></html>`);
+  return undefined;
+};
+
+test("Amazon.ca's older backfill through the runner: Il Conto's receipts without their document, outside the run's days, by their `date`, reach ctx.known, so the newest get theirs alone", async () => {
+  const older = [3, 1, 2].map((n) => ({ store: 'amazon.ca', id: `amazon_${oid(n).replaceAll('-', '_')}`, complete: true, imported_at: '2025-06-01T00:00:00Z', total: '1.00', document: false, date: `2024-0${4 - n}-01` }));
+  const { adapted } = await backfill({ stores: ['amazon.ca'], receipts: [had(1, { document: true }), had(2, { document: true }), ...older], item_details: [] }, { takes: ['receipts.store_document', 'receipts.document_only'], pages: olderPages });
+  assert.equal(adapted.result.outcome, 'complete');
+  const alone = adapted.outputs.receipts.filter((r) => r.document_only);
+  // The newest first, by the day Il Conto has of each.
+  assert.deepEqual(alone.map((r) => r.id), [1, 2, 3].map((n) => `amazon_${oid(n).replaceAll('-', '_')}`));
+  assert.ok(alone.every((r) => r.document.media_type === 'text/html' && Object.keys(r).length === 3));
+  assert.ok(adapted.logs.includes("Amazon.ca: 3 older orders Il Conto has without the store's own document were read for it, the newest first: 3 sent with it alone, their receipts as Il Conto has them"), adapted.logs.join('\n'));
+  // From an Il Conto that doesn't take a document alone: none read.
+  const { adapted: before } = await backfill({ stores: ['amazon.ca'], receipts: older, item_details: [] }, { pages: olderPages });
+  assert.equal(before.outputs.receipts.some((r) => r.document_only), false);
+  assert.equal(before.requests.some((r) => r.url.includes('222-')), false);
 });

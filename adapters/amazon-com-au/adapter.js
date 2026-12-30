@@ -99,7 +99,12 @@
 // instead; the run goes on. An order Il Conto has complete but without its
 // document (an Il Conto that says so, `import.known.documents`) is read again
 // for it (1.7.2): within the run's days and the same limits, the newest first,
-// sent again as it was with its document, or not at all. An order number (`111-2345678-9012345`) is
+// sent again as it was with its document, or not at all. Older ones, outside
+// the run's days (1.7.3), get theirs from an Il Conto that takes a receipt's
+// document alone (`receipts.document_only`, Il Conto's ADR-1454): a few a run
+// (OLDER_DOCUMENTS, the newest first, within the run's limits), each read
+// from its "Invoice" menu by its number, and sent as the document alone, the
+// receipt as Il Conto has it: never sent again. An order number (`111-2345678-9012345`) is
 // 17 digits in dash-separated groups, which Il Conto's check for card
 // numbers would take for one about once in ten: the receipt's id writes it
 // with underscores, its link with the dashes encoded. When Amazon asks to confirm a person is
@@ -784,6 +789,13 @@ const DOCUMENT_BYTES = 10 * 1024 * 1024;
 const RUN_DOCUMENT_BYTES = 24 * 1024 * 1024;
 // The order numbers kept as sent with their document, the newest first (under the extension's 16 KiB).
 const KEPT_DOCUMENTS = 600;
+// An Il Conto that takes a receipt sent before as its document alone (Il Conto's ADR-1454, format 1.4).
+const DOCUMENT_ONLY = "receipts.document_only";
+// The older orders (outside the run's days) whose document a run reads at most, the newest first: a few
+// pages more a run, as a person opens them, until none is owed.
+const OLDER_DOCUMENTS = 10;
+// The older orders tried without getting their document, kept so the others go first next run.
+const KEPT_TRIED = 50;
 // An order's "Invoice" menu, linked from its details page (the operator's check, 2026-12-27).
 const INVOICE_MENU = "/your-orders/invoice/popover";
 // The menu's "Printable Order Summary" (and its older address), and a seller's own invoice, a PDF.
@@ -1008,27 +1020,31 @@ async function storeDocument(o, get, bytesAt, odd, site, room) {
   return { document: documentOf(bytes, "text/html", `${receiptId(o.id)}_order_summary.html`), size: bytes.length };
 }
 
-/**
- * Each of `orders`' receipts with its store's document (`storeDocument`),
- * the newest first, at most DOCUMENTS and RUN_DOCUMENT_BYTES a run, but an
- * order `extension.kept` says was sent with one; a busy page or the robot
- * check stops them (`stopped`, the product pages' own stop: none fetched).
- * The orders sent with one, this run's first, kept with `extension.keep`.
- * Counted in `odd`.
- */
 /** An order's number as the orders sent with their document are kept: its digits. */
 const compact = (id) => id.replaceAll("-", "");
 
 /** The orders a run before sent with their document (`ctx.extension.kept`), by their digits, the newest first. */
 const keptOf = (extension) => (extension.kept?.v === 1 ? String(extension.kept.documents ?? "").split(" ").filter((n) => /^\d{17}$/.test(n)) : []);
 
-async function withDocuments(orders, get, bytesAt, odd, site, extension, stopped) {
-  const kept = keptOf(extension);
+/** The older orders a run before read without getting their document (`ctx.extension.kept`'s `tried`), by their digits. */
+const triedOf = (extension) => (extension.kept?.v === 1 ? String(extension.kept.tried ?? "").split(" ").filter((n) => /^\d{17}$/.test(n)) : []);
+
+/**
+ * Each of `orders`' receipts with its store's document (`storeDocument`),
+ * the newest first, at most DOCUMENTS and RUN_DOCUMENT_BYTES a run, but an
+ * order `kept` (`keptOf`) says was sent with one; a busy page or the robot
+ * check stops them (`stopped`, the product pages' own stop: none fetched).
+ * Answers the orders sent with one (by their digits), how many were asked
+ * for theirs and the bytes they hold, for what the run reads after them.
+ * Counted in `odd`.
+ */
+async function withDocuments(orders, get, bytesAt, odd, site, kept, stopped) {
   const before = new Set(kept);
   const wanted = [...orders].sort((a, b) => b.receipt.date.localeCompare(a.receipt.date)).filter((o) => !before.has(compact(o.id)));
   odd.documentsKnown = orders.length - wanted.length;
   const sent = [];
   let bytes = 0;
+  let asked = 0;
   for (const [i, o] of wanted.entries()) {
     const got = stopped ?? (i === DOCUMENTS || bytes >= RUN_DOCUMENT_BYTES ? null : await storeDocument(o, get, bytesAt, odd, site, RUN_DOCUMENT_BYTES - bytes));
     if (got === null || typeof got === "string" || got.stop) {
@@ -1036,12 +1052,40 @@ async function withDocuments(orders, get, bytesAt, odd, site, extension, stopped
       odd.documentsLeft = wanted.length - i;
       break;
     }
+    asked++;
     if (got.document === undefined) continue;
     o.receipt.document = got.document;
     bytes += got.size;
     sent.push(compact(o.id));
   }
-  if (typeof extension.keep === "function") await extension.keep({ v: 1, documents: [...new Set([...sent, ...kept])].slice(0, KEPT_DOCUMENTS).join(" ") });
+  return { sent, asked, bytes };
+}
+
+/**
+ * The documents of `older` (orders Il Conto has without theirs, outside the
+ * run's days, the newest first: `{ id }`), each as the document alone of its
+ * receipt (Il Conto's ADR-1454: `{ id, document_only, document }`), read from
+ * its "Invoice" menu by its number (`storeDocument`), at most `most` orders
+ * and `room` bytes; a busy page or the robot check stops them. Answers the
+ * entries, the orders read (`read`) and those sent (`sent`, by their
+ * digits), and why they stopped (`stopped`, or null). Counted in `tally`.
+ */
+async function olderDocuments(older, get, bytesAt, tally, site, most, room) {
+  const out = { entries: [], read: [], sent: [], stopped: null };
+  for (const { id } of older.slice(0, Math.max(0, most))) {
+    if (room <= 0) break;
+    const got = await storeDocument({ id, menu: `${INVOICE_MENU}?orderId=${encodeURIComponent(id)}` }, get, bytesAt, tally, site, room);
+    if (got.stop) {
+      out.stopped = got.stop;
+      break;
+    }
+    out.read.push(compact(id));
+    if (got.document === undefined) continue;
+    out.entries.push({ id: receiptId(id), document_only: true, document: got.document });
+    out.sent.push(compact(id));
+    room -= got.size;
+  }
+  return out;
 }
 
 // Amazon's alert boxes, by kind, and the words of an order list's title in each store's language.
@@ -1272,6 +1316,19 @@ defineAdapter(async (ctx) => {
   // How many such orders Il Conto has of this store, of any day (a digital order's receipt is none: it has no document).
   const owed = takesDocuments ? [...knownReceipts].filter(([, r]) => r.complete === true && r.document === false).map(([rid]) => rid.slice(ID_PREFIX.length).replaceAll("_", "")).filter((n) => /^\d{17}$/.test(n) && !sentBefore.has(n)).length : 0;
   const backfill = new Set(takesDocuments ? ids.filter((id) => !digital(id) && !beforeCutoff(id) && owes(id)).slice(0, DOCUMENTS) : []);
+  // The older ones (1.7.3), outside the run's days, for an Il Conto that takes a receipt's document alone
+  // (`receipts.document_only`, Il Conto's ADR-1454; an older one reads none): the newest first by the day
+  // Il Conto has, those a run before tried without getting it last, at most OLDER_DOCUMENTS a run.
+  const takesAlone = takesDocuments && extension.takes.includes(DOCUMENT_ONLY);
+  const runDays = new Set(ids.filter((id) => !beforeCutoff(id)));
+  const tried = new Set(takesAlone ? triedOf(extension) : []);
+  const older = takesAlone
+    ? [...knownReceipts]
+        .filter(([rid, r]) => rid.startsWith(ID_PREFIX) && r.complete === true && r.document === false)
+        .map(([rid, r]) => ({ id: rid.slice(ID_PREFIX.length).replaceAll("_", "-"), date: typeof r.date === "string" ? r.date : "" }))
+        .filter(({ id }) => /^\d{3}-\d{7}-\d{7}$/.test(id) && !sentBefore.has(compact(id)) && !runDays.has(id))
+        .sort((a, b) => Number(tried.has(compact(a.id))) - Number(tried.has(compact(b.id))) || b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
+    : [];
   // A fetched details page that came without its date, items or summary: it, and every one after it, opened in the tab.
   let opening = false;
   let opened = 0;
@@ -1397,9 +1454,27 @@ defineAdapter(async (ctx) => {
   }
   // Then each order's own document, for an Il Conto that keeps it (ADR-1431): a limit here costs only documents.
   const documents = orders.length > 0 && takesDocuments;
+  const kept = takesDocuments ? keptOf(extension) : [];
+  let done = { sent: [], asked: 0, bytes: 0 };
   if (documents) {
     ctx.progress({ message: `${site.merchant}: the orders' own documents` });
-    await withDocuments(orders, get, bytesAt, odd, site, extension, odd.departmentsStopped ?? undefined);
+    done = await withDocuments(orders, get, bytesAt, odd, site, kept, odd.departmentsStopped ?? undefined);
+  }
+  // Then a few older orders' documents alone, within what the run's own left (1.7.3, Il Conto's ADR-1454).
+  const stoppedBefore = odd.departmentsStopped ?? odd.documentsStopped ?? null;
+  const backfilled = { entries: [], read: [], sent: [], stopped: null };
+  const olderOdd = { ...odd, invoices: 0, summaries: 0, menuless: 0, invoiceHosts: [], unreadInvoices: 0, severalInvoices: 0, summaryless: 0, summaryUnread: 0, tooLarge: 0, largeInvoices: 0 };
+  if (older.length > 0 && stoppedBefore === null) {
+    ctx.progress({ message: `${site.merchant}: the older orders' own documents` });
+    Object.assign(backfilled, await olderDocuments(older, get, bytesAt, olderOdd, site, Math.min(OLDER_DOCUMENTS, DOCUMENTS - done.asked), RUN_DOCUMENT_BYTES - done.bytes));
+  }
+  // The orders sent with their document, kept once Il Conto took the run, so a later run never fetches them
+  // again; and the older ones tried without it, last in line next run.
+  if (takesDocuments && (documents || older.length > 0) && typeof extension.keep === "function") {
+    const sent = new Set([...backfilled.sent, ...done.sent]);
+    const triedNow = backfilled.read.filter((n) => !sent.has(n));
+    const again = [...new Set([...triedNow, ...tried])].filter((n) => !sent.has(n)).slice(0, KEPT_TRIED);
+    await extension.keep({ v: 1, documents: [...new Set([...sent, ...kept])].slice(0, KEPT_DOCUMENTS).join(" "), ...(again.length ? { tried: again.join(" ") } : {}) });
   }
   // A backfilled order goes again only with its document: as it was, Il Conto has it already.
   const refetched = orders.filter((o) => backfill.has(o.id));
@@ -1407,7 +1482,11 @@ defineAdapter(async (ctx) => {
   for (const o of refetched) if (o.receipt.document === undefined) receipts.splice(receipts.indexOf(o.receipt), 1);
   if (had.size) ctx.log(`${site.merchant}: ${had.size} orders Il Conto already has, complete, were not read again`);
   if (refetched.length) ctx.log(`${site.merchant}: ${refetched.length} orders Il Conto has without the store's own document were read again for it: ${filled} sent again with it`);
-  if (owed - filled > 0) ctx.log(`${site.merchant}: ${owed - filled} orders Il Conto has still lack the store's own document: at most ${DOCUMENTS} a run are read again for it, the newest first, of the days the run reads`);
+  if (backfilled.read.length) ctx.log(`${site.merchant}: ${backfilled.read.length} older orders Il Conto has without the store's own document were read for it, the newest first: ${backfilled.sent.length} sent with it alone, their receipts as Il Conto has them`);
+  if (backfilled.stopped) ctx.log(`${site.merchant}: the older orders' documents stopped (${backfilled.stopped}): a later run reads them`);
+  const still = owed - filled - backfilled.sent.length;
+  if (still > 0 && takesAlone) ctx.log(`${site.merchant}: ${still} orders Il Conto has still lack the store's own document: each run reads it for up to ${OLDER_DOCUMENTS} older ones, the newest first, beside those of its own days`);
+  else if (still > 0) ctx.log(`${site.merchant}: ${still} orders Il Conto has still lack the store's own document: at most ${DOCUMENTS} a run are read again for it, the newest first, of the days the run reads`);
   if (odd.departmentsKnown) ctx.log(`${site.merchant}: ${odd.departmentsKnown} items' departments Il Conto already has: their product pages were not read again`);
   if (odd.departments) ctx.log(`${site.merchant}: ${odd.departments} items have their department from their product page`);
   if (odd.departmentless) ctx.log(`${site.merchant}: ${odd.departmentless} product pages showed no department: their items have none`);
@@ -1455,6 +1534,8 @@ defineAdapter(async (ctx) => {
   if (unpaid) ctx.log(`${site.merchant}: ${unpaid} digital/subscription orders in the order lists had no charge in Your Payments: left out (their details page isn't read)`);
   if (early) ctx.log(`${site.merchant}: ${early} orders were placed before the day asked: left out`);
   receipts.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  // The older orders' documents alone after the receipts: each names a receipt Il Conto has.
+  receipts.push(...backfilled.entries);
   if (receipts.length) await ctx.output.receipts(receipts);
   if (unlinked) ctx.log(`${site.merchant}: ${unlinked} order cards had no order link: their orders are left out`);
   if (missed || unlinked) ctx.status("partial", { reason: `${missed + unlinked} of ${retail.length + unlinked} ${site.merchant} orders couldn't be read` });

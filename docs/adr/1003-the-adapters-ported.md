@@ -1,7 +1,7 @@
 # ADR-1003: The extension's adapters, ported
 
 - Status: Proposed
-- Date: 2026-11-24; amended 2026-11-25 (the pin moved to Il Conto's ADR-1009, "The ports finished" below, then to Il Conto's `main` at `5b3154a28`) 2026-11-26 (Fidelity's tranches per grant, "Fidelity's tranches are per grant" below), 2026-11-27 (CTFS's statements read again, "CTFS's statements read as code" below) and 2026-11-29 (Fidelity's core fund is the cash, "Fidelity's core money-market fund is the cash" below; Wealthsimple's sources, X-3c decision 4) and 2026-12-02 (CTFS's profile call stays refused, "CTFS's profile call stays refused" below; then CTFS reads its cards from session storage and the call is gone, "CTFS reads its cards from session storage" below; then CTFS takes its csrftoken from its cookie, "CTFS takes its csrftoken from its cookie" below, which supersedes 1.2.0's capture) and 2026-12-27 (Loblaw reads its products' barcodes, "Loblaw's barcodes" near the end, amended for 1.0.14; Amazon sends each order's own document, "Amazon's own documents" at the end) and 2026-12-28 (Amazon 1.7.1: a seller's invoice redirected off Amazon fails only its fetch, same section; then Amazon 1.7.2: the documents of orders Il Conto already has, "The backfill" in the same section)
+- Date: 2026-11-24; amended 2026-11-25 (the pin moved to Il Conto's ADR-1009, "The ports finished" below, then to Il Conto's `main` at `5b3154a28`) 2026-11-26 (Fidelity's tranches per grant, "Fidelity's tranches are per grant" below), 2026-11-27 (CTFS's statements read again, "CTFS's statements read as code" below) and 2026-11-29 (Fidelity's core fund is the cash, "Fidelity's core money-market fund is the cash" below; Wealthsimple's sources, X-3c decision 4) and 2026-12-02 (CTFS's profile call stays refused, "CTFS's profile call stays refused" below; then CTFS reads its cards from session storage and the call is gone, "CTFS reads its cards from session storage" below; then CTFS takes its csrftoken from its cookie, "CTFS takes its csrftoken from its cookie" below, which supersedes 1.2.0's capture) and 2026-12-27 (Loblaw reads its products' barcodes, "Loblaw's barcodes" near the end, amended for 1.0.14; Amazon sends each order's own document, "Amazon's own documents" at the end) and 2026-12-28 (Amazon 1.7.1: a seller's invoice redirected off Amazon fails only its fetch, same section; then Amazon 1.7.2: the documents of orders Il Conto already has, "The backfill" in the same section) and 2026-12-30 (Amazon 1.7.3: the older orders' documents alone, "The older backfill" in the same section)
 - Builds on ADR-1002 (the runner in the extension) and Il Conto's ADR-0987 (the adapter package, manifest and runtime); stream X-3 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md` (three streams: X-3a, X-3b, X-3c; calls 7, 13 and 14), design Decisions 1, 2 and 7
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 - One record, one part per stream, each as the stream decided it: X-3a (Tangerine, TD EasyWeb, TD WebBroker, BMO, and since 2026-11-25 CTFS, in the extension only until 2026-12-02), X-3b (ubank, ING Australia, CommBank, Vanguard Australia, AustralianSuper, Canada Life), X-3c (Wealthsimple, and since 2026-11-25 Morgan Stanley at Work and Fidelity NetBenefits). The parts below are kept as each stream wrote them; "The ports finished" says what the new pin closed and what is still open
@@ -1242,3 +1242,35 @@ the designer's call.
   read again and sent, and how many Il Conto still has without one, of any day ("a run from
   an earlier day reads it"). An Il Conto without the flag (`document` absent) gets no
   backfill, as before.
+- **The older backfill** (amended 2026-12-30, 1.7.3, the operator's live run of 1.7.2: "146
+  orders Il Conto has still lack the store's own document: at most 30 a run are read again
+  for it, the newest first, of the days the run reads", orders no run's days reach). Il Conto
+  now takes a receipt sent before as its store's document alone (`{id, document_only: true,
+  document}` among a file's receipts, format 1.4, listed as `receipts.document_only`, Il
+  Conto's ADR-1454; the pin moved to Il Conto's `main` for its runtime 0.1.6, whose receipt
+  output takes one): nothing else of the receipt is read or changed, so an order outside the
+  run's days goes without its charges, and the stored receipt never changes. The rules
+  (designer's call within the user's decision of 2026-12-30):
+  - Only for a run the person started whose Il Conto lists both `receipts.store_document` and
+    `receipts.document_only` (the runner tells the adapter both in `ctx.extension.takes`, and
+    sends a document alone to no other server); documents off, an older Il Conto, a run for
+    files or the harness: none.
+  - The candidates are Il Conto's own (`ctx.known.receipts()`): complete, `document: false`,
+    an order number of the store, not kept as sent with a document before, and not of the
+    run's days (those listed from the day before `since`, which the 1.7.2 backfill reads). The
+    newest first by the day Il Conto has (`date`); one a run tried without getting its document
+    (kept as `tried`, at most 50) goes last next run, so one that never gets one blocks no
+    other.
+  - At most 10 a run (`OLDER_DOCUMENTS`: about a page of orders more a run, each its "Invoice"
+    menu by its number and then its invoice or printable summary, two or three requests,
+    fetched as the run's other pages are; 146 owed take 15 runs), after the run's own
+    documents and inside what they left of the run's 30 documents and 24 MiB. A rate limit's
+    answer or the robot check stops them (said, the run's receipts sent as read); so does a
+    stop of the product pages or of the run's own documents. Only the manifest's declared
+    hosts, as for any document; no sign-in page is read (one stops them as the robot check
+    does).
+  - Each sent goes after the run's receipts as its document alone (`ctx.output.receipts`), is
+    kept as sent with its document (the same list as 1.7.0's), and Il Conto answers it
+    `updated` with `changed: ["document"]` (`unchanged` for the same bytes).
+  - The log says how many older orders were read for their document and how many were sent,
+    why they stopped, and how many Il Conto still has without one.

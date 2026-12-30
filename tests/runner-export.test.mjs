@@ -1492,7 +1492,7 @@ test("a line's return day (receipts format 1.2) goes only to a server that lists
   assert.equal(exporter.CAPABILITIES.lineReturnBy, 'receipts.line_return_by');
   // Every field taken: the receipts as they are.
   const all = [receipt];
-  assert.equal(exporter.receiptsFor(all, [...v11, 'receipts.line_return_by', 'receipts.line_seller', 'receipts.line_department_path', 'receipts.store_document']), all);
+  assert.equal(exporter.receiptsFor(all, [...v11, 'receipts.line_return_by', 'receipts.line_seller', 'receipts.line_department_path', 'receipts.store_document', 'receipts.document_only']), all);
   // Only it taken, or all but it.
   assert.equal(exporter.receiptsFor([receipt], ['receipts.line_return_by'])[0].lines[0].return_by, '2026-12-31');
   for (const takes of [v11, []]) {
@@ -1515,7 +1515,7 @@ test("a line's seller and department path (receipts format 1.3) go only to a ser
 
 test("a receipt's store document (Il Conto's ADR-1431) goes only to a server that lists receipts.store_document; a run to it is told so (ctx.extension.takes), one for files alone isn't; the file keeps it", async () => {
   assert.equal(exporter.CAPABILITIES.storeDocument, 'receipts.store_document');
-  assert.deepEqual([...exporter.RUN_TAKES], ['receipts.store_document']);
+  assert.deepEqual([...exporter.RUN_TAKES], ['receipts.store_document', 'receipts.document_only']);
   const document = { media_type: 'text/html', file_name: 'order.html', sha256: 'a'.repeat(64), data: 'PGh0bWw+' };
   const receipt = { id: 'r', lines: [{ line_no: 1, kind: 'item' }], document };
   assert.deepEqual(exporter.receiptsFor([receipt], ['receipts.store_document'])[0].document, document);
@@ -1541,6 +1541,36 @@ test("a receipt's store document (Il Conto's ADR-1431) goes only to a server tha
   assert.deepEqual(['takes' in older.run, 'document' in older.receipt], [false, false]);
   const files = await sentTo(['receipts.store_document'], { files: true });
   assert.equal('takes' in files.run, false);
+});
+
+test("a receipt's document alone (format 1.4, Il Conto's ADR-1454) goes only to a server that lists receipts.document_only and receipts.store_document; a run to it is told so; the others get the receipts without it", async () => {
+  assert.equal(exporter.CAPABILITIES.documentOnly, 'receipts.document_only');
+  const document = { media_type: 'text/html', sha256: 'a'.repeat(64), data: 'PGh0bWw+' };
+  const receipt = { id: 'r', lines: [{ line_no: 1, kind: 'item' }] };
+  const alone = { id: 'old', document_only: true, document };
+  const both = ['receipts.store_document', 'receipts.document_only'];
+  assert.deepEqual(exporter.receiptsFor([receipt, alone], both), [receipt, alone]);
+  for (const takes of [['receipts.store_document'], ['receipts.document_only'], []]) {
+    assert.deepEqual(exporter.receiptsFor([receipt, alone], takes), [receipt], String(takes));
+  }
+  const withAlone = (r) => {
+    const base = reportOf(r.adapter);
+    return { ...base, outputs: { ...base.outputs, receipts: [...base.outputs.receipts, alone] } };
+  };
+  const sentTo = async (capabilities) => {
+    const w = world({ ends: { 'example.example-store': withAlone }, server: { capabilities: async () => capabilities } });
+    await withSources(w, ['example.example-store']);
+    await w.exporter.start({ ilconto: true });
+    await w.exporter.settled();
+    const sent = w.sent.find((x) => x[0] === 'receipts');
+    return { run: w.runs.at(-1), receipts: sent ? sent[1].receipts : [] };
+  };
+  const taken = await sentTo([...both, 'receipts.line_seller']);
+  assert.deepEqual(taken.run.takes, both);
+  assert.deepEqual(taken.receipts.filter((r) => r.document_only), [alone]);
+  const older = await sentTo(['receipts.store_document']);
+  assert.deepEqual(older.run.takes, ['receipts.store_document']);
+  assert.equal(older.receipts.some((r) => r.document_only), false);
 });
 
 test("each source's result holds its run's log (names and counts), for the export page's driver and the operator; none before it ran", async () => {

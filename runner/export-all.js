@@ -382,6 +382,9 @@
     lineDepartmentPath: 'receipts.line_department_path',
     // A receipt's `document`, the store's own (its invoice PDF, or its saved order page), kept beside its lines (Il Conto's ADR-1431).
     storeDocument: 'receipts.store_document',
+    // A receipt sent before as its store's document alone (`document_only`, format 1.4, Il Conto's ADR-1454):
+    // the document of an order outside a run's days, the receipt as Il Conto has it.
+    documentOnly: 'receipts.document_only',
     // A review batch's `started_at` and `ended_at`: when the run that read it began and ended, so
     // its source run in Il Conto's history lasts as long as the run did (not 0 s from the batch's arrival).
     runTimes: 'import.run_times',
@@ -402,11 +405,12 @@
   /**
    * What a run whose data goes to Il Conto is told its Il Conto takes
    * (`ctx.extension.takes`, ADR-1002 decision 41): the capabilities an
-   * adapter reads more for, so it reads nothing a server would drop. Only
-   * `receipts.store_document` so far: a store's adapter fetches its
-   * receipts' documents only for an Il Conto that keeps them.
+   * adapter reads more for, so it reads nothing a server would drop:
+   * `receipts.store_document`, a store's adapter fetching its receipts'
+   * documents only for an Il Conto that keeps them, and
+   * `receipts.document_only`, the documents of older receipts sent alone.
    */
-  const RUN_TAKES = new Set([CAPABILITIES.storeDocument]);
+  const RUN_TAKES = new Set([CAPABILITIES.storeDocument, CAPABILITIES.documentOnly]);
 
   /** The most accounts a review batch names, or a run's report says it couldn't read (Il Conto's ADR-1391). */
   const MAX_ACCOUNTS = 1000;
@@ -630,8 +634,9 @@
    * `receipts.line_department_path` (format 1.3), no `seller` or
    * `department_path`; without `receipts.store_document` (Il Conto's
    * ADR-1431), a receipt has no `document` (an older one holds such a
-   * receipt back). The adapters write them all; a
-   * receipts file keeps them (it is read by an Il Conto that takes them).
+   * receipt back); without both it and `receipts.document_only` (ADR-1454),
+   * a receipt's document alone isn't sent at all. The adapters write them
+   * all; a receipts file keeps them (it is read by an Il Conto that takes them).
    */
   function receiptsFor(receipts, takes) {
     const included = takes.includes(CAPABILITIES.taxIncluded);
@@ -641,7 +646,9 @@
     const seller = takes.includes(CAPABILITIES.lineSeller);
     const departmentPath = takes.includes(CAPABILITIES.lineDepartmentPath);
     const document = takes.includes(CAPABILITIES.storeDocument);
-    if (included && charged && paidOn && returnBy && seller && departmentPath && document) return receipts;
+    const alone = document && takes.includes(CAPABILITIES.documentOnly);
+    if (included && charged && paidOn && returnBy && seller && departmentPath && alone) return receipts;
+    const sent = alone ? receipts : receipts.filter((r) => !(r && typeof r === 'object' && 'document_only' in r));
     const line = (l) => {
       const { return_by: r, seller: s, department_path: d, ...rest } = l;
       return { ...rest, ...(returnBy && r !== undefined ? { return_by: r } : {}), ...(seller && s !== undefined ? { seller: s } : {}), ...(departmentPath && d !== undefined ? { department_path: d } : {}) };
@@ -650,7 +657,7 @@
       const { charged: c, paid_on: p, ...rest } = t;
       return { ...rest, ...(charged && c !== undefined ? { charged: c } : {}), ...(paidOn && p !== undefined ? { paid_on: p } : {}) };
     };
-    return receipts.map(({ document: d, ...r }) => ({
+    return sent.map(({ document: d, ...r }) => ({
       ...r,
       ...(document && d !== undefined ? { document: d } : {}),
       ...(Array.isArray(r.taxes) && !included ? { taxes: r.taxes.filter((t) => !t.included).map(({ included: _drop, ...t }) => t) } : {}),

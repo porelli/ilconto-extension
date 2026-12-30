@@ -126,7 +126,7 @@ export function storeSuite(a, want) {
     assert.deepEqual(a.manifest.hosts, [{ host: `www.${domain}`, purpose: "Your orders: the list of each year, opened in the run's tab, each order's details, invoice menu, printable summary and seller's invoice; Your Payments: each order's charges" }]);
     // Your Payments' next page is the page's own form, a POST that only reads.
     assert.deepEqual([a.manifest.capabilities, a.raw.writes, a.manifest.outputs], [{ navigate: true }, [{ method: 'POST', url: `${origin}/cpe/yourpayments/transactions` }], ['receipts']]);
-    assert.equal(a.manifest.version, '1.7.2');
+    assert.equal(a.manifest.version, '1.7.3');
     // Amazon's own file hosts, off the store's domain, which its pages (the sign-in
     // page's among them) draw with, and the sign-in page's encryption script.
     const files = ['scripts', 'styles', 'fonts'];
@@ -912,6 +912,116 @@ export function pathsSuite(copy, ca) {
       const report = await go(extension === undefined ? { known: owed } : { known: owed, extension });
       assert.deepEqual([detailsOf(report), report.outputs.receipts ?? []], [[], []]);
       assert.equal(report.logs.some((l) => /document/.test(l)), false, report.logs.join('\n'));
+    }
+  });
+
+  // The older backfill (1.7.3): orders outside the run's days get their document alone, from an Il Conto
+  // that takes one (`receipts.document_only`, Il Conto's ADR-1454), a few a run, the newest first.
+  const ALONE = 'receipts.document_only';
+  const oid = (n) => `222-${String(n).padStart(7, '0')}-${String(n).padStart(7, '0')}`;
+  const orid = (n) => `amazon_${oid(n).replaceAll('-', '_')}`;
+  const digitsOf = (n) => oid(n).replaceAll('-', '');
+  /** Il Conto's older receipts without their document: order `n` bought on day `n` days before 2025-05-31. */
+  const old = (n, more = {}) => ({ store: 'amazon.ca', id: orid(n), complete: true, document: false, imported_at: '2025-06-01T00:00:00Z', date: new Date(Date.UTC(2025, 4, 31 - n)).toISOString().slice(0, 10), ...more });
+  /** What Amazon answers of an older order: its "Invoice" menu, and its printable summary naming it. */
+  const olderPages = (request) => {
+    const url = new URL(request.url);
+    const id = url.searchParams.get('orderId') ?? url.searchParams.get('orderID');
+    if (!id?.startsWith('222-')) return undefined;
+    if (url.pathname === '/your-orders/invoice/popover') return html(`<ul><li><a href="/your-orders/order-details/printable?orderID=${id}">Printable Order Summary</a></li></ul>`);
+    if (url.pathname === '/your-orders/order-details/printable') return html(`<html><head><title>Order</title></head><body><h1>Order #${id}</h1><p>Synthetic order summary</p></body></html>`);
+    return undefined;
+  };
+  const olderAsked = (report) => report.requests.filter((r) => r.url.includes('orderId=222-')).map((r) => new URL(r.url).searchParams.get('orderId'));
+
+  test(`${name}'s code: the older backfill: orders Il Conto has without their document, outside the run's days, get it alone, at most 10 a run, the newest first, until none is owed`, async () => {
+    const plain = await go();
+    // Twelve older orders (listed out of order), and order 4, listed before the run's days, newest of them all.
+    const receipts = [had(4, { document: false, date: '2025-06-02' }), ...[7, 2, 12, 1, 9, 4, 11, 3, 10, 6, 8, 5].map((n) => old(n))];
+    const known = { receipts };
+    const { seen, extension } = realm([STORE, ALONE]);
+    const report = await go({ known, extension, answer: olderPages });
+    assert.equal(report.result.outcome, 'complete');
+    // The run's own orders as ever, each with its document.
+    assert.deepEqual(detailsOf(report), detailsOf(plain));
+    // Order 4's menu first (it isn't there: tried), then the nine newest older ones, each menu then its summary.
+    assert.deepEqual(olderAsked(report), [1, 2, 3, 4, 5, 6, 7, 8, 9].map(oid));
+    const asked = later(report).filter((u) => u.includes('111-0000004-0000004') || u.includes('222-'));
+    assert.equal(asked[0], '/your-orders/invoice/popover?orderId=111-0000004-0000004');
+    assert.deepEqual(asked.slice(1, 3), [`/your-orders/invoice/popover?orderId=${oid(1)}`, `/your-orders/order-details/printable?orderID=${oid(1)}`]);
+    // Sent after the run's receipts, each as its document alone: the receipt as Il Conto has it.
+    const alone = report.outputs.receipts.filter((r) => r.document_only);
+    assert.deepEqual(report.outputs.receipts.slice(0, -alone.length).map((r) => r.id), plain.outputs.receipts.map((r) => r.id));
+    assert.deepEqual(alone.map((r) => r.id), [1, 2, 3, 4, 5, 6, 7, 8, 9].map(orid));
+    for (const entry of alone) {
+      assert.deepEqual(Object.keys(entry), ['id', 'document_only', 'document']);
+      assert.deepEqual([entry.document_only, entry.document.media_type, entry.document.file_name], [true, 'text/html', `${entry.id}_order_summary.html`]);
+    }
+    assert.ok(bytesOf(alone[0].document).toString().includes(`Order #${oid(1)}`));
+    // The pinned runtime and Il Conto's format take them.
+    runtime.receiptsFile('amazon.ca', report.outputs.receipts, '2026-11-20T12:00:00Z');
+    for (const said of [
+      "Amazon.ca: 10 older orders Il Conto has without the store's own document were read for it, the newest first: 9 sent with it alone, their receipts as Il Conto has them",
+      "Amazon.ca: 4 orders Il Conto has still lack the store's own document: each run reads it for up to 10 older ones, the newest first, beside those of its own days",
+    ]) assert.ok(report.logs.includes(said), report.logs.join('\n'));
+    // The run's own documents' words count its own orders alone, as a run without the older backfill says them.
+    const own = await go({ known, extension: realm([STORE]).extension, answer: olderPages });
+    const words = (r) => r.logs.filter((l) => /have the store's own document:/.test(l));
+    assert.equal(words(own).length, 1);
+    assert.deepEqual(words(report), words(own));
+    // Kept as sent; order 4, tried without it, last in line next run.
+    assert.equal(seen.length, 1);
+    const sentNow = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(digitsOf);
+    assert.deepEqual(seen[0].documents.split(' ').slice(0, 9), sentNow);
+    assert.equal(seen[0].tried, '11100000040000004');
+    // The next run: the three left, then order 4 again; then nothing owed but order 4.
+    const next = await go({ known: { receipts: receipts.map((r) => (sentNow.includes(r.id.slice(7).replaceAll('_', '')) ? { ...r, document: true } : r)) }, extension: realm([STORE, ALONE], seen[0]).extension, answer: olderPages });
+    assert.deepEqual(olderAsked(next), [10, 11, 12].map(oid));
+    assert.equal(later(next).filter((u) => u.includes('111-0000004-0000004')).length, 1);
+    assert.deepEqual(next.outputs.receipts.filter((r) => r.document_only).map((r) => r.id), [10, 11, 12].map(orid));
+    assert.ok(next.logs.includes("Amazon.ca: 4 older orders Il Conto has without the store's own document were read for it, the newest first: 3 sent with it alone, their receipts as Il Conto has them"), next.logs.join('\n'));
+    assert.ok(next.logs.includes("Amazon.ca: 1 orders Il Conto has still lack the store's own document: each run reads it for up to 10 older ones, the newest first, beside those of its own days"), next.logs.join('\n'));
+  });
+
+  test(`${name}'s code: the older backfill stays inside the run's limits: none once the run's own documents took its 24 MiB, and a busy page or the robot check stops it, the run's receipts sent`, async () => {
+    const known = { receipts: [1, 2, 3].map((n) => old(n)) };
+    // The run's own orders' invoices fill its 24 MiB: no older order is read.
+    const menu = (n) => html(`<ul><li><a href="/documents/download/SYNTHETIC-big-${n}/invoice.pdf">Invoice</a></li></ul>`);
+    const eight = pdf(8 * 1024 * 1024);
+    const full = await go({ known, extension: realm([STORE, ALONE]).extension, answer: (request) => {
+      if (request.url.startsWith(`${MENU}111-`)) return menu(new URL(request.url).searchParams.get('orderId'));
+      return request.url.includes('/SYNTHETIC-big-') ? eight : olderPages(request);
+    } });
+    assert.equal(full.result.outcome, 'complete');
+    assert.deepEqual(olderAsked(full), []);
+    assert.ok(full.logs.includes("Amazon.ca: 3 orders Il Conto has still lack the store's own document: each run reads it for up to 10 older ones, the newest first, beside those of its own days"), full.logs.join('\n'));
+    // A rate limit's answer on an older order's menu stops them; what was read is sent, the rest wait.
+    const { seen, extension } = realm([STORE, ALONE]);
+    const busy = await go({ known, extension, answer: (request) => (request.url.includes(`orderId=${oid(2)}`) ? html('<html></html>', 503) : olderPages(request)) });
+    assert.equal(busy.result.outcome, 'complete');
+    assert.deepEqual(olderAsked(busy), [1, 2].map(oid));
+    assert.deepEqual(busy.outputs.receipts.filter((r) => r.document_only).map((r) => r.id), [orid(1)]);
+    assert.ok(busy.logs.some((l) => l.startsWith("Amazon.ca: the older orders' documents stopped (") && l.endsWith('): a later run reads them')), busy.logs.join('\n'));
+    assert.deepEqual(seen.at(-1).documents.split(' ')[0], digitsOf(1));
+    assert.equal('tried' in seen.at(-1), false);
+    // Its run's own documents stopped first (the robot check): none read at all.
+    const checked = await go({ known, extension: realm([STORE, ALONE]).extension, answer: (request) => (request.url.startsWith(`${MENU}111-`) ? html(page('list-2026.check.html')) : olderPages(request)) });
+    assert.deepEqual(olderAsked(checked), []);
+    // With nothing new in the run, the older ones are still read.
+    const quiet = await go({ known: { receipts: [...[1, 2, 3, 5].map((n) => had(n, { document: true })), old(1)] }, extension: realm([STORE, ALONE]).extension, answer: olderPages });
+    assert.deepEqual([olderAsked(quiet), quiet.outputs.receipts.map((r) => r.id)], [[oid(1)], [orid(1)]]);
+  });
+
+  test(`${name}'s code: no older backfill from an Il Conto that doesn't take a receipt's document alone (an older one), nor for a run whose Il Conto keeps no document`, async () => {
+    const known = { receipts: [had(4, { document: false }), ...[1, 2].map((n) => old(n))] };
+    for (const takes of [[STORE], [ALONE], []]) {
+      const { seen, extension } = realm(takes);
+      const report = await go({ known, extension, answer: olderPages });
+      assert.equal(report.result.outcome, 'complete');
+      assert.deepEqual(olderAsked(report), [], String(takes));
+      assert.equal(report.outputs.receipts.some((r) => r.document_only), false);
+      assert.equal(seen.some((k) => 'tried' in k), false);
+      if (takes[0] === STORE) assert.ok(report.logs.includes("Amazon.ca: 3 orders Il Conto has still lack the store's own document: at most 30 a run are read again for it, the newest first, of the days the run reads"), report.logs.join('\n'));
     }
   });
 }

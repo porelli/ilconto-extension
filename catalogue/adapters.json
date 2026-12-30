@@ -103,6 +103,17 @@
       },
       "changes": [
         {
+          "version": "1.7.3",
+          "summary": {
+            "en": "Older orders Il Conto has without the store’s own document get it too: up to 10 a run, the newest first, each sent as its document alone, the receipt as Il Conto has it (from an Il Conto that takes it).",
+            "fr": "Les commandes plus anciennes qu’Il Conto a sans le document du magasin le reçoivent aussi : jusqu’à 10 par exécution, les plus récentes d’abord, chacune envoyée comme son seul document, le reçu tel qu’Il Conto l’a (d’un Il Conto qui l’accepte).",
+            "it": "Anche gli ordini più vecchi che Il Conto ha senza il documento del negozio lo ricevono: fino a 10 per esecuzione, dai più recenti, ognuno inviato come solo documento, la ricevuta come Il Conto la ha (da un Il Conto che lo accetta).",
+            "de": "Auch ältere Bestellungen, die Il Conto ohne das eigene Dokument des Shops hat, bekommen es: bis zu 10 pro Lauf, die neuesten zuerst, jede als ihr Dokument allein gesendet, der Beleg so, wie Il Conto ihn hat (von einem Il Conto, das es annimmt).",
+            "es": "Los pedidos más antiguos que Il Conto tiene sin el documento propio de la tienda también lo reciben: hasta 10 por ejecución, los más recientes primero, cada uno enviado como su documento solo, el recibo como Il Conto lo tiene (de un Il Conto que lo acepta).",
+            "pt": "Os pedidos mais antigos que o Il Conto tem sem o documento próprio da loja também o recebem: até 10 por execução, os mais recentes primeiro, cada um enviado como o seu documento sozinho, o recibo como o Il Conto o tem (de um Il Conto que o aceita)."
+          }
+        },
+        {
           "version": "1.7.2",
           "summary": {
             "en": "Orders Il Conto already had without the store’s own document get it: up to 30 a run are read again, the newest first, and sent with their document.",
@@ -324,6 +335,17 @@
         "pt": "Os pedidos da Amazon.com como recibos, item por item, com cada produto."
       },
       "changes": [
+        {
+          "version": "1.7.3",
+          "summary": {
+            "en": "Older orders Il Conto has without the store’s own document get it too: up to 10 a run, the newest first, each sent as its document alone, the receipt as Il Conto has it (from an Il Conto that takes it).",
+            "fr": "Les commandes plus anciennes qu’Il Conto a sans le document du magasin le reçoivent aussi : jusqu’à 10 par exécution, les plus récentes d’abord, chacune envoyée comme son seul document, le reçu tel qu’Il Conto l’a (d’un Il Conto qui l’accepte).",
+            "it": "Anche gli ordini più vecchi che Il Conto ha senza il documento del negozio lo ricevono: fino a 10 per esecuzione, dai più recenti, ognuno inviato come solo documento, la ricevuta come Il Conto la ha (da un Il Conto che lo accetta).",
+            "de": "Auch ältere Bestellungen, die Il Conto ohne das eigene Dokument des Shops hat, bekommen es: bis zu 10 pro Lauf, die neuesten zuerst, jede als ihr Dokument allein gesendet, der Beleg so, wie Il Conto ihn hat (von einem Il Conto, das es annimmt).",
+            "es": "Los pedidos más antiguos que Il Conto tiene sin el documento propio de la tienda también lo reciben: hasta 10 por ejecución, los más recientes primero, cada uno enviado como su documento solo, el recibo como Il Conto lo tiene (de un Il Conto que lo acepta).",
+            "pt": "Os pedidos mais antigos que o Il Conto tem sem o documento próprio da loja também o recebem: até 10 por execução, os mais recentes primeiro, cada um enviado como o seu documento sozinho, o recibo como o Il Conto o tem (de um Il Conto que o aceita)."
+          }
+        },
         {
           "version": "1.7.2",
           "summary": {
@@ -547,6 +569,17 @@
       },
       "changes": [
         {
+          "version": "1.7.3",
+          "summary": {
+            "en": "Older orders Il Conto has without the store’s own document get it too: up to 10 a run, the newest first, each sent as its document alone, the receipt as Il Conto has it (from an Il Conto that takes it).",
+            "fr": "Les commandes plus anciennes qu’Il Conto a sans le document du magasin le reçoivent aussi : jusqu’à 10 par exécution, les plus récentes d’abord, chacune envoyée comme son seul document, le reçu tel qu’Il Conto l’a (d’un Il Conto qui l’accepte).",
+            "it": "Anche gli ordini più vecchi che Il Conto ha senza il documento del negozio lo ricevono: fino a 10 per esecuzione, dai più recenti, ognuno inviato come solo documento, la ricevuta come Il Conto la ha (da un Il Conto che lo accetta).",
+            "de": "Auch ältere Bestellungen, die Il Conto ohne das eigene Dokument des Shops hat, bekommen es: bis zu 10 pro Lauf, die neuesten zuerst, jede als ihr Dokument allein gesendet, der Beleg so, wie Il Conto ihn hat (von einem Il Conto, das es annimmt).",
+            "es": "Los pedidos más antiguos que Il Conto tiene sin el documento propio de la tienda también lo reciben: hasta 10 por ejecución, los más recientes primero, cada uno enviado como su documento solo, el recibo como Il Conto lo tiene (de un Il Conto que lo acepta).",
+            "pt": "Os pedidos mais antigos que o Il Conto tem sem o documento próprio da loja também o recebem: até 10 por execução, os mais recentes primeiro, cada um enviado como o seu documento sozinho, o recibo como o Il Conto o tem (de um Il Conto que o aceita)."
+          }
+        },
+        {
           "version": "1.7.2",
           "summary": {
             "en": "Orders Il Conto already had without the store’s own document get it: up to 30 a run are read again, the newest first, and sent with their document.",
@@ -768,6 +801,17 @@
         "pt": "Os pedidos da Amazon.de como recibos, item por item, com cada produto."
       },
       "changes": [
+        {
+          "version": "1.7.3",
+          "summary": {
+            "en": "Older orders Il Conto has without the store’s own document get it too: up to 10 a run, the newest first, each sent as its document alone, the receipt as Il Conto has it (from an Il Conto that takes it).",
+            "fr": "Les commandes plus anciennes qu’Il Conto a sans le document du magasin le reçoivent aussi : jusqu’à 10 par exécution, les plus récentes d’abord, chacune envoyée comme son seul document, le reçu tel qu’Il Conto l’a (d’un Il Conto qui l’accepte).",
+            "it": "Anche gli ordini più vecchi che Il Conto ha senza il documento del negozio lo ricevono: fino a 10 per esecuzione, dai più recenti, ognuno inviato come solo documento, la ricevuta come Il Conto la ha (da un Il Conto che lo accetta).",
+            "de": "Auch ältere Bestellungen, die Il Conto ohne das eigene Dokument des Shops hat, bekommen es: bis zu 10 pro Lauf, die neuesten zuerst, jede als ihr Dokument allein gesendet, der Beleg so, wie Il Conto ihn hat (von einem Il Conto, das es annimmt).",
+            "es": "Los pedidos más antiguos que Il Conto tiene sin el documento propio de la tienda también lo reciben: hasta 10 por ejecución, los más recientes primero, cada uno enviado como su documento solo, el recibo como Il Conto lo tiene (de un Il Conto que lo acepta).",
+            "pt": "Os pedidos mais antigos que o Il Conto tem sem o documento próprio da loja também o recebem: até 10 por execução, os mais recentes primeiro, cada um enviado como o seu documento sozinho, o recibo como o Il Conto o tem (de um Il Conto que o aceita)."
+          }
+        },
         {
           "version": "1.7.2",
           "summary": {
@@ -991,6 +1035,17 @@
       },
       "changes": [
         {
+          "version": "1.7.3",
+          "summary": {
+            "en": "Older orders Il Conto has without the store’s own document get it too: up to 10 a run, the newest first, each sent as its document alone, the receipt as Il Conto has it (from an Il Conto that takes it).",
+            "fr": "Les commandes plus anciennes qu’Il Conto a sans le document du magasin le reçoivent aussi : jusqu’à 10 par exécution, les plus récentes d’abord, chacune envoyée comme son seul document, le reçu tel qu’Il Conto l’a (d’un Il Conto qui l’accepte).",
+            "it": "Anche gli ordini più vecchi che Il Conto ha senza il documento del negozio lo ricevono: fino a 10 per esecuzione, dai più recenti, ognuno inviato come solo documento, la ricevuta come Il Conto la ha (da un Il Conto che lo accetta).",
+            "de": "Auch ältere Bestellungen, die Il Conto ohne das eigene Dokument des Shops hat, bekommen es: bis zu 10 pro Lauf, die neuesten zuerst, jede als ihr Dokument allein gesendet, der Beleg so, wie Il Conto ihn hat (von einem Il Conto, das es annimmt).",
+            "es": "Los pedidos más antiguos que Il Conto tiene sin el documento propio de la tienda también lo reciben: hasta 10 por ejecución, los más recientes primero, cada uno enviado como su documento solo, el recibo como Il Conto lo tiene (de un Il Conto que lo acepta).",
+            "pt": "Os pedidos mais antigos que o Il Conto tem sem o documento próprio da loja também o recebem: até 10 por execução, os mais recentes primeiro, cada um enviado como o seu documento sozinho, o recibo como o Il Conto o tem (de um Il Conto que o aceita)."
+          }
+        },
+        {
           "version": "1.7.2",
           "summary": {
             "en": "Orders Il Conto already had without the store’s own document get it: up to 30 a run are read again, the newest first, and sent with their document.",
@@ -1212,6 +1267,17 @@
         "pt": "Os pedidos da Amazon.it como recibos, item por item, com cada produto."
       },
       "changes": [
+        {
+          "version": "1.7.3",
+          "summary": {
+            "en": "Older orders Il Conto has without the store’s own document get it too: up to 10 a run, the newest first, each sent as its document alone, the receipt as Il Conto has it (from an Il Conto that takes it).",
+            "fr": "Les commandes plus anciennes qu’Il Conto a sans le document du magasin le reçoivent aussi : jusqu’à 10 par exécution, les plus récentes d’abord, chacune envoyée comme son seul document, le reçu tel qu’Il Conto l’a (d’un Il Conto qui l’accepte).",
+            "it": "Anche gli ordini più vecchi che Il Conto ha senza il documento del negozio lo ricevono: fino a 10 per esecuzione, dai più recenti, ognuno inviato come solo documento, la ricevuta come Il Conto la ha (da un Il Conto che lo accetta).",
+            "de": "Auch ältere Bestellungen, die Il Conto ohne das eigene Dokument des Shops hat, bekommen es: bis zu 10 pro Lauf, die neuesten zuerst, jede als ihr Dokument allein gesendet, der Beleg so, wie Il Conto ihn hat (von einem Il Conto, das es annimmt).",
+            "es": "Los pedidos más antiguos que Il Conto tiene sin el documento propio de la tienda también lo reciben: hasta 10 por ejecución, los más recientes primero, cada uno enviado como su documento solo, el recibo como Il Conto lo tiene (de un Il Conto que lo acepta).",
+            "pt": "Os pedidos mais antigos que o Il Conto tem sem o documento próprio da loja também o recebem: até 10 por execução, os mais recentes primeiro, cada um enviado como o seu documento sozinho, o recibo como o Il Conto o tem (de um Il Conto que o aceita)."
+          }
+        },
         {
           "version": "1.7.2",
           "summary": {
