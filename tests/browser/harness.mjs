@@ -25,7 +25,17 @@ export async function suite(name, { loopback, submit, prefs, locale, args, testA
   const built = buildTestExtension({ loopback, submit, testAdapters, variants });
   const sites = await startSites();
   sites.state.pages.set('https://driver.example/', DRIVER_PAGE);
-  const browser = await launch(name, { extension: name === 'chromium' ? built.chrome : built.firefox, proxyPort: sites.proxyPort, prefs, locale, args });
+  let browser;
+  try {
+    browser = await launch(name, { extension: name === 'chromium' ? built.chrome : built.firefox, proxyPort: sites.proxyPort, prefs, locale, args });
+  } catch (e) {
+    // The suite's before() fails with the browser's own error, and its sites end with it: left
+    // listening, they kept the file running after its suite failed, until the bound on a file
+    // (CI's run 52687790608, a worker that never came: 29 minutes lost, the job at its limit).
+    await sites.close();
+    built.remove();
+    throw e;
+  }
   return {
     built,
     sites,
@@ -126,12 +136,17 @@ export { Site };
 export const BOUND_MS = 1000 * (Number(process.env.ILCONTO_TEST_STARTUP_SECS) || 120);
 
 /**
- * How long one test file may run (`ILCONTO_TEST_FILE_SECS`, default 1800 s,
- * well above the slowest file on a loaded host): then it fails, saying so,
- * its browsers killed. A browser that never answers a command kept runs
- * waiting for days on the build hosts, each holding a slot (2026-12-30).
+ * How long one test file may run (`ILCONTO_TEST_FILE_SECS`, default 900 s):
+ * then it fails, saying so, its browsers killed. A browser that never
+ * answers a command kept runs waiting for days on the build hosts, each
+ * holding a slot (2026-12-30). The slowest file (stores.e2e.mjs) takes
+ * about 265 s on GitHub's runners in one browser, 340 s on a build host with
+ * every core busy (2026-12-30); 900 s leaves room for a
+ * slower one while a hung file still leaves the rest of the suite its time
+ * in CI's 45 min job (1800 s didn't: run 52687790608 ended at 44:58).
+ * Each wait has its own bound ({@link BOUND_MS}); this is only the last stop.
  */
-export const FILE_MS = 1000 * (Number(process.env.ILCONTO_TEST_FILE_SECS) || 1800);
+export const FILE_MS = 1000 * (Number(process.env.ILCONTO_TEST_FILE_SECS) || 900);
 setTimeout(() => {
   process.stderr.write(`\n${path.relative(process.cwd(), process.argv[1] || 'this test file')} still ran after ${FILE_MS / 1000} s (ILCONTO_TEST_FILE_SECS): stopped, its browsers killed\n`);
   killBrowsers();
