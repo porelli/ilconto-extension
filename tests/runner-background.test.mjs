@@ -1371,11 +1371,20 @@ test("a page the run's tab opens (Il Conto's ADR-1228): the tab's own navigation
       headers.fire({ tabId, statusCode: 200, responseHeaders: [{ name: 'X-Hop', value: 'app' }] });
       api.tabs.onUpdated.fire(tabId, { status: 'loading' }, { id: tabId });
       api.tabs.onUpdated.fire(tabId, { status: 'complete' }, { id: tabId, url: 'https://bank.example/app/' });
-      // A move to its fragment (Firefox's 'loading', with no 'complete' after it) is the same document.
-      api.tabs.onUpdated.fire(tabId, { status: 'loading' }, { id: tabId, url: 'https://bank.example/app/#/' });
     });
   };
   assert.deepEqual(await env.navigate(3, 'https://bank.example/entry'), { status: 200, headers: { 'x-hop': 'app' }, url: 'https://bank.example/app/' });
+  // The last document's headers after its 'complete' (Firefox): the same page, waited for again.
+  api.tabs.update = async (tabId, details) => {
+    setTimeout(() => {
+      const headers = api.webRequest.onHeadersReceived;
+      api.tabs.onUpdated.fire(tabId, { status: 'loading' }, { id: tabId, url: details.url });
+      headers.fire({ tabId, statusCode: 302, responseHeaders: [] });
+      api.tabs.onUpdated.fire(tabId, { status: 'complete' }, { id: tabId, url: 'https://bank.example/app/#/' });
+      headers.fire({ tabId, statusCode: 200, responseHeaders: [{ name: 'X-Hop', value: 'late' }] });
+    });
+  };
+  assert.deepEqual(await env.navigate(3, 'https://bank.example/entry'), { status: 200, headers: { 'x-hop': 'late' }, url: 'https://bank.example/app/#/' });
   // No document's headers (the guard or the network refused it): status 0.
   api.tabs.update = async (tabId) => {
     setTimeout(() => {

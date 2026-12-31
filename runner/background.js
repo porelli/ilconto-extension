@@ -109,9 +109,9 @@
      * redirect, a form it submits: TD EasyWeb's way from its accounts to a
      * card, ADR-1002 decision 43) is followed: the tab has loaded once a
      * document stayed NAVIGATION_SETTLE_MS without another starting. A
-     * move within the loaded document (its fragment: Firefox says
-     * 'loading' for the `#/` of EasyWeb's redirect and never 'complete'
-     * again) starts no other.
+     * document's response headers may come after its 'complete' (Firefox,
+     * EasyWeb's accounts app after its form's redirect): they only start
+     * that wait again; only a tab that starts loading ends it.
      */
     function navigateTab(tabId, url) {
       return new Promise((resolve, reject) => {
@@ -119,27 +119,29 @@
         let answer = { status: 0, headers: {} };
         let timer;
         let settle;
-        let loaded = null;
-        const withoutFragment = (address) => String(address || '').split('#')[0];
-        const hop = () => {
-          loading = true;
+        let landed;
+        const stay = () => {
           root.clearTimeout(settle);
-          settle = undefined;
+          settle = root.setTimeout(() => done(resolve, { ...answer, url: landed }), NAVIGATION_SETTLE_MS);
         };
         const headed = (details) => {
           if (details.tabId !== tabId) return;
-          hop();
+          loading = true;
           const headers = {};
           for (const h of details.responseHeaders || []) headers[String(h.name).toLowerCase()] = String(h.value === undefined ? '' : h.value);
           answer = { status: details.statusCode, headers };
+          if (settle !== undefined) stay();
         };
         const updated = (id, info, tab) => {
           if (id !== tabId) return;
-          if (info.status === 'loading' && !(settle !== undefined && withoutFragment(tab.url) === loaded)) hop();
-          if (info.status === 'complete' && loading) {
-            loaded = withoutFragment(tab.url);
+          if (info.status === 'loading') {
+            loading = true;
             root.clearTimeout(settle);
-            settle = root.setTimeout(() => done(resolve, { ...answer, url: tab.url }), NAVIGATION_SETTLE_MS);
+            settle = undefined;
+          }
+          if (info.status === 'complete' && loading) {
+            landed = tab.url;
+            stay();
           }
         };
         const done = (fn, value) => {

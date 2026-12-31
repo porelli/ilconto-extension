@@ -1125,8 +1125,10 @@ coordinator's calls.
    adapter says what to open, as before.
    - **A page that sends the tab on as it loads** (TD's chain: a redirect, a form its script
      submits) is followed: the extension's `navigateTab` answers once a document stayed loaded
-     `NAVIGATION_SETTLE_MS` (1 s) with no other main-frame request in the tab, with the last
+     `NAVIGATION_SETTLE_MS` (1 s) without the tab starting to load again, with the last
      document's status and headers and where it landed. Every page opened waits that second.
+     A document's response headers can reach the extension after its `complete` (Firefox, on
+     EasyWeb's redirect to its accounts app): they start the second again, they don't end it.
    - **TD EasyWeb (1.3.0)** reads the bank accounts from `/ms/` first; for a card whose first
      cycle is refused it opens NorthStar's entry with the card's route and its
      `accountIdentifier` (from the account list when it has one, else from
