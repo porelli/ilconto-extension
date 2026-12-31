@@ -5307,6 +5307,22 @@
       }
     }
   },
+  "run_sent_receipts_documents_added_one": {
+    "message": "$n$ document added",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_receipts_documents_added_other": {
+    "message": "$n$ documents added",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "run_sent_receipts_held_one": {
     "message": "$n$ waiting in your Inbox",
     "placeholders": {

@@ -297,7 +297,9 @@ export async function fakeIlConto() {
       }
       if (url.pathname === '/api/v1/import/receipts') {
         const run = `00000000-0000-4000-8000-${String(requests.length).padStart(12, '0')}`;
-        return json(res, 200, { source: value.source, run_id: run, source_run_id: run, review_path: `/imports?run=${run}`, added: value.receipts.length, updated: 0, unchanged: 0, edited_here: 0, not_yours: 0, held: 0, refused: 0, receipts: [] });
+        // A receipt's document alone (ADR-1454) is kept on the receipt sent before, as Il Conto does: unchanged, its document added.
+        const alone = value.receipts.filter((r) => r.document_only).length;
+        return json(res, 200, { source: value.source, run_id: run, source_run_id: run, review_path: `/imports?run=${run}`, added: value.receipts.length - alone, updated: 0, unchanged: alone, edited_here: 0, not_yours: 0, held: 0, refused: 0, documents_added: alone, receipts: [] });
       }
       if (req.method === 'PUT' && /^\/api\/v1\/source-runs\/[0-9a-f-]+\/network$/.test(url.pathname)) {
         res.writeHead(204);

@@ -854,7 +854,7 @@ export function pathsSuite(copy, ca) {
     assert.equal(report.result.outcome, 'complete');
     assert.deepEqual(detailsOf(report), ['1', '5']);
     assert.deepEqual(report.outputs.receipts.map((r) => r.id), [rid(5), rid(1)]);
-    // Order 1 as it was, now with its document (Il Conto takes it as `updated`, `changed: ["document"]`).
+    // Order 1 as it was, now with its document (Il Conto keeps it: `unchanged`, `document_added`).
     const { document, ...bare } = report.outputs.receipts.find((r) => r.id === rid(1));
     assert.deepEqual(bare, plain.outputs.receipts.find((r) => r.id === rid(1)));
     assert.deepEqual([document.media_type, document.file_name], ['application/pdf', 'amazon_111_0000001_0000001_invoice.pdf']);

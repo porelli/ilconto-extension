@@ -983,6 +983,8 @@
   "run_sent_new",
   "run_sent_nothing",
   "run_sent_receipts",
+  "run_sent_receipts_documents_added_one",
+  "run_sent_receipts_documents_added_other",
   "run_sent_receipts_held_one",
   "run_sent_receipts_held_other",
   "run_sent_receipts_refused_one",

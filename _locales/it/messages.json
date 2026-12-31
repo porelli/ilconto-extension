@@ -5307,6 +5307,22 @@
       }
     }
   },
+  "run_sent_receipts_documents_added_one": {
+    "message": "$n$ documento aggiunto",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_receipts_documents_added_other": {
+    "message": "$n$ documenti aggiunti",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "run_sent_receipts_held_one": {
     "message": "$n$ in attesa nella tua casella In arrivo",
     "placeholders": {
