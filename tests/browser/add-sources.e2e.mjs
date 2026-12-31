@@ -32,7 +32,7 @@ import { after, before, describe, test } from 'node:test';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 
-import { BROWSERS, suite } from './harness.mjs';
+import { BOUND_MS, BROWSERS, settled, suite } from './harness.mjs';
 import { fakeIlConto } from './ilconto.mjs';
 import { action, addSources, connect, exportAll, key, serve, signedIn, until } from './exporting.mjs';
 
@@ -73,6 +73,22 @@ for (const name of BROWSERS) {
       await world.close();
       await ilconto.close();
     });
+
+    /**
+     * The sources once they are `n` (of those `keys` names, every one if
+     * none), as the background lists them; else fails naming those there
+     * were, rather than leaving the test a TypeError.
+     */
+    async function sourcesOnce(n, keys = null) {
+      let seen = [];
+      const found = await settled(async () => {
+        const all = await action(world, { action: 'export-sources' });
+        seen = keys === null ? all : all.filter((s) => keys.includes(s.key));
+        return seen.length === n && seen;
+      });
+      if (!found) throw new Error(`the sources were never ${n} in ${BOUND_MS / 1000} s: ${JSON.stringify(seen.map((s) => s.key))}`);
+      return found;
+    }
 
     /** Settings at Add sources (or the page `panel` already is), and a person's clicks on it, counted from `clicks`. */
     async function opened(options, { panel = null, clicks = 0 } = {}) {
@@ -120,10 +136,7 @@ for (const name of BROWSERS) {
         assert.deepEqual(await evaluate("[document.getElementById('be-add-from-box').hidden, document.getElementById('be-add-start').getAttribute('aria-expanded')]"), [true, 'false']);
         assert.equal(await evaluate("document.getElementById('be-src-add').textContent"), 'Add 3 sources');
         await click('#be-src-add');
-        const added = await until(async () => {
-          const sources = await action(world, { action: 'export-sources' });
-          return sources.length === 3 && sources;
-        });
+        const added = await sourcesOnce(3);
         assert.deepEqual(added.map((s) => s.key).sort(), examples.map(key).sort());
         // Each on its default start page, its first export from as far back as the site goes.
         assert.deepEqual(added.map((s) => [s.url.startsWith('https://'), s.from]), [[true, null], [true, null], [true, null]]);
@@ -156,10 +169,7 @@ for (const name of BROWSERS) {
         const said = await until(() => on("(() => { const n = document.getElementById('be-status'); return n.querySelector('button') && document.activeElement === n.querySelector('button') && n.textContent; })()"));
         assert.equal(said, 'Removed 3 sources. Undo: put the 3 sources back');
         await press('#be-status button');
-        const back = await until(async () => {
-          const sources = await action(world, { action: 'export-sources' });
-          return sources.length === 3 && sources;
-        });
+        const back = await sourcesOnce(3);
         assert.deepEqual(back.map((s) => s.key), added.map((s) => s.key), 'each in its place');
       } finally {
         await world.browser.closeTab(sourcesPage);
@@ -183,10 +193,7 @@ for (const name of BROWSERS) {
         assert.ok(ticked, JSON.stringify(await evaluate(TICKED)));
         for (const ex of [bank, broker, store]) assert.deepEqual(ticked[key(ex)], ['Open in this window', ex.setup.page.url]);
         await click('#be-src-add');
-        const added = await until(async () => {
-          const sources = await action(world, { action: 'export-sources' });
-          return sources.length === Object.keys(ticked).length && sources;
-        });
+        const added = await sourcesOnce(Object.keys(ticked).length);
         for (const ex of [bank, broker, store]) assert.equal(added.find((s) => s.key === key(ex)).url, ex.setup.page.url);
         assert.equal(counted.clicks, 1);
       } finally {
@@ -223,11 +230,14 @@ for (const name of BROWSERS) {
         assert.ok(!asked.some((a) => a.startsWith('store.example')), asked.join(','));
         const theirs = questions.filter((q) => q.query.institutions.split(',').includes(named(bank))).map((q) => q.query.countries);
         assert.ok(theirs.includes([...bank.manifest.countries].sort().join(',')), theirs.join(' '));
+        // Every ticked row is added (the test adapters of the bank's site too, after the examples): the page
+        // says so once the last is in. A test that ended before then left the page's next add to land
+        // after the next test emptied the sources (2026-12-31: 3 sources where 2 were added).
+        const all = Number((await evaluate("document.getElementById('be-src-add').textContent")).match(/^Add (\d+) sources$/)[1]);
         await click('#be-src-add');
-        const added = await until(async () => {
-          const sources = (await action(world, { action: 'export-sources' })).filter((s) => [bank, broker, store].map(key).includes(s.key));
-          return sources.length === 3 && sources;
-        });
+        assert.equal(await until(() => evaluate(`document.getElementById('be-status').textContent === 'Added ${all} sources: Export all exports them next time.'`)), true, await evaluate("document.getElementById('be-status').textContent"));
+        assert.equal((await action(world, { action: 'export-sources' })).length, all);
+        const added = await sourcesOnce(3, [bank, broker, store].map(key));
         // No first day of the person's kept: where each starts is asked of Il Conto when it runs (a day kept now goes stale).
         assert.deepEqual(new Map(added.map((s) => [s.key, s.from])), new Map([[key(bank), null], [key(broker), null], [key(store), null]]));
       } finally {
@@ -291,10 +301,7 @@ for (const name of BROWSERS) {
         // Add: the bank and the broker, as ticked.
         assert.equal(await addText(), 'Add 2 sources');
         await click('#be-src-add');
-        const added = await until(async () => {
-          const sources = await action(world, { action: 'export-sources' });
-          return sources.length === 2 && sources;
-        });
+        const added = await sourcesOnce(2);
         assert.deepEqual(added.map((s) => s.key).sort(), [key(bank), key(broker)].sort());
         assert.equal(counted.clicks, 3, 'untick the store, clear the search, Add');
       } finally {
@@ -328,10 +335,7 @@ for (const name of BROWSERS) {
           // Their usual sources (theirs, and the store Il Conto has receipts from): one click once Add sources is open.
           assert.equal(await evaluate("document.getElementById('be-src-add').textContent"), 'Add 3 sources');
           await click('#be-src-add');
-          const added = await until(async () => {
-            const sources = await action(world, { action: 'export-sources' });
-            return sources.length === 3 && sources;
-          });
+          const added = await sourcesOnce(3);
           assert.deepEqual(added.map((s) => s.key).sort(), [bank, broker, store].map(key).sort());
           assert.equal(counted.clicks, 1, 'one click: Add');
         } finally {

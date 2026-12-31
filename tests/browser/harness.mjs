@@ -156,26 +156,36 @@ setTimeout(() => {
 /**
  * `check()`'s first truthy answer, asked every 100 ms, or its last answer
  * once `bound` ({@link BOUND_MS} unless given) has passed: for a wait the test asserts on after it,
- * so that a miss fails with the assertion's own message.
+ * so that a miss fails with the assertion's own message. A check still
+ * asking when the bound passes leaves the last answer that came (on a loaded
+ * host one often is: a lost answer made a wait end in undefined, and the
+ * test in a TypeError instead of its assertion, 2026-12-31); undefined only
+ * when no check ever answered.
  */
 export async function settled(check, bound = BOUND_MS) {
   const end = Date.now() + bound;
+  let last;
   for (;;) {
-    const value = await within(check(), end);
-    if (value || Date.now() > end) return value;
+    const answer = await within(check(), end);
+    if (answer === LATE) return last;
+    last = answer;
+    if (last || Date.now() > end) return last;
     await new Promise((r) => setTimeout(r, 100));
   }
 }
 
+/** What {@link within} answers for a check still asking at its end. */
+const LATE = Symbol('late');
+
 /**
- * What `answer` (a check's) resolves to, or undefined once `end` passed
+ * What `answer` (a check's) resolves to, or LATE once `end` passed
  * first: a check that never answers (a page's promise that never settles)
  * ends its wait at the wait's own bound, with the wait's own message.
  */
 async function within(answer, end) {
   let timer;
   const late = new Promise((r) => {
-    timer = setTimeout(() => r(undefined), Math.max(0, end - Date.now()));
+    timer = setTimeout(() => r(LATE), Math.max(0, end - Date.now()));
   });
   try {
     return await Promise.race([answer, late]);
