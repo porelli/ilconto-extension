@@ -10,10 +10,11 @@
 // (Aura). Three reads of one Apex controller, POSTed to
 // /identity/s/sfsites/aura with the app's own `aura.context` and
 // `aura.token` (the write narrowed to them, ADR-1009 decision 2, with the
-// framework's route check its app sends as the person moves about):
-// getPoliciesDetails (the member's plans), getProcesseedClaimList (sic, the
-// processed and refused claims of a plan) and getInProgressClaimList. Nothing
-// else of the controller is ever called: never the claim statements
+// framework's route check its app sends as the person moves about, and
+// getUserFlag, a read its claim history sends as it loads, which the adapter
+// never calls): getPoliciesDetails (the member's plans), getProcesseedClaimList
+// (sic, the processed and refused claims of a plan) and getInProgressClaimList.
+// Nothing else of the controller is ever called: never the claim statements
 // (retrieveProcessedClaimDocs) nor the page's own writes
 // (SavePDFTransactionData, deletePDFDataByTransaction).
 //
@@ -23,12 +24,17 @@
 //
 // A loaded claims page sits idle (below), so when the tab sends nothing at
 // once the run opens the claim history in it (the `navigate` capability, Il
-// Conto's ADR-1228; ADR-1002 decision 43), whose app sends its calls as it
-// loads (getProcesseedClaimList's among them), said in the run's log; it asks
-// the person to act only when that load sent nothing either. A page that
-// lands off the site (its sign-in) ends the run signed out. Where the runner
-// opens no pages (Il Conto's harness and apps: no `ctx.extension`), it asks
-// the person at once, as before.
+// Conto's ADR-1228; ADR-1002 decision 43), /identity/s/benefits/claim-history,
+// whose app POSTs its calls to AURA_PATH as it loads (getUserFlag,
+// getPoliciesDetails, getProcesseedClaimList and others: the operator's
+// trace of 2026-12-31, names only), said in the run's log; it asks the person
+// to act only when that load sent nothing either. A page that lands off the
+// site ends the run signed out: Canada Life's signed-out landing
+// (www.canadalife.com/sign-in.html, the operator's trace) or its Auth0
+// sign-in (secureme.canadalife.com); neither host is one of the adapter's,
+// so none of its pages is ever the adapter's own. Where the runner opens no
+// pages (Il Conto's harness and apps: no `ctx.extension`), it asks the
+// person at once, as before.
 //
 // Never read into what it sends: the patient's name (`patientsName`,
 // `relationToCustomer`), the drug's name and DIN, a service's description,
@@ -76,8 +82,13 @@ const SESSION_WAIT_MS = 40000;
 /** How long the tab's page, then the claim history the run opened, have to send a request before the person is asked. */
 const QUICK_WAIT_MS = 3000;
 const LOAD_WAIT_MS = 15000;
-/** The claim history, which the run opens when the tab sends nothing (its address as the claims app names it, `aura.pageURI`). */
-const CLAIMS_PAGE = "https://my.canadalife.com/identity/s/claims-history";
+/**
+ * The claim history, which the run opens when the tab sends nothing: the
+ * claims site's own (the operator's trace of 2026-12-31), whose app calls
+ * AURA_PATH. `/s/benefits/claim-history`, without `/identity`, is another
+ * site's, calling `/s/sfsites/aura`.
+ */
+const CLAIMS_PAGE = "https://my.canadalife.com/identity/s/benefits/claim-history";
 /** What the person is asked to do in their tab while the run waits for its session. */
 const WAIT_HINT = "Press Next page, or open your claim history again, in this tab now";
 /** The claims list's page: its offset steps by this many claims. */

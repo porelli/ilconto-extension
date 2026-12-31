@@ -358,6 +358,38 @@ for (const name of BROWSERS) {
       assert.deepEqual(none.report.outputs.investments, none.a.expected.outputs.investments, 'the export is kept');
     });
 
+    // Canada Life's pages that send nothing (a page left idle): the run opens the page whose load
+    // sends the calls the operator traced (2026-12-31), reads the session from them, and the
+    // guard lets them through (ADR-1009's aura_actions, which Firefox holds the page to).
+    for (const [adapter, opened, said] of [
+      ['canada-life', '/s/savings/your-portfolio', 'opened your portfolio in Canada Life, as its page sent nothing to read the session from'],
+      ['canada-life-benefits', '/identity/s/benefits/claim-history', 'opened your claim history in Canada Life, as its page sent nothing to read the session from'],
+    ]) {
+      test(`${adapter}: its page sending nothing, the run opens ${opened}, whose load's own calls give the session, none blocked (ADR-1002 decision 43)`, async () => {
+        const a = byName(adapter);
+        const { state } = world.sites;
+        state.hosts = new Set(hostNames(a.manifest));
+        state.csp = strict(hostNames(a.manifest));
+        state.pages.set(a.setup.page.url, { status: 200, type: 'text/html', body: Buffer.from('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Canada Life (synthetic, idle)</title></head><body><p>A synthetic page that sends nothing.</p></body></html>') });
+        const from = world.sites.log.length;
+        try {
+          const report = await runOn(world, { site: a.site, url: a.setup.page.url, setup: a.setup.page, adapter: { kind: 'bundled', id: a.manifest.id }, since: a.setup.since, clock: { now: Date.parse(`${a.setup.today}T12:00:00Z`) } });
+          assert.deepEqual(expectedOf(report), a.expected);
+          assert.ok(report.logs.includes(said), JSON.stringify(report.logs));
+          assert.equal(report.notice, null, 'the page\'s own calls are declared');
+          const log = world.sites.log.slice(from).filter((e) => e.url && !e.proxied);
+          const navigations = log.filter((e) => e.headers['sec-fetch-mode'] === 'navigate').map((e) => new URL(e.url).pathname);
+          assert.ok(navigations.includes(opened), navigations.join());
+          // The opened page's own calls reached the site (the run's own are r=901 on).
+          const own = log.filter((e) => e.method === 'POST' && Number(new URL(e.url).searchParams.get('r')) < 900).map((e) => JSON.parse(new URLSearchParams(e.body).get('message')).actions[0].params.method);
+          assert.ok(own.length >= 2, JSON.stringify(own));
+        } finally {
+          state.pages.delete(a.setup.page.url);
+          Object.assign(state, { hosts: new Set(), csp: null, inject: null });
+        }
+      });
+    }
+
     test('no rule of the guard is left once the runs end', async () => {
       const rules = await world.browser.send({ ilcontoTest: 'rules' });
       assert.deepEqual(rules.value, []);

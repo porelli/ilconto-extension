@@ -1861,6 +1861,17 @@
       },
       "changes": [
         {
+          "version": "1.2.1",
+          "summary": {
+            "en": "The requests your portfolio page sends as it loads, which the run reads the session from, are no longer blocked. Landing on Canada Life’s sign-in page ends the run signed out.",
+            "fr": "Les requêtes que la page de votre portefeuille envoie en se chargeant, dont l’exécution lit la session, ne sont plus bloquées. Arriver sur la page de connexion de Canada Vie termine l’exécution comme déconnectée.",
+            "it": "Le richieste che la pagina del tuo portafoglio invia mentre si carica, da cui l’esecuzione legge la sessione, non sono più bloccate. Arrivare sulla pagina di accesso di Canada Life termina l’esecuzione come disconnessa.",
+            "de": "Die Anfragen, die deine Portfolioseite beim Laden sendet und aus denen der Lauf die Sitzung liest, werden nicht mehr blockiert. Landet der Lauf auf der Anmeldeseite von Canada Life, endet er als abgemeldet.",
+            "es": "Las solicitudes que la página de tu cartera envía al cargarse, de las que la ejecución lee la sesión, ya no se bloquean. Llegar a la página de inicio de sesión de Canada Life termina la ejecución como sesión cerrada.",
+            "pt": "As solicitações que a página da sua carteira envia ao carregar, das quais a execução lê a sessão, não são mais bloqueadas. Chegar à página de login da Canada Life termina a execução como desconectada."
+          }
+        },
+        {
           "version": "1.2.0",
           "summary": {
             "en": "When Canada Life’s page sends nothing while the run waits, the run opens your portfolio in its tab and reads the session from the requests that page sends as it loads, instead of asking you to open a page. It asks you only when that page sends nothing either.",
@@ -1928,6 +1939,17 @@
         "pt": "Benefícios coletivos da Canada Life: seus pedidos de reembolso de saúde, odontológicos, de medicamentos e de conta de despesas, o que foi coberto e como cada um foi reembolsado."
       },
       "changes": [
+        {
+          "version": "1.1.1",
+          "summary": {
+            "en": "The run opens your claim history at its right address, and the requests that page sends as it loads are no longer blocked. Landing on Canada Life’s sign-in page ends the run signed out.",
+            "fr": "L’exécution ouvre votre historique des demandes à sa bonne adresse, et les requêtes que cette page envoie en se chargeant ne sont plus bloquées. Arriver sur la page de connexion de Canada Vie termine l’exécution comme déconnectée.",
+            "it": "L’esecuzione apre la cronologia delle richieste di rimborso al suo indirizzo giusto, e le richieste che quella pagina invia mentre si carica non sono più bloccate. Arrivare sulla pagina di accesso di Canada Life termina l’esecuzione come disconnessa.",
+            "de": "Der Lauf öffnet deinen Antragsverlauf unter seiner richtigen Adresse, und die Anfragen, die diese Seite beim Laden sendet, werden nicht mehr blockiert. Landet der Lauf auf der Anmeldeseite von Canada Life, endet er als abgemeldet.",
+            "es": "La ejecución abre tu historial de solicitudes en su dirección correcta, y las solicitudes que esa página envía al cargarse ya no se bloquean. Llegar a la página de inicio de sesión de Canada Life termina la ejecución como sesión cerrada.",
+            "pt": "A execução abre o seu histórico de pedidos no endereço certo, e as solicitações que essa página envia ao carregar não são mais bloqueadas. Chegar à página de login da Canada Life termina a execução como desconectada."
+          }
+        },
         {
           "version": "1.1.0",
           "summary": {
@@ -2687,6 +2709,17 @@
         "pt": "Contas bancárias e cartões do TD EasyWeb: suas transações, saldos e eStatements."
       },
       "changes": [
+        {
+          "version": "1.3.1",
+          "summary": {
+            "en": "Opening a card’s page or Statements & Documents follows EasyWeb’s own way there as it really goes, and finds a card’s page from your accounts’ summary. The card summary EasyWeb’s accounts page asks for as it loads is no longer blocked, and your tab is never taken back to Accounts Overview, which would ask TD to send a notification.",
+            "fr": "L’ouverture de la page d’une carte ou de Relevés et documents suit le vrai chemin d’EasyWeb jusque-là et trouve la page d’une carte dans le sommaire de vos comptes. Le sommaire de carte que la page de comptes d’EasyWeb demande en se chargeant n’est plus bloqué, et votre onglet n’est jamais ramené à l’Aperçu des comptes, ce qui demanderait à TD d’envoyer une notification.",
+            "it": "L’apertura della pagina di una carta o di Estratti conto e documenti segue la vera strada di EasyWeb fin lì e trova la pagina di una carta nel riepilogo dei tuoi conti. Il riepilogo della carta che la pagina dei conti di EasyWeb chiede mentre si carica non è più bloccato, e la tua scheda non viene mai riportata alla Panoramica dei conti, che chiederebbe a TD di inviare una notifica.",
+            "de": "Das Öffnen der Seite einer Karte oder von Auszüge und Dokumente folgt EasyWebs eigenem Weg dorthin, wie er wirklich verläuft, und findet die Seite einer Karte in der Übersicht deiner Konten. Die Kartenübersicht, die EasyWebs Kontoseite beim Laden anfragt, wird nicht mehr blockiert, und dein Tab wird nie zur Kontenübersicht zurückgebracht, die TD bitten würde, eine Benachrichtigung zu senden.",
+            "es": "Abrir la página de una tarjeta o Estados de cuenta y documentos sigue el camino real de EasyWeb hasta allí y encuentra la página de una tarjeta en el resumen de tus cuentas. El resumen de tarjeta que la página de cuentas de EasyWeb pide al cargarse ya no se bloquea, y tu pestaña nunca vuelve a Resumen de cuentas, que pediría a TD que enviara una notificación.",
+            "pt": "Abrir a página de um cartão ou Extratos e documentos segue o caminho real do EasyWeb até lá e encontra a página de um cartão no resumo das suas contas. O resumo do cartão que a página de contas do EasyWeb pede ao carregar não é mais bloqueado, e a sua aba nunca volta para a Visão geral das contas, o que pediria ao TD para enviar uma notificação."
+          }
+        },
         {
           "version": "1.3.0",
           "summary": {

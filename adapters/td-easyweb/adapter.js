@@ -17,17 +17,26 @@
 // the person's tab, one page at a time, each said in the run's log: the
 // NorthStar app's own way in, `TransferInFromNorthStarServlet` with the
 // page's route (and the card's `accountIdentifier`, another id than its
-// `accountKey`), which EasyWeb takes on by itself (the account's details,
-// `blank.jsp`, a form POST to `/waw/api/ssologin`, the WAW app at
-// `/waw/webui/acct/`; the operator's trace of 2026-12-31, names and paths
-// only). Only that first page is the adapter's; the site does the rest, and
-// the tab is left where it ends (the `/ms/` API still answers there, and
-// nothing loads NorthStar again). The SSO POST is the page's own and a
-// session's handoff, no change of anything, so it is declared as a write
-// (decision 34), which the adapter never sends. A page that lands off
-// EasyWeb (its sign-in) ends the run signed out. Where the runner opens no
-// pages (Il Conto's harness and apps: no `ctx.extension`), the run says
-// what to open instead, as before.
+// `accountKey`, read from the accounts' summary by `accountKey`: Accounts
+// Overview doesn't call the account list, which the adapter reads its
+// accounts from with the app's headers). EasyWeb takes it on by itself (the
+// operator's trace of 2026-12-31, names, paths and statuses only): the entry
+// (200), `/waw/ezw/blank.jsp` (200), the route's page, `AccountDetailsServlet`
+// or `EStatementAccountRepositoryServlet` (200), the first three pages that
+// move on by themselves; then that page's form POST to `/waw/api/ssologin`
+// (301 to `/waw/webui/acct/`) and the WAW app there (200). Only the entry is
+// the adapter's; the site does the rest. The SSO POST is the page's own and
+// a session's handoff, and the card's WAW app also POSTs
+// `/ms/clty/v1/summary/card` (an XHR) as it loads: neither changes anything,
+// so both are declared as writes (decision 34), which the adapter never
+// sends. The tab is left on `/waw/webui/acct/`, where it ends: the `/ms/` API
+// still answers there, and going back to Accounts Overview would load
+// NorthStar again, which POSTs `/waw/api/common/transferout` and
+// `sendnotification` (below), so the adapter never opens NorthStar's pages
+// (`OCATransferInServlet`, `FinancialSummaryServlet`, `/ui/ew/fs`). A page
+// that lands off EasyWeb (its sign-in) ends the run signed out. Where the
+// runner opens no pages (Il Conto's harness and apps: no `ctx.extension`),
+// the run says what to open instead, as before.
 //
 // The eStatements are also read, as the content script read them with
 // pdf.js, by code (no AI): `ctx.pdf.read` (the `pdf` capability) gives a
@@ -82,7 +91,7 @@ const STATEMENTS_ROUTE = "servlet/com.td.estatement.servlet.EStatementAccountRep
 const LANDED = "/waw/webui/acct/";
 /** How long a page that didn't reach LANDED gets to go on by itself. */
 const LANDING_MS = 2000;
-/** The accounts' summary, which names each card's page (`accountIdentifier`) when the list doesn't. */
+/** The accounts' summary, which names each card's page (`accountIdentifier`, by its `accountKey`). */
 const SUMMARY = `${ORIGIN}/ms/uainq/v1/accounts/summary`;
 const NO_STATEMENTS =
   "its history before TD's online horizon is in its eStatements, which EasyWeb didn't open: open Statements & Documents in EasyWeb once, then run again";
@@ -824,8 +833,6 @@ defineAdapter(async (ctx) => {
     },
     type: a.accountType,
     balance: a.accountBalance && typeof a.accountBalance.amt === "number" ? a.accountBalance.amt : null,
-    // The id a card's page is opened by, when the list gives it (else the summary's).
-    identifier: typeof a.accountIdentifier === "string" && a.accountIdentifier !== "" ? a.accountIdentifier : undefined,
   }));
   const accounts = listed.map((l) => l.account);
   await ctx.output.accounts(accounts);
@@ -849,16 +856,13 @@ defineAdapter(async (ctx) => {
   const short = new Set();
   // The first day each account's API rows start on: a statement fills only before it.
   const online = new Map();
-  // The summary's ids of the cards' pages, read once, when a card the list gives none of needs its page.
+  // The summary's ids of the cards' pages, read once, when a card first needs its page.
   let summary;
-  /** Opens the page of card `n` of the list (`identifier`, or the summary's for `key`): null, or why it didn't. */
-  const reopen = async (n, key, identifier) => {
+  /** Opens the page of card `n` of the list (the summary's id for its `key`): null, or why it didn't. */
+  const reopen = async (n, key) => {
     if (!opens(ctx)) return NO_CARD_SESSION;
-    let id = identifier;
-    if (id === undefined) {
-      if (summary === undefined) summary = await summaryIdentifiers(ctx);
-      id = summary.get(key);
-    }
+    if (summary === undefined) summary = await summaryIdentifiers(ctx);
+    const id = summary.get(key);
     if (id === undefined) {
       ctx.log(`account ${n}: EasyWeb's accounts don't say how to open the card's page`);
       return NO_CARD_SESSION;
@@ -867,11 +871,11 @@ defineAdapter(async (ctx) => {
     return null;
   };
   try {
-    for (const [done, { account, type, identifier }] of listed.entries()) {
+    for (const [done, { account, type }] of listed.entries()) {
       ctx.progress({ message: `Account ${done + 1} of ${listed.length}`, done, total: listed.length });
       let read;
       if (BANKING.includes(type)) read = await bank(ctx, account, ctx.since, today);
-      else if (CARDS.includes(type)) read = await card(ctx, account, ctx.since, () => reopen(done + 1, account.account_id, identifier));
+      else if (CARDS.includes(type)) read = await card(ctx, account, ctx.since, () => reopen(done + 1, account.account_id));
       else {
         ctx.log(`account ${done + 1} is of a type this adapter doesn't read (${type})`);
         continue;

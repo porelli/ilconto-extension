@@ -251,7 +251,7 @@ test("statements EasyWeb didn't open: an account whose history needed them fails
 const ENTRY = 'https://easyweb.td.com/waw/ezw/servlet/TransferInFromNorthStarServlet';
 const CARD_PAGE = (id) => `${ENTRY}?ezwTargetRoute=servlet/ca.tdbank.banking.servlet.AccountDetailsServlet&accountIdentifier=${id}`;
 const STATEMENTS_PAGE = `${ENTRY}?ezwTargetRoute=servlet/com.td.estatement.servlet.EStatementAccountRepositoryServlet`;
-const LANDED = 'https://easyweb.td.com/waw/webui/acct/#/';
+const LANDED = 'https://easyweb.td.com/waw/webui/acct/';
 const SUMMARY = 'https://easyweb.td.com/ms/uainq/v1/accounts/summary';
 
 /** The extension's realm's ctx.extension, its waits kept. */
@@ -284,9 +284,11 @@ function stateful({ opens = {}, over = () => undefined, open = { card: false, st
 
 const pages = (report) => report.requests.filter((r) => r.navigation).map((r) => r.url);
 
-test("its manifest: it may open EasyWeb's pages in the tab, and the SSO POST those pages send is declared, by the read-only rules", () => {
+test("its manifest: it may open EasyWeb's pages in the tab, and the SSO POST and card summary those pages send are declared, by the read-only rules", () => {
+  assert.equal(pkg.manifest.version, '1.3.1');
   assert.equal(pkg.manifest.capabilities.navigate, true);
   assert.ok(pkg.manifest.writes.some((w) => w.method === 'POST' && w.url === 'https://easyweb.td.com/waw/api/ssologin'));
+  assert.ok(pkg.manifest.writes.some((w) => w.method === 'POST' && w.url === 'https://easyweb.td.com/ms/clty/v1/summary/card'));
   assert.equal(readOnlyRefusal(pkg.manifest), null);
   assert.ok(!pkg.manifest.writes.some((w) => w.url.includes('sendnotification')));
 });
@@ -308,18 +310,20 @@ test("a card whose session isn't open: its page opened in the tab (its id from t
   assert.deepEqual(report.result.refusals, []);
 });
 
-test("a card's id from the account list itself, no summary; a page that didn't reach EasyWeb's accounts gets a moment", async () => {
+test("a card's id from the accounts' summary by its accountKey, never the account list's; a page that didn't reach EasyWeb's accounts gets a moment", async () => {
+  // Accounts Overview never asks the list for an accountIdentifier: one there is not the card's page.
   const listed = {
     accountList: [
       { accountKey: 'tdk-a1', accountType: 'PDA', accountBalance: { amt: 1, ccy: 'CAD' } },
       { accountKey: 'tdk-c4', accountType: 'VSA', accountIdentifier: 'tdi-listed-SYNTHETIC', accountBalance: { amt: 1, ccy: 'CAD' } },
     ],
   };
-  const { site } = stateful({ opens: { [CARD_PAGE('tdi-listed-SYNTHETIC')]: { url: 'https://easyweb.td.com/waw/ezw/blank.jsp' } }, over: (m, url) => (url === LIST ? { status: 200, body: listed } : undefined) });
+  const { site } = stateful({ opens: { [CARD_PAGE('tdi-c4-SYNTHETIC')]: { url: 'https://easyweb.td.com/waw/ezw/blank.jsp' } }, over: (m, url) => (url === LIST ? { status: 200, body: listed } : undefined) });
   const { waits, extension } = realm();
   const report = await runPackage(pkg, { site, extension });
-  assert.deepEqual(pages(report)[0], CARD_PAGE('tdi-listed-SYNTHETIC'));
-  assert.ok(!report.requests.some((r) => r.url === SUMMARY));
+  assert.deepEqual(pages(report)[0], CARD_PAGE('tdi-c4-SYNTHETIC'));
+  assert.ok(!pages(report).some((u) => u.includes('tdi-listed-SYNTHETIC')));
+  assert.equal(report.requests.filter((r) => r.url === SUMMARY).length, 1);
   assert.deepEqual(waits, [2000]);
   assert.ok(report.logs.includes("EasyWeb's page stopped at /waw/ezw/blank.jsp, before its accounts"));
   assert.ok(report.outputs.transactions.some((t) => t.account_id === 'tdk-c4' && t.source === 'td_creditcard'));
@@ -377,4 +381,24 @@ test('a page it opens that lands on the sign-in, or answers refused, ends the ru
   // The summary refused is the same.
   const { site } = stateful({ over: (m, url) => (url === SUMMARY ? { status: 401 } : undefined) });
   assert.equal((await runPackage(pkg, { site, extension })).result.outcome, 'signed_out');
+});
+
+test("it never takes the tab back to Accounts Overview, whose NorthStar pages POST transferout and sendnotification: only the older pages' entry is opened", async () => {
+  const { extension } = realm();
+  const runs = [
+    await runPackage(pkg, { site: stateful().site, extension }),
+    await runPackage(pkg, { site: stateful({ open: { card: true, statements: false } }).site, extension }),
+    await runPackage(pkg, { site: stateful({ opens: { [CARD_PAGE('tdi-c4-SYNTHETIC')]: { url: 'https://easyweb.td.com/waw/ezw/blank.jsp' } } }).site, extension }),
+  ];
+  for (const report of runs) {
+    assert.ok(pages(report).length > 0);
+    for (const url of pages(report)) {
+      assert.ok(url.startsWith(`${ENTRY}?`), url);
+      assert.doesNotMatch(url, /OCATransferInServlet|FinancialSummaryServlet|\/ui\/ew\/fs/);
+    }
+    assert.ok(!report.requests.some((r) => /transferout|sendnotification/.test(r.url)));
+  }
+  // Its one way to open a page is the entry's.
+  assert.deepEqual(pkg.source.match(/ctx\.page\.navigate\([^)]*\)/g), ['ctx.page.navigate(`${ENTRY}?ezwTargetRoute=${route}${which}`)']);
+  assert.doesNotMatch(pkg.source, /history\.(back|go)/);
 });

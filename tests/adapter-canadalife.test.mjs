@@ -4,9 +4,10 @@
 // Apex calls, the reports' checks, and how it ends without a session.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 
-import { ADAPTERS, runAdapter, text } from './helpers/harness-x3b.mjs';
+import { ADAPTERS, adapterAt, runAdapter, text } from './helpers/harness-x3b.mjs';
 
 const DIR = path.join(ADAPTERS, 'canada-life');
 const CONTEXT = '{"mode":"PROD","fwuid":"cl.SYNTHETIC-fwuid-71c4e0"}';
@@ -80,41 +81,56 @@ test('a page that sends no Aura request while the run waits: it asks to open the
   assert.deepEqual(report.requests, []);
 });
 
+/** The synthetic portfolio's own script: its load's Aura calls (the operator's trace of 2026-12-31). */
+const PORTFOLIO_JS = fs.readFileSync(path.join(DIR, 'pages', 'portfolio.js'), 'utf8');
+const PORTFOLIO = 'https://my.canadalife.com/s/savings/your-portfolio';
+
 /**
- * A page whose app sends its Aura requests only on the portfolio page (as a
- * page loads), the page left idle elsewhere: its clock runs fast there, so
- * the wait ends at once.
+ * A page left idle (its clock runs fast, so the wait ends at once) but on
+ * `path`, where the synthetic portfolio's script sends its calls as it loads.
  */
 const idleBut = (path) => `
   if (location.pathname !== '${path}') {
     var t = Date.now(); Date.now = function () { t += 20000; return t; };
   } else {
-    setInterval(function () {
-      var xhr = new XMLHttpRequest();
-      xhr.open('POST', '/s/sfsites/aura?r=1&poll=1');
-      xhr.send(new URLSearchParams({ 'aura.context': '${CONTEXT}', 'aura.token': '${TOKEN}', 'aura.pageURI': location.pathname }).toString());
-    }, 20);
+    ${PORTFOLIO_JS}
   }`;
 
-test("a page that sends nothing while the run waits, in the extension: its portfolio opened in the run's tab, whose load gives the session (ADR-1002 decision 43)", async () => {
+test("a page that sends nothing while the run waits, in the extension: its portfolio opened in the run's tab, whose load's own calls give the session (ADR-1002 decision 43)", async () => {
   const waits = [];
   const extension = { wait: async (ms) => waits.push(ms) };
   const forms = [];
-  const report = await runAdapter(DIR, { extension, pageSource: idleBut('/s/savings/your-portfolio'), answer: (m, url, body) => { if (url.search.includes('ApexAction')) forms.push(new URLSearchParams(body)); } });
+  const report = await runAdapter(DIR, { extension, pageSource: idleBut('/s/savings/your-portfolio'), answer: (m, url, body) => { if (Number(url.searchParams.get('r')) > 900) forms.push(new URLSearchParams(body)); } });
   assert.equal(report.result.outcome, 'complete');
-  assert.deepEqual(report.requests.filter((r) => r.navigation).map((r) => r.url), ['https://my.canadalife.com/s/savings/your-portfolio']);
+  assert.deepEqual(report.requests.filter((r) => r.navigation).map((r) => r.url), [PORTFOLIO]);
   assert.ok(report.logs.includes('opened your portfolio in Canada Life, as its page sent nothing to read the session from'));
   assert.deepEqual([forms[0].get('aura.token'), forms[0].get('aura.pageURI')], [TOKEN, '/s/savings/your-portfolio']);
+  // The page's own calls went through the guard, as Firefox's holds them: declared, never blocked.
+  const own = report.requests.filter((r) => r.method === 'POST' && Number(new URL(r.url).searchParams.get('r')) < 900);
+  assert.ok(own.length >= 1);
+  assert.deepEqual(own.filter((r) => r.blocked), []);
+  const actions = adapterAt(DIR).raw.writes[0].aura_actions;
+  for (const a of ['apex://MclawGetSavingsPortfolioController/ACTION$getSavingsPortfolio', 'apex://MclawSavingsController/ACTION$getMember']) assert.ok(actions.includes(a), a);
   // Its load sending nothing either: asked to open a page, as before.
   const idle = await runAdapter(DIR, { extension, pageSource: idleBut('/s/nowhere') });
   assert.equal(idle.result.outcome, 'signed_out');
   assert.match(idle.result.reason, /open any page of the site/);
-  // Sent to sign in, or refused: signed out.
-  for (const answer of [{ status: 200, type: 'text/html', body: Buffer.from('<html></html>'), url: 'https://secureme.canadalife.com/u/login?SYNTHETIC=1' }, { status: 403, type: 'text/html', body: Buffer.from('') }]) {
+  // Sent to Canada Life's signed-out landing or its Auth0 sign-in, or refused: signed out.
+  const html = (url) => ({ status: 200, type: 'text/html', body: Buffer.from('<html></html>'), url });
+  for (const answer of [html('https://www.canadalife.com/sign-in.html'), html('https://secureme.canadalife.com/u/login?SYNTHETIC=1'), { status: 403, type: 'text/html', body: Buffer.from('') }]) {
     const out = await runAdapter(DIR, { extension, pageSource: idleBut('/s/nowhere'), answer: (m, url, body, headers, navigation) => (navigation ? answer : undefined) });
     assert.deepEqual([out.result.outcome, out.result.reason], ['signed_out', 'Canada Life wants you to sign in']);
+    assert.deepEqual(out.outputs, {});
   }
   assert.deepEqual(waits, []);
+});
+
+test("Canada Life's signed-out landing is on www.canadalife.com, no host of the adapter's: none of its pages is the adapter's", () => {
+  const { raw } = adapterAt(DIR);
+  const hosts = raw.hosts.map((h) => h.host);
+  assert.deepEqual(hosts, ['my.canadalife.com']);
+  assert.equal(new URL(raw.sign_in_url).hostname, 'my.canadalife.com');
+  assert.equal(raw.version, '1.2.1');
 });
 
 test('signed out: a sign-in page, an invalid session event, no plans for the member', async () => {

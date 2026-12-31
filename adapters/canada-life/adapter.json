@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "id": "ilconto.canada-life",
   "name": "Canada Life",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [{ "name": "Canada Life", "domain": "canadalife.com" }],
@@ -22,7 +22,9 @@
         "apex://MclawGrsaActivityPlansController/ACTION$getBasicUserData",
         "apex://MclawGrsaActivityPlansController/ACTION$getPlanSelectionScreenData",
         "apex://MclawGrsaActivityPlansController/ACTION$getActivityReportByPlanCode",
-        "serviceComponent://ui.comm.runtime.components.aura.components.siteforce.qb.QuarterbackController/ACTION$validateRoute"
+        "serviceComponent://ui.comm.runtime.components.aura.components.siteforce.qb.QuarterbackController/ACTION$validateRoute",
+        "apex://MclawGetSavingsPortfolioController/ACTION$getSavingsPortfolio",
+        "apex://MclawSavingsController/ACTION$getMember"
       ]
     }
   ]

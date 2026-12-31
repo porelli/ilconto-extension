@@ -12,7 +12,7 @@
     xhr.open('POST', '/identity/s/sfsites/aura?r=1&ui-comm-runtime-components-aura-components-siteforce-qb.Quarterback.validateRoute=1');
     xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded;charset=UTF-8');
     var check = { id: '1;a', descriptor: 'serviceComponent://ui.comm.runtime.components.aura.components.siteforce.qb.QuarterbackController/ACTION$validateRoute', callingDescriptor: 'UNKNOWN', params: { routeId: '', path: '/identity/s/' } };
-    xhr.send(new URLSearchParams({ message: JSON.stringify({ actions: [check] }), 'aura.context': context, 'aura.pageURI': '/identity/s/claims-history', 'aura.token': 'clb.SYNTHETIC-aura-token-7d1f30' }).toString());
+    xhr.send(new URLSearchParams({ message: JSON.stringify({ actions: [check] }), 'aura.context': context, 'aura.pageURI': '/identity/s/benefits/claim-history', 'aura.token': 'clb.SYNTHETIC-aura-token-7d1f30' }).toString());
   };
   setInterval(poll, 250);
 })();

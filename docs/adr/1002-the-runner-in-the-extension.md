@@ -1103,11 +1103,18 @@ card's session or the eStatements' (`NO_CARD_SESSION`, `NO_STATEMENTS`, asking t
 click), and the Canada Life adapters ended asking the person to open a page when theirs sent
 nothing. The operator traced what a click on a card does in EasyWeb (names and paths only):
 NorthStar's `GET /waw/ezw/servlet/TransferInFromNorthStarServlet?ezwTargetRoute=<route>
-[&accountIdentifier=<id>]`, a navigation, which EasyWeb takes on by itself (the account's
-details, `blank.jsp`, a form `POST /waw/api/ssologin`, the WAW app at `/waw/webui/acct/#/`);
-the same with the eStatements' route opens Statements & Documents; after either the tab is on
+[&accountIdentifier=<id>]`, a navigation, which EasyWeb takes on by itself; the same with the
+eStatements' route opens Statements & Documents; after either the tab is on
 `/waw/webui/acct/`, the `/ms/` API still answers, and nothing loads NorthStar again. The
-coordinator's calls.
+coordinator's calls. The operator's second trace the same day (names, paths and statuses
+only) gave the chain exactly: the entry (200), `GET /waw/ezw/blank.jsp` (200), the route's
+page (`AccountDetailsServlet`, or `EStatementAccountRepositoryServlet` for the eStatements,
+200), the first three pages moving on by themselves (script or meta, no HTTP redirect), then
+that page's form `POST /waw/api/ssologin` (301 to `/waw/webui/acct/`) and the WAW app there
+(200), whose card route also POSTs `/ms/clty/v1/summary/card` (an XHR) as it loads. Going
+back to Accounts Overview sends `POST /waw/api/common/transferout` and
+`POST /ms/uainq/v1/accounts/sendnotification` (35's notification): the tab stays where the
+chain ends.
 
 43. **An adapter in the person's own tab may open its site's pages there** (32, amended;
    Il Conto's ADR-1228). Decision 32 kept the person's tab from ever being navigated, and the
@@ -1129,25 +1136,47 @@ coordinator's calls.
      document's status and headers and where it landed. Every page opened waits that second.
      A document's response headers can reach the extension after its `complete` (Firefox, on
      EasyWeb's redirect to its accounts app): they start the second again, they don't end it.
-   - **TD EasyWeb (1.3.0)** reads the bank accounts from `/ms/` first; for a card whose first
-     cycle is refused it opens NorthStar's entry with the card's route and its
-     `accountIdentifier` (from the account list when it has one, else from
-     `/ms/uainq/v1/accounts/summary`, matched by `accountKey`), waits for the WAW app (2 s
-     more when the page stopped before it), and asks the cycle again, one card at a time; when
-     the eStatements' account list is refused (401, 403) it opens the eStatements' route, then
-     asks again. Only the entry is the adapter's; EasyWeb does the rest. The chain's
-     `POST /waw/api/ssologin` is the page's own session handoff between EasyWeb's apps, which
-     changes nothing of the person's: declared as a write (34's kind, as Morgan Stanley's token
+   - **TD EasyWeb (1.3.0, 1.3.1)** reads the bank accounts from `/ms/` first; for a card
+     whose first cycle is refused it opens NorthStar's entry with the card's route and its
+     `accountIdentifier`, waits for the WAW app (2 s more when the page stopped before it),
+     and asks the cycle again, one card at a time; when the eStatements' account list is
+     refused (401, 403) it opens the eStatements' route, then asks again. Only the entry is the
+     adapter's; EasyWeb does the rest. Since 1.3.1 the `accountIdentifier` comes only from
+     `GET /ms/uainq/v1/accounts/summary` (200; there every account with one also has its
+     `accountKey`, 8 of 8), matched by `accountKey`: Accounts Overview never asks
+     `/ms/uainq/v1/accounts/list` for it (the adapter still reads its accounts there, with the
+     app's headers; a bare GET of it answered 400). The chain's `POST /waw/api/ssologin` is
+     the page's own session handoff between EasyWeb's apps, and the WAW app's
+     `POST /ms/clty/v1/summary/card` (1.3.1) its card's summary: neither changes anything of
+     the person's, so both are declared as writes (34's kind, as Morgan Stanley's token
      exchange, 35), never sent by the adapter. `sendnotification` stays a known page write.
+     The adapter never opens NorthStar's pages (`OCATransferInServlet`,
+     `FinancialSummaryServlet`, `/ui/ew/fs`): no way back to Accounts Overview.
    - **Canada Life (1.2.0, in a copy)**, when no Aura request came within its 15 s, opens the
      portfolio (`/s/savings/your-portfolio`, its `sign_in_url`), whose app sends its requests
-     as it loads, and reads the session from them.
-   - **Canada Life benefits (1.1.0)** waits 3 s for the tab's own request, then opens the
-     claim history (`/identity/s/claims-history`, the page the claims app names in its
-     requests' `aura.pageURI`), whose load sends its calls (getProcesseedClaimList's among
-     them), 15 s; only then does it ask the person ("Press Next page...", 40 s).
+     as it loads, and reads the session from them. The operator's trace (2026-12-31): as it
+     loads it POSTs `/s/sfsites/aura` with `MclawGetSavingsPortfolioController.getSavingsPortfolio`,
+     `MclawSavingsController.getMember` and others; since 1.2.1 those two are in the write's
+     `aura_actions` (the page's reads, never sent by the adapter), so Firefox's guard lets them
+     through.
+   - **Canada Life benefits (1.1.0, 1.1.1)** waits 3 s for the tab's own request, then opens
+     the claim history, whose load sends its calls, 15 s; only then does it ask the person
+     ("Press Next page...", 40 s). 1.1.0 opened `/identity/s/claims-history`, a guess from
+     the claims app's `aura.pageURI`; the operator's trace gave the page,
+     `/identity/s/benefits/claim-history` (1.1.1), which POSTs `/identity/s/sfsites/aura` with
+     `MclawClaimHistoryController.getUserFlag`, `getPoliciesDetails`,
+     `getProcesseedClaimList` and others (`/s/benefits/claim-history` is another site's,
+     calling `/s/sfsites/aura`). getUserFlag is in its `aura_actions` since 1.1.1, the page's
+     read alone.
+   - **Signed out, both Canada Life adapters**: the signed-out landing is
+     `www.canadalife.com/sign-in.html` (the operator's trace), and the sign-in Canada Life's
+     Auth0 page on `secureme.canadalife.com` (1.1.2's sweep). Neither host is one of theirs
+     (`my.canadalife.com` only), so a page landing on either ends the run signed out, and no
+     page the adapters read is on them.
    The browser tests' synthetic TD refuses its card and eStatements calls until the run's tab
-   opened their pages, and its entry page sends the tab on to the WAW app by itself.
+   opened their pages, and its pages send the tab on to the WAW app by themselves, hop by hop
+   as the trace has them, each status checked; the synthetic Canada Life portfolio and claim
+   history send the traced calls as they load.
 
 
 ## Alternatives considered

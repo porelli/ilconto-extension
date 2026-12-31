@@ -146,9 +146,11 @@ for (const name of BROWSERS) {
      * TD's older pages (ADR-1002 decision 43): when `closed`, its card and
      * eStatements calls are refused until the run's tab opened their page,
      * whose form hands the session on (`POST /waw/api/ssologin`, answered
-     * with the redirect to the WAW app); `entry` the last page opened.
+     * with its 301 to the WAW app, as the operator's trace of 2026-12-31 has
+     * it); `entry` the last page opened; `hops` each document the tab loaded
+     * on EasyWeb, with its status.
      */
-    const td = { closed: false, open: { card: false, statements: false }, entry: null };
+    const td = { closed: false, open: { card: false, statements: false }, entry: null, hops: [] };
 
     /** A run of `name`'s adapter on its pages, its page's scripts doing `extra` too. */
     async function run(pkg, extra) {
@@ -164,24 +166,31 @@ for (const name of BROWSERS) {
       world.sites.state.inject = (url) => (northstar(url) ? '<script src="/__test/app.js"></script>' : '');
       for (const url of BMO_PAGE_READS) world.sites.state.pages.set(url, { status: 200, type: 'application/json', body: Buffer.from('{"SYNTHETIC":true}') });
       tdEnded = false;
+      /** EasyWeb's synthetic answer to the tab's and the run's requests. */
+      const tdAnswer = (req, body, url) => {
+        if (url.pathname === '/__test/td/end') {
+          tdEnded = true;
+          return { status: 200, type: 'application/json', body: Buffer.from('{}') };
+        }
+        const page = world.sites.state.pages.get(url.href);
+        if (page) return page;
+        if (tdEnded && /^\/(ms|waw)\//.test(url.pathname)) return { status: 403, type: 'application/json', body: Buffer.from('{"SYNTHETIC":"session ended"}') };
+        if (url.pathname === '/waw/ezw/servlet/TransferInFromNorthStarServlet') td.entry = url.search.includes('estatement') ? 'statements' : 'card';
+        if (req.method === 'POST' && url.pathname === '/waw/api/ssologin') {
+          if (td.entry !== null) td.open[td.entry] = true;
+          return { status: 301, type: 'text/plain', headers: { location: '/waw/webui/acct/' }, body: Buffer.alloc(0) };
+        }
+        const refused = { status: 403, type: 'application/json', body: Buffer.from('{"SYNTHETIC":"not open"}') };
+        if (td.closed && !td.open.card && url.pathname.startsWith('/waw/api/account/creditcard/')) return refused;
+        if (td.closed && !td.open.statements && url.pathname.startsWith('/waw/api/edelivery/')) return refused;
+        return world.sites.state.site.respond(req.method, url, body, req.headers.authorization, req.headers['sec-fetch-mode'] === 'navigate');
+      };
       if (pkg.name === 'td-easyweb') {
         world.sites.state.handlers.set('easyweb.td.com', (req, body, url) => {
-          if (url.pathname === '/__test/td/end') {
-            tdEnded = true;
-            return { status: 200, type: 'application/json', body: Buffer.from('{}') };
-          }
-          const page = world.sites.state.pages.get(url.href);
-          if (page) return page;
-          if (tdEnded && /^\/(ms|waw)\//.test(url.pathname)) return { status: 403, type: 'application/json', body: Buffer.from('{"SYNTHETIC":"session ended"}') };
-          if (url.pathname === '/waw/ezw/servlet/TransferInFromNorthStarServlet') td.entry = url.search.includes('estatement') ? 'statements' : 'card';
-          if (req.method === 'POST' && url.pathname === '/waw/api/ssologin') {
-            if (td.entry !== null) td.open[td.entry] = true;
-            return { status: 302, type: 'text/plain', headers: { location: '/waw/webui/acct/#/' }, body: Buffer.alloc(0) };
-          }
-          const refused = { status: 403, type: 'application/json', body: Buffer.from('{"SYNTHETIC":"not open"}') };
-          if (td.closed && !td.open.card && url.pathname.startsWith('/waw/api/account/creditcard/')) return refused;
-          if (td.closed && !td.open.statements && url.pathname.startsWith('/waw/api/edelivery/')) return refused;
-          return world.sites.state.site.respond(req.method, url, body, req.headers.authorization, req.headers['sec-fetch-mode'] === 'navigate');
+          const answer = tdAnswer(req, body, url);
+          const which = url.search.includes('estatement') ? ' (eStatements)' : url.search.includes('accountIdentifier=tdi-c4-SYNTHETIC') ? ' (card)' : '';
+          if (req.headers['sec-fetch-mode'] === 'navigate') td.hops.push(`${req.method} ${url.pathname}${which} ${answer.status}`);
+          return answer;
         });
       }
       try {
@@ -254,21 +263,39 @@ for (const name of BROWSERS) {
       assert.ok(!(pkg.manifest.writes || []).some((w) => w.url.includes('sendnotification')), 'sendnotification is never declared as a write');
     });
 
+    /** NorthStar's pages, which going back to Accounts Overview loads, with its transferout and notification POSTs. */
+    const NORTHSTAR_PAGES = /OCATransferInServlet|FinancialSummaryServlet|^\/ui\/ew\/fs/;
+
     test("td-easyweb opens a card's page, then Statements & Documents, in the person's tab when their calls are refused, follows EasyWeb's way to its accounts app, and reads as before (ADR-1002 decision 43)", async () => {
       const pkg = adapterPackage('td-easyweb');
-      Object.assign(td, { closed: true, open: { card: false, statements: false }, entry: null });
+      Object.assign(td, { closed: true, open: { card: false, statements: false }, entry: null, hops: [] });
       const from = world.sites.log.length;
       try {
         const report = await run(pkg);
-        const said = JSON.stringify({ result: report.result, logs: report.logs });
-        const log = world.sites.log.slice(from).filter((e) => e.url && !e.proxied);
-        const opened = log.filter((e) => e.headers['sec-fetch-mode'] === 'navigate' && new URL(e.url).pathname !== new URL(pkg.setup.page.url).pathname).map((e) => `${e.method} ${new URL(e.url).pathname}${new URL(e.url).search.includes('estatement') ? ' (eStatements)' : new URL(e.url).search.includes('accountIdentifier=tdi-c4-SYNTHETIC') ? ' (card)' : ''}`);
-        assert.deepEqual(opened, [
-          'GET /waw/ezw/servlet/TransferInFromNorthStarServlet (card)', 'POST /waw/api/ssologin', 'GET /waw/webui/acct/',
-          'GET /waw/ezw/servlet/TransferInFromNorthStarServlet (eStatements)', 'POST /waw/api/ssologin', 'GET /waw/webui/acct/',
+        const said = JSON.stringify({ result: report.result, logs: report.logs, hops: td.hops });
+        // The chain of the operator's trace of 2026-12-31, each page moving on by itself, for each page opened.
+        const older = (route) => [
+          'GET /waw/ezw/blank.jsp 200', `GET /waw/ezw/servlet/${route} 200`, 'POST /waw/api/ssologin 301', 'GET /waw/webui/acct/ 200',
+        ];
+        // The person's Accounts Overview first, loaded before the run; then the run's pages only.
+        assert.equal(td.hops[0], `GET ${new URL(pkg.setup.page.url).pathname} 200`, said);
+        assert.deepEqual(td.hops.slice(1), [
+          'GET /waw/ezw/servlet/TransferInFromNorthStarServlet (card) 200', ...older('ca.tdbank.banking.servlet.AccountDetailsServlet'),
+          'GET /waw/ezw/servlet/TransferInFromNorthStarServlet (eStatements) 200', ...older('com.td.estatement.servlet.EStatementAccountRepositoryServlet'),
         ], said);
         assert.deepEqual(td.open, { card: true, statements: true }, said);
         assert.deepEqual(expectedOf(report), pkg.expected);
+        assert.equal(report.notice, null, 'nothing the pages sent was blocked: their SSO POST and the card summary are declared');
+        // The WAW app's card summary, sent after the card's page only.
+        const log = world.sites.log.slice(from).filter((e) => e.url && !e.proxied).map((e) => `${e.method} ${new URL(e.url).pathname}`);
+        const summaries = log.map((e, i) => [e, i]).filter(([e]) => e === 'POST /ms/clty/v1/summary/card').map(([, i]) => i);
+        assert.equal(summaries.length, 1, said);
+        assert.ok(summaries[0] > log.indexOf('GET /waw/ezw/servlet/ca.tdbank.banking.servlet.AccountDetailsServlet'));
+        assert.ok(summaries[0] < log.indexOf('GET /waw/ezw/servlet/com.td.estatement.servlet.EStatementAccountRepositoryServlet'));
+        // Never back to Accounts Overview: nothing loaded NorthStar again, nor sent its POSTs.
+        assert.deepEqual(td.hops.slice(1).filter((h) => NORTHSTAR_PAGES.test(h.split(' ')[1])), []);
+        assert.ok(!log.some((e) => e.includes('/waw/api/common/transferout')), said);
+        assert.equal(log.filter((e) => e.includes('/sendnotification')).length, 1, "the person's page's own, before the run");
         assert.equal(tdEnded, false, 'nothing loaded NorthStar again');
         assert.ok(report.logs.includes("opened the card's page in EasyWeb to read it (account 3)"), JSON.stringify(report.logs));
         assert.ok(report.logs.includes('opened Statements & Documents in EasyWeb to read the eStatements'));
@@ -276,7 +303,7 @@ for (const name of BROWSERS) {
         // The person's tab is left where EasyWeb took it, open.
         assert.equal(new URL(report.personUrl).pathname, '/waw/webui/acct/');
       } finally {
-        Object.assign(td, { closed: false, open: { card: false, statements: false }, entry: null });
+        Object.assign(td, { closed: false, open: { card: false, statements: false }, entry: null, hops: [] });
       }
     });
 

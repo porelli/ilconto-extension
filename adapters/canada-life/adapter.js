@@ -2,9 +2,9 @@
 // Canada Life (group retirement plans: RRSP, DPSP, TFSA...): plans and their
 // activity from the site's Aura Apex actions (a Salesforce community), POSTed
 // to /s/sfsites/aura with the app's own `aura.context` and `aura.token`: three
-// reads of one controller, the write narrowed to them (`aura_actions`,
-// ADR-1009: Firefox and ctx.fetch hold every request to it to those three;
-// Chrome holds the page's own to the URL only). The framework won't give the session out, so page code
+// reads of one controller, the write narrowed to them and the page's own
+// (`aura_actions`, ADR-1009: Firefox and ctx.fetch hold every request to it
+// to those; Chrome holds the page's own to the URL only). The framework won't give the session out, so page code
 // (page_script) reads it from the app's next request, as the app sends one
 // every few seconds. Contributions are buys of fund units with the cash the
 // employer paid in, reversals sells with the cash going back;
@@ -13,11 +13,18 @@
 //
 // When the page sends no Aura request while the run waits (a page left idle),
 // the run opens the portfolio page in its tab (the `navigate` capability, Il
-// Conto's ADR-1228; ADR-1002 decision 43), whose app sends its own requests
-// as it loads, and reads the session from those, said in the run's log. A
-// page that lands off the site (its sign-in) ends the run signed out. Where
-// the runner opens no pages (Il Conto's harness and apps: no
-// `ctx.extension`), the run asks the person to open a page, as before.
+// Conto's ADR-1228; ADR-1002 decision 43), whose app POSTs its own calls to
+// /s/sfsites/aura as it loads (MclawGetSavingsPortfolioController.getSavingsPortfolio,
+// MclawSavingsController.getMember and others: the operator's trace of
+// 2026-12-31, names only), and reads the session from those, said in the
+// run's log. Those two are the page's reads, declared beside the adapter's
+// (never sent by it) so the guard lets the page load. A page that lands off
+// the site ends the run signed out: Canada Life's signed-out landing
+// (www.canadalife.com/sign-in.html, the operator's trace) or its Auth0
+// sign-in (secureme.canadalife.com); neither host is one of the adapter's,
+// so none of its pages is ever the adapter's own. Where the runner opens no
+// pages (Il Conto's harness and apps: no `ctx.extension`), the run asks the
+// person to open a page, as before.
 
 /* global window, location, XMLHttpRequest, setTimeout -- page code only: auraSession runs in the page (ctx.page.run) */
 

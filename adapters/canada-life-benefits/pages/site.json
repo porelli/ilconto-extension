@@ -8,9 +8,14 @@
     },
     {
       "method": "GET",
-      "url": "https://my.canadalife.com/identity/s/claims-history",
+      "url": "https://my.canadalife.com/identity/s/benefits/claim-history",
       "navigation": true,
-      "file": "home.html"
+      "file": "claim-history.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://my.canadalife.com/__synthetic/claim-history.js",
+      "file": "claim-history.js"
     },
     {
       "method": "GET",

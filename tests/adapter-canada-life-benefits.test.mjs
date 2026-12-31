@@ -62,7 +62,10 @@ test('its manifest: claims only, the three Apex reads and the route check on the
   const manifest = runtime.readManifest(a.raw);
   assert.deepEqual(manifest.outputs, ['claims']);
   assert.deepEqual(a.raw.writes.map((w) => [w.method, w.url]), [['POST', 'https://my.canadalife.com/identity/s/sfsites/aura']]);
-  assert.deepEqual(a.raw.writes[0].aura_actions.filter((n) => n.startsWith('apex://')), ['getPoliciesDetails', 'getProcesseedClaimList', 'getInProgressClaimList'].map((m) => `apex://MclawClaimHistoryController/ACTION$${m}`));
+  // Its three reads, and getUserFlag, the claim history's own read as it loads (the operator's trace of 2026-12-31), which it never calls.
+  assert.deepEqual(a.raw.writes[0].aura_actions.filter((n) => n.startsWith('apex://')), ['getPoliciesDetails', 'getProcesseedClaimList', 'getInProgressClaimList', 'getUserFlag'].map((m) => `apex://MclawClaimHistoryController/ACTION$${m}`));
+  assert.doesNotMatch(a.source, /"getUserFlag"/);
+  assert.equal(a.raw.version, '1.1.1');
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(DIR, 'extension.json'), 'utf8')), { run_in: 'own_tab' });
   // The calls it must never make, by the narrowed write: the claim statements and the page's own writes.
   const rules = { hosts: manifest.hosts, writes: runtime.writeRules(manifest) };
@@ -85,7 +88,7 @@ test("the Apex calls carry the claims site's context, page and token, read from 
   const [first, second] = forms;
   assert.equal(first.url.pathname, '/identity/s/sfsites/aura');
   assert.equal(first.form.get('aura.token'), TOKEN);
-  assert.equal(first.form.get('aura.pageURI'), '/identity/s/claims-history');
+  assert.equal(first.form.get('aura.pageURI'), '/identity/s/benefits/claim-history');
   assert.match(first.form.get('aura.context'), /clb\.SYNTHETIC-fwuid-9a20c7/);
   assert.deepEqual(JSON.parse(second.form.get('message')).actions[0].params, {
     namespace: '', classname: 'MclawClaimHistoryController', method: 'getProcesseedClaimList', cacheable: false, isContinuation: false,
@@ -186,30 +189,34 @@ test("its waits for the session stay well under the page bridge's limit, so the 
   assert.match(source, /ctx\.page\.run\(claimsSession, waitMs, /);
 });
 
+/** The synthetic claim history's own script: its load's Aura calls (the operator's trace of 2026-12-31). */
+const CLAIM_HISTORY_JS = fs.readFileSync(path.join(DIR, 'pages', 'claim-history.js'), 'utf8');
+const CLAIM_HISTORY = 'https://my.canadalife.com/identity/s/benefits/claim-history';
+
 /**
- * A claims page whose app sends its Aura requests only on `path` (as the
- * claim history loads), idle elsewhere: its clock runs fast there, so each
- * wait ends at once.
+ * A claims page left idle (its clock runs fast there, so each wait ends at
+ * once) but on `path`, where the synthetic claim history's script sends its
+ * calls as it loads.
  */
 const idleBut = (path) => `
   if (location.pathname !== '${path}') {
     var t = Date.now(); Date.now = function () { t += 20000; return t; };
   } else {
-    setInterval(function () {
-      var xhr = new XMLHttpRequest();
-      xhr.open('POST', '/identity/s/sfsites/aura?r=1&poll=1');
-      xhr.send(new URLSearchParams({ 'aura.context': '{"mode":"PROD"}', 'aura.token': '${TOKEN}', 'aura.pageURI': location.pathname }).toString());
-    }, 20);
+    ${CLAIM_HISTORY_JS}
   }`;
 
-test("in the extension, a tab that sends nothing at once: the claim history opened in it, whose load gives the session, the person asked only when it sent nothing (ADR-1002 decision 43)", async () => {
+test("in the extension, a tab that sends nothing at once: the claim history opened in it, whose load's own calls give the session, the person asked only when it sent nothing (ADR-1002 decision 43)", async () => {
   const extension = { wait: async () => {} };
-  const report = await run({ extension, pageSource: idleBut('/identity/s/claims-history'), answer: site() });
+  const report = await run({ extension, pageSource: idleBut('/identity/s/benefits/claim-history'), answer: site() });
   assert.equal(report.result.outcome, 'complete');
   assert.equal(claimsOf(report).length, 1);
-  assert.deepEqual(report.requests.filter((r) => r.navigation).map((r) => r.url), ['https://my.canadalife.com/identity/s/claims-history']);
+  assert.deepEqual(report.requests.filter((r) => r.navigation).map((r) => r.url), [CLAIM_HISTORY]);
   assert.ok(report.logs.includes('opened your claim history in Canada Life, as its page sent nothing to read the session from'));
   assert.ok(!report.progress.some((p) => p.needs_you), 'nothing asked of the person');
+  // The page's own calls, on the claims site's endpoint, went through the guard as Firefox's holds them.
+  const own = report.requests.filter((r) => r.method === 'POST' && Number(new URL(r.url).searchParams.get('r')) < 900);
+  assert.ok(own.length >= 1);
+  assert.deepEqual(own.filter((r) => r.blocked || new URL(r.url).pathname !== '/identity/s/sfsites/aura'), []);
   // A tab whose page sends at once: nothing opened.
   const busy = await run({ extension, answer: site() });
   assert.deepEqual(busy.requests.filter((r) => r.navigation), []);
@@ -218,12 +225,19 @@ test("in the extension, a tab that sends nothing at once: the claim history open
   assert.ok(idle.progress.some((p) => p.needs_you === 'you' && /Press Next page/.test(p.message)));
   assert.equal(idle.result.outcome, 'signed_out');
   assert.match(idle.result.reason, /the Canada Life page sent nothing while the run waited/);
-  // Sent to sign in, or refused: signed out.
-  for (const answer of [text('<html></html>', 200, 'text/html'), text('', 401, 'text/html')]) {
-    const signIn = answer.status === 200 ? { ...answer, url: 'https://secureme.canadalife.com/u/login?SYNTHETIC=1' } : answer;
-    const out = await run({ extension, pageSource: idleBut('/identity/s/nowhere'), answer: (m, url, body, headers, navigation) => (navigation ? signIn : undefined) });
+  // Sent to Canada Life's signed-out landing or its Auth0 sign-in, or refused: signed out.
+  const landing = (url) => ({ ...text('<html></html>', 200, 'text/html'), url });
+  for (const answer of [landing('https://www.canadalife.com/sign-in.html'), landing('https://secureme.canadalife.com/u/login?SYNTHETIC=1'), text('', 401, 'text/html')]) {
+    const out = await run({ extension, pageSource: idleBut('/identity/s/nowhere'), answer: (m, url, body, headers, navigation) => (navigation ? answer : undefined) });
     assert.deepEqual([out.result.outcome, out.result.reason], ['signed_out', 'Canada Life wants you to sign in']);
+    assert.ok(!out.progress.some((p) => p.needs_you), 'signed out, not asked to act on the page');
   }
+});
+
+test("Canada Life's signed-out landing is on www.canadalife.com, no host of the adapter's: none of its pages is the adapter's", () => {
+  const { raw } = adapterAt(DIR);
+  assert.deepEqual(raw.hosts.map((h) => h.host), ['my.canadalife.com']);
+  assert.equal(new URL(raw.sign_in_url).hostname, 'my.canadalife.com');
 });
 
 test('signed out, the site changed, or a call failing', async () => {

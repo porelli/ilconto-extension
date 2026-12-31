@@ -1,5 +1,5 @@
 {
-  "//": "Synthetic: TD EasyWeb's app API and pages with made-up accounts and numbers. A route marked `navigation` answers only a page the run's tab opens (Il Conto's ADR-1228): the NorthStar app's way to a card's page and to Statements & Documents, whose script posts its SSO form on to the WAW app (`/waw/webui/acct/`; the browser tests answer that POST with the redirect). SPDX-License-Identifier: AGPL-3.0-or-later",
+  "//": "Synthetic: TD EasyWeb's app API and pages with made-up accounts and numbers. A route marked `navigation` answers only a page the run's tab opens (Il Conto's ADR-1228): the NorthStar app's way to a card's page and to Statements & Documents, as the operator's trace of 2026-12-31 has it: the entry, blank.jsp, then the route's page, each moving on by itself (td-chain.js), whose form posts the SSO handoff on to the WAW app (`/waw/webui/acct/`; the browser tests answer that POST with its 301), which POSTs its card summary after a card's page (td-acct.js). SPDX-License-Identifier: AGPL-3.0-or-later",
   "not_found": "not-found.json",
   "routes": [
     {
@@ -31,8 +31,36 @@
     },
     {
       "method": "GET",
-      "url": "https://easyweb.td.com/__synthetic/td-sso.js",
-      "file": "td-sso.js"
+      "url": "https://easyweb.td.com/waw/ezw/blank.jsp",
+      "navigation": true,
+      "file": "blank.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://easyweb.td.com/waw/ezw/servlet/ca.tdbank.banking.servlet.AccountDetailsServlet",
+      "navigation": true,
+      "file": "older-page.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://easyweb.td.com/waw/ezw/servlet/com.td.estatement.servlet.EStatementAccountRepositoryServlet",
+      "navigation": true,
+      "file": "older-page.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://easyweb.td.com/__synthetic/td-chain.js",
+      "file": "td-chain.js"
+    },
+    {
+      "method": "GET",
+      "url": "https://easyweb.td.com/__synthetic/td-acct.js",
+      "file": "td-acct.js"
+    },
+    {
+      "method": "POST",
+      "url": "https://easyweb.td.com/ms/clty/v1/summary/card",
+      "file": "card-summary.json"
     },
     {
       "method": "GET",
