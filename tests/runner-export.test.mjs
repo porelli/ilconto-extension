@@ -1587,7 +1587,7 @@ test("each source's result holds its run's log (names and counts), for the expor
   assert.deepEqual(w.exporter.state().results.map((r) => r.logs), [['Example Bank: 2 accounts read', "Example Bank: 1 statement couldn't be read"], []]);
 });
 
-test("receipts held in the Inbox and refused are summed across the receipts files and said", async () => {
+test("receipts held in the Inbox, refused ones and the store documents added are summed across the receipts files and said", async () => {
   // Two receipts too big for one file: two files, each answered with its own counts.
   const big = 'x'.repeat(formats.LIMITS.receiptsBytes / 2);
   const store = (r) => {
@@ -1595,7 +1595,7 @@ test("receipts held in the Inbox and refused are summed across the receipts file
     const [first] = base.outputs.receipts;
     return { ...base, outputs: { ...base.outputs, receipts: [{ ...first, id: 'r-1', note: big }, { ...first, id: 'r-2', note: big }] } };
   };
-  const answers = [{ added: 1, held: 2, refused: 0 }, { added: 0, updated: 1, held: 1, refused: 1 }];
+  const answers = [{ added: 1, held: 2, refused: 0, documents_added: 1 }, { added: 0, updated: 1, held: 1, refused: 1, documents_added: 2 }];
   const files = [];
   const w = world({
     ends: { 'example.example-store': store },
@@ -1611,8 +1611,8 @@ test("receipts held in the Inbox and refused are summed across the receipts file
   await w.exporter.settled();
   assert.deepEqual(files, [['r-1'], ['r-2']]);
   const [result] = w.exporter.state().results;
-  assert.deepEqual(result.sent.receipts, { added: 1, updated: 1, unchanged: 0, edited_here: 0, not_yours: 0, held: 3, refused: 1 });
-  assert.equal(en(result.sent_line), 'Sent to Il Conto: receipts: 1 added, 1 updated, 0 unchanged, 3 waiting in your Inbox, 1 refused.');
+  assert.deepEqual(result.sent.receipts, { added: 1, updated: 1, unchanged: 0, edited_here: 0, not_yours: 0, held: 3, refused: 1, documents_added: 3 });
+  assert.equal(en(result.sent_line), 'Sent to Il Conto: receipts: 1 added, 1 updated, 0 unchanged, 3 waiting in your Inbox, 1 refused, 3 documents added.');
 });
 
 test('signed out, a source waits for the person (ADR-1351): its sign-in page in front with its banner, the others run meanwhile, each load of its hosts tries again, then it carries on by itself', async () => {
