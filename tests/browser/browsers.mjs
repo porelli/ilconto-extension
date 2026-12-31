@@ -20,6 +20,7 @@
 //   await loadError('chromium' | 'firefox', dir);   // why a fresh profile won't load `dir` as an extension, or null
 
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -49,16 +50,57 @@ const SEND = `window.__send = (message) => new Promise((resolve) => {
 const started = (evaluate, file) => eventually(() => evaluate('Promise.resolve(globalThis.IlContoPageStarted).then(() => true)'), `${file} never finished starting`);
 
 /**
- * The extension's service worker in `context`, waited for up to the startup
- * bound ({@link BOUND_MS}, `ILCONTO_TEST_STARTUP_SECS`): Playwright's own 30 s
- * ran out on a loaded GitHub runner (CI's run 52687790608, publish.e2e.mjs).
+ * The id Chromium gives the unpacked extension in `dir` (its manifest has no
+ * `key`): the first 32 hex digits of the SHA-256 of its absolute path, each
+ * digit 0-f written a-p (Chromium's crx_file::id_util::GenerateIdForPath).
  */
-async function extensionWorker(context) {
-  const [worker] = context.serviceWorkers();
-  if (worker) return worker;
-  return context.waitForEvent('serviceworker', { timeout: BOUND_MS }).catch((e) => {
-    throw new Error(`chromium never started the extension's service worker in ${BOUND_MS / 1000} s (ILCONTO_TEST_STARTUP_SECS): ${e.message}`);
+export function chromiumId(dir) {
+  const hex = crypto.createHash('sha256').update(fs.realpathSync(dir)).digest('hex').slice(0, 32);
+  return hex.replace(/./g, (d) => String.fromCharCode(97 + parseInt(d, 16)));
+}
+
+/**
+ * The background answering the driver's page, waited for up to the startup
+ * bound ({@link BOUND_MS}, `ILCONTO_TEST_STARTUP_SECS`): `evaluate(expression)`
+ * evaluates in the driver's page. The driver's content script listening
+ * first (its mark), then the tabs asked until the background answers: a
+ * message starts Chrome's service worker when it isn't running, whatever
+ * stopped it or wasn't seen of its start. Waiting for Playwright's
+ * "serviceworker" event instead waited for something that happens once, when
+ * Playwright attaches to a starting worker, and that nothing in the start
+ * makes happen again: CI's runs 52687790608 (30 s) and 52786918488 (120 s)
+ * each waited out their whole bound for it, every test of the suite then
+ * cancelled.
+ */
+async function answering(evaluate, name) {
+  const listening = await settled(() => evaluate("document.documentElement.dataset.ilcontoDriver === 'listening'"));
+  if (!listening) throw new Error(`${name}: the test driver's content script never ran on ${DRIVER} in ${BOUND_MS / 1000} s (ILCONTO_TEST_STARTUP_SECS)`);
+  const answered = await settled(async () => {
+    const answer = await evaluate((m) => window.__send(m), { ilcontoTest: 'tabs' });
+    return answer !== null && typeof answer === 'object' && answer.ok === true;
   });
+  if (!answered) throw new Error(`${name}: the extension's background never answered the test driver in ${BOUND_MS / 1000} s (ILCONTO_TEST_STARTUP_SECS)`);
+}
+
+/**
+ * What Chromium says of the extension `id` in `context` (chrome://extensions'
+ * own view: loaded or not, its errors, its worker), for a start that failed.
+ */
+async function chromiumState(context, id) {
+  const page = await context.newPage();
+  try {
+    await page.goto('chrome://extensions/');
+    return await page.evaluate((wanted) => new Promise((resolve) => {
+      chrome.developerPrivate.getExtensionsInfo({ includeDisabled: true, includeTerminated: true }, (all) => {
+        const it = all.find((e) => e.id === wanted);
+        resolve(it ? JSON.stringify({ state: it.state, disableReasons: it.disableReasons, manifestErrors: it.manifestErrors.map((e) => e.message), runtimeErrors: it.runtimeErrors.map((e) => e.message), views: it.views.map((v) => `${v.type} ${v.url}`) }) : `not loaded (loaded: ${all.map((e) => e.id).join(', ') || 'none'})`);
+      });
+    }), id);
+  } catch (e) {
+    return `unknown (${e.message})`;
+  } finally {
+    await page.close().catch(() => {});
+  }
 }
 
 async function chromium({ extension, proxyPort, locale, args = [] }) {
@@ -79,13 +121,15 @@ async function chromium({ extension, proxyPort, locale, args = [] }) {
     ],
     env: { ...process.env, TZ: 'UTC' },
   });
-  let id;
+  const id = chromiumId(extension);
   let driver;
   try {
-    id = new URL((await extensionWorker(context)).url()).host;
     driver = await context.newPage();
     await driver.goto(DRIVER);
     await driver.evaluate(SEND);
+    await answering((e, arg) => driver.evaluate(e, arg), 'chromium').catch(async (e) => {
+      throw new Error(`${e.message}; chromium says of the extension: ${await chromiumState(context, id)}`);
+    });
   } catch (e) {
     // A browser that didn't start as asked is ended, not left running: its
     // connection would keep the test file alive after its suite failed, until

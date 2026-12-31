@@ -9,4 +9,7 @@
     const { n, message } = event.data;
     api.runtime.sendMessage(message, (answer) => window.postMessage({ fromExtension: true, n, answer }, window.location.origin));
   });
+  // Listening: the browser's start waits for this mark before it sends (a message
+  // posted before this script ran is heard by no one, and its answer never comes).
+  document.documentElement.dataset.ilcontoDriver = 'listening';
 })();
