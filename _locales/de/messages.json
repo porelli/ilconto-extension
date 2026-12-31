@@ -5307,6 +5307,22 @@
       }
     }
   },
+  "run_sent_receipts_documents_added_one": {
+    "message": "$n$ Dokument hinzugefügt",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_receipts_documents_added_other": {
+    "message": "$n$ Dokumente hinzugefügt",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "run_sent_receipts_held_one": {
     "message": "$n$ wartet in deinem Eingang",
     "placeholders": {

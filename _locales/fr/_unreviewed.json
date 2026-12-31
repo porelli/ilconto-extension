@@ -549,6 +549,8 @@
   "run_sent_balances_review",
   "run_sent_claims",
   "run_sent_claims_invalid",
+  "run_sent_receipts_documents_added_one",
+  "run_sent_receipts_documents_added_other",
   "run_sent_unmapped",
   "run_sign_in_closed",
   "run_skipped_by_you",

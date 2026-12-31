@@ -846,7 +846,7 @@
     for (const k of keys) into[k] = (into[k] || 0) + (from[k] || 0);
   };
   const GRANT_KEYS = ['grants_added', 'grants_updated', 'tranches_added', 'tranches_updated', 'tranches_unchanged', 'tranches_missing', 'invalid', 'unmapped_accounts'];
-  const RECEIPT_KEYS = ['added', 'updated', 'unchanged', 'edited_here', 'not_yours', 'held', 'refused'];
+  const RECEIPT_KEYS = ['added', 'updated', 'unchanged', 'edited_here', 'not_yours', 'held', 'refused', 'documents_added'];
   const CLAIM_KEYS = ['added', 'updated', 'unchanged', 'resized', 'invalid'];
   /** The most claims Il Conto takes in one request (ADR-1393): more go in several. */
   const CLAIMS_MOST = 5000;
@@ -931,11 +931,14 @@
     if (sent.receipts) {
       const rc = sent.receipts;
       const line = I18n.coded('run_sent_receipts', { added: rc.added, updated: rc.updated, unchanged: rc.unchanged });
-      // Those waiting in the person's Inbox, and those without a readable id, said only when there are
-      // some (an Il Conto before them answers neither: none).
+      // Those waiting in the person's Inbox, those without a readable id, and the store's own documents
+      // kept (Il Conto's ADR-1431, ADR-1454: counted apart from what became of the receipts themselves,
+      // a document sent alone `unchanged`), said only when there are some (an Il Conto before them
+      // answers none of them: none).
       const more = [];
       if (rc.held) more.push(I18n.codedPlural('run_sent_receipts_held', rc.held));
       if (rc.refused) more.push(I18n.codedPlural('run_sent_receipts_refused', rc.refused));
+      if (rc.documents_added) more.push(I18n.codedPlural('run_sent_receipts_documents_added', rc.documents_added));
       parts.push(more.length === 0 ? line : I18n.list([line, ...more], 'run_list_comma'));
     }
     if (sent.claims) {

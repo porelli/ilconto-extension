@@ -265,6 +265,11 @@ test('the day a run starts from, the default page, what a report says', () => {
   assert.equal(en(exporter.sentLine(receipts({ held: 2, refused: 1 }))), 'Sent to Il Conto: receipts: 1 added, 0 updated, 3 unchanged, 2 waiting in your Inbox, 1 refused.');
   assert.equal(en(exporter.sentLine(receipts({ held: 1, refused: 0 }))), 'Sent to Il Conto: receipts: 1 added, 0 updated, 3 unchanged, 1 waiting in your Inbox.');
   assert.equal(en(exporter.sentLine(receipts({ held: 0, refused: 3 }))), 'Sent to Il Conto: receipts: 1 added, 0 updated, 3 unchanged, 3 refused.');
+  // The store's own documents kept (Il Conto's ADR-1454: sent alone, the receipts unchanged), last, only when some were.
+  assert.equal(en(exporter.sentLine(receipts({ added: 0, unchanged: 10, documents_added: 10 }))), 'Sent to Il Conto: receipts: 0 added, 0 updated, 10 unchanged, 10 documents added.');
+  assert.equal(en(exporter.sentLine(receipts({ held: 1, refused: 2, documents_added: 1 }))), 'Sent to Il Conto: receipts: 1 added, 0 updated, 3 unchanged, 1 waiting in your Inbox, 2 refused, 1 document added.');
+  assert.equal(en(exporter.sentLine(receipts({ documents_added: 0 }))), 'Sent to Il Conto: receipts: 1 added, 0 updated, 3 unchanged.');
+  assert.equal(I18n.word('fr', exporter.sentLine(receipts({ added: 0, unchanged: 10, documents_added: 10 }))), 'Envoyé à Il Conto : reçus : 0 ajoutés, 0 mis à jour, 10 inchangés, 10 documents ajoutés.');
   assert.equal(I18n.word('fr', exporter.sentLine(receipts({ held: 2, refused: 1 }))), 'Envoyé à Il Conto : reçus : 1 ajoutés, 0 mis à jour, 3 inchangés, 2 en attente dans votre boîte de réception, 1 refusé.');
   assert.equal(I18n.word('fr', exporter.sentLine(receipts({ held: 1, refused: 2 }))), 'Envoyé à Il Conto : reçus : 1 ajoutés, 0 mis à jour, 3 inchangés, 1 en attente dans votre boîte de réception, 2 refusés.');
   assert.equal(
