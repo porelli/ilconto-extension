@@ -1371,6 +1371,8 @@ test("a page the run's tab opens (Il Conto's ADR-1228): the tab's own navigation
       headers.fire({ tabId, statusCode: 200, responseHeaders: [{ name: 'X-Hop', value: 'app' }] });
       api.tabs.onUpdated.fire(tabId, { status: 'loading' }, { id: tabId });
       api.tabs.onUpdated.fire(tabId, { status: 'complete' }, { id: tabId, url: 'https://bank.example/app/' });
+      // A move to its fragment (Firefox's 'loading', with no 'complete' after it) is the same document.
+      api.tabs.onUpdated.fire(tabId, { status: 'loading' }, { id: tabId, url: 'https://bank.example/app/#/' });
     });
   };
   assert.deepEqual(await env.navigate(3, 'https://bank.example/entry'), { status: 200, headers: { 'x-hop': 'app' }, url: 'https://bank.example/app/' });

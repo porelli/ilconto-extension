@@ -260,15 +260,16 @@ for (const name of BROWSERS) {
       const from = world.sites.log.length;
       try {
         const report = await run(pkg);
-        assert.deepEqual(expectedOf(report), pkg.expected);
-        assert.equal(tdEnded, false, 'nothing loaded NorthStar again');
+        const said = JSON.stringify({ result: report.result, logs: report.logs });
         const log = world.sites.log.slice(from).filter((e) => e.url && !e.proxied);
         const opened = log.filter((e) => e.headers['sec-fetch-mode'] === 'navigate' && new URL(e.url).pathname !== new URL(pkg.setup.page.url).pathname).map((e) => `${e.method} ${new URL(e.url).pathname}${new URL(e.url).search.includes('estatement') ? ' (eStatements)' : new URL(e.url).search.includes('accountIdentifier=tdi-c4-SYNTHETIC') ? ' (card)' : ''}`);
         assert.deepEqual(opened, [
           'GET /waw/ezw/servlet/TransferInFromNorthStarServlet (card)', 'POST /waw/api/ssologin', 'GET /waw/webui/acct/',
           'GET /waw/ezw/servlet/TransferInFromNorthStarServlet (eStatements)', 'POST /waw/api/ssologin', 'GET /waw/webui/acct/',
-        ]);
-        assert.deepEqual(td.open, { card: true, statements: true });
+        ], said);
+        assert.deepEqual(td.open, { card: true, statements: true }, said);
+        assert.deepEqual(expectedOf(report), pkg.expected);
+        assert.equal(tdEnded, false, 'nothing loaded NorthStar again');
         assert.ok(report.logs.includes("opened the card's page in EasyWeb to read it (account 3)"), JSON.stringify(report.logs));
         assert.ok(report.logs.includes('opened Statements & Documents in EasyWeb to read the eStatements'));
         assert.ok(!report.logs.some((l) => l.startsWith("EasyWeb's page stopped")), 'each page reached the accounts app');

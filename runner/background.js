@@ -108,7 +108,10 @@
      * landed. A page that sends the tab on as it loads (a script's
      * redirect, a form it submits: TD EasyWeb's way from its accounts to a
      * card, ADR-1002 decision 43) is followed: the tab has loaded once a
-     * document stayed NAVIGATION_SETTLE_MS without another starting.
+     * document stayed NAVIGATION_SETTLE_MS without another starting. A
+     * move within the loaded document (its fragment: Firefox says
+     * 'loading' for the `#/` of EasyWeb's redirect and never 'complete'
+     * again) starts no other.
      */
     function navigateTab(tabId, url) {
       return new Promise((resolve, reject) => {
@@ -116,6 +119,8 @@
         let answer = { status: 0, headers: {} };
         let timer;
         let settle;
+        let loaded = null;
+        const withoutFragment = (address) => String(address || '').split('#')[0];
         const hop = () => {
           loading = true;
           root.clearTimeout(settle);
@@ -130,8 +135,9 @@
         };
         const updated = (id, info, tab) => {
           if (id !== tabId) return;
-          if (info.status === 'loading') hop();
+          if (info.status === 'loading' && !(settle !== undefined && withoutFragment(tab.url) === loaded)) hop();
           if (info.status === 'complete' && loading) {
+            loaded = withoutFragment(tab.url);
             root.clearTimeout(settle);
             settle = root.setTimeout(() => done(resolve, { ...answer, url: tab.url }), NAVIGATION_SETTLE_MS);
           }
