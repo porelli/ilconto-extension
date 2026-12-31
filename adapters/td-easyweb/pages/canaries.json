@@ -4,7 +4,10 @@
     "tdk-a1",
     "tdk-b2",
     "tdk-c4",
-    "tdk-d5"
+    "tdk-d5",
+    "tdi-a1-SYNTHETIC",
+    "tdi-b2-SYNTHETIC",
+    "tdi-c4-SYNTHETIC"
   ],
   "account_numbers": [],
   "account_names": [

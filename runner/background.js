@@ -30,6 +30,8 @@
 
   const REALM = 'runner/realm.html';
   const RELOAD_MS = 30_000;
+  /** How long a page the run's tab opened stays loaded before it is read: a page that sends the tab on does so sooner. */
+  const NAVIGATION_SETTLE_MS = 1_000;
   /** The last run's notice of what the guard blocked (the latest of any adapter: the Details page's, the badge's). */
   const NOTICE = 'ilconto.notice';
   /**
@@ -103,28 +105,42 @@
      * request. Resolves once it loaded with its main document's status and
      * response headers (the last hop's, as webRequest saw them; status 0
      * when none came, a page the guard or the network refused) and where it
-     * landed.
+     * landed. A page that sends the tab on as it loads (a script's
+     * redirect, a form it submits: TD EasyWeb's way from its accounts to a
+     * card, ADR-1002 decision 43) is followed: the tab has loaded once a
+     * document stayed NAVIGATION_SETTLE_MS without another starting.
      */
     function navigateTab(tabId, url) {
       return new Promise((resolve, reject) => {
         let loading = false;
         let answer = { status: 0, headers: {} };
         let timer;
+        let settle;
+        const hop = () => {
+          loading = true;
+          root.clearTimeout(settle);
+          settle = undefined;
+        };
         const headed = (details) => {
           if (details.tabId !== tabId) return;
+          hop();
           const headers = {};
           for (const h of details.responseHeaders || []) headers[String(h.name).toLowerCase()] = String(h.value === undefined ? '' : h.value);
           answer = { status: details.statusCode, headers };
         };
         const updated = (id, info, tab) => {
           if (id !== tabId) return;
-          if (info.status === 'loading') loading = true;
-          if (info.status === 'complete' && loading) done(resolve, { ...answer, url: tab.url });
+          if (info.status === 'loading') hop();
+          if (info.status === 'complete' && loading) {
+            root.clearTimeout(settle);
+            settle = root.setTimeout(() => done(resolve, { ...answer, url: tab.url }), NAVIGATION_SETTLE_MS);
+          }
         };
         const done = (fn, value) => {
           api.webRequest.onHeadersReceived.removeListener(headed);
           api.tabs.onUpdated.removeListener(updated);
           root.clearTimeout(timer);
+          root.clearTimeout(settle);
           fn(value);
         };
         timer = root.setTimeout(() => done(reject, root.IlContoI18n.fail('failed', 'error_page_not_opened')), RELOAD_MS);

@@ -1333,6 +1333,12 @@ test("a build's background (ADR-1180): the reader put in the tab, the tab's requ
 test("a page the run's tab opens (Il Conto's ADR-1228): the tab's own navigation, the main document's last status and headers, where it landed; refused or too slow, said", async () => {
   const { root, api } = rootFor(false);
   api.webRequest.onHeadersReceived = event();
+  // The settling wait (NAVIGATION_SETTLE_MS) at once, the page's own timeout as it is.
+  const settles = [];
+  root.setTimeout = (fn, ms) => {
+    if (ms === 1000) settles.push(ms);
+    return setTimeout(fn, ms === 1000 ? 0 : ms);
+  };
   const env = background.environment(root);
   api.tabs.update = async (tabId, details) => {
     api.calls.push(['update', tabId, details]);
@@ -1353,6 +1359,21 @@ test("a page the run's tab opens (Il Conto's ADR-1228): the tab's own navigation
   assert.deepEqual(api.calls.find((c) => c[0] === 'update'), ['update', 3, { url: 'https://bank.example/orders' }]);
   // Its listeners gone once it loaded.
   assert.deepEqual([api.webRequest.onHeadersReceived.listeners.length, api.tabs.onUpdated.listeners.length], [0, 0]);
+  assert.ok(settles.length > 0, 'it waited for the page to stay');
+  // A page that sends the tab on as it loads (a form its script submits): followed to where it stays.
+  api.tabs.update = async (tabId, details) => {
+    setTimeout(() => {
+      const headers = api.webRequest.onHeadersReceived;
+      api.tabs.onUpdated.fire(tabId, { status: 'loading' }, { id: tabId, url: details.url });
+      headers.fire({ tabId, statusCode: 200, responseHeaders: [{ name: 'X-Hop', value: 'blank' }] });
+      api.tabs.onUpdated.fire(tabId, { status: 'complete' }, { id: tabId, url: 'https://bank.example/blank' });
+      headers.fire({ tabId, statusCode: 302, responseHeaders: [] });
+      headers.fire({ tabId, statusCode: 200, responseHeaders: [{ name: 'X-Hop', value: 'app' }] });
+      api.tabs.onUpdated.fire(tabId, { status: 'loading' }, { id: tabId });
+      api.tabs.onUpdated.fire(tabId, { status: 'complete' }, { id: tabId, url: 'https://bank.example/app/' });
+    });
+  };
+  assert.deepEqual(await env.navigate(3, 'https://bank.example/entry'), { status: 200, headers: { 'x-hop': 'app' }, url: 'https://bank.example/app/' });
   // No document's headers (the guard or the network refused it): status 0.
   api.tabs.update = async (tabId) => {
     setTimeout(() => {

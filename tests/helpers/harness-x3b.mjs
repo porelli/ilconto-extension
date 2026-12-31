@@ -131,7 +131,8 @@ export async function runAdapter(dir, options = {}) {
   // A replaced source isn't adapter.js: named apart, so coverage counts only adapter.js's runs.
   const filename = options.source ? `${a.dir}/replaced-adapter.js` : a.file;
   const report = { outputs: {}, files: [], progress: [], logs: [], requests: [] };
-  const pageUrl = new URL(page.url);
+  // The page's address: where the run started, then the last page its tab opened (ADR-1228).
+  let pageUrl = new URL(page.url);
 
   // The network layer: blocks as the guard does, else the site answers.
   // `credentials` is the runtime's, listed when it leaves the page's cookies out.
@@ -228,8 +229,11 @@ export async function runAdapter(dir, options = {}) {
         return JSON.parse(JSON.stringify(value === undefined ? null : value));
       },
       // A page the run's tab opens (Il Conto's ADR-1228): the same network layer, as a navigation.
+      // The page loaded is a new document: its script runs again, from scratch, at its address.
       navigate: async (url) => {
         const opened = send('GET', url, undefined, {}, 'include', true);
+        pageUrl = new URL(opened.url);
+        pageContext = null;
         return { status: opened.status, url: opened.url, headers: opened.headers, html: decoder.decode(opened.body) };
       },
     },

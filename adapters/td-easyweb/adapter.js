@@ -9,6 +9,26 @@
 // person's Il Conto or their folder. Ported from the extension's
 // content/td.js (ADR-1003); the same records, ids and sources.
 //
+// The cards' and the eStatements' calls (`/waw/api/...`) answer only once
+// EasyWeb's older pages opened their session, as a person's click on a card
+// or on Statements & Documents does. So when a card's first cycle or the
+// eStatements' account list is refused, the adapter opens that page itself
+// (the `navigate` capability, Il Conto's ADR-1228; ADR-1002 decision 43), in
+// the person's tab, one page at a time, each said in the run's log: the
+// NorthStar app's own way in, `TransferInFromNorthStarServlet` with the
+// page's route (and the card's `accountIdentifier`, another id than its
+// `accountKey`), which EasyWeb takes on by itself (the account's details,
+// `blank.jsp`, a form POST to `/waw/api/ssologin`, the WAW app at
+// `/waw/webui/acct/`; the operator's trace of 2026-12-31, names and paths
+// only). Only that first page is the adapter's; the site does the rest, and
+// the tab is left where it ends (the `/ms/` API still answers there, and
+// nothing loads NorthStar again). The SSO POST is the page's own and a
+// session's handoff, no change of anything, so it is declared as a write
+// (decision 34), which the adapter never sends. A page that lands off
+// EasyWeb (its sign-in) ends the run signed out. Where the runner opens no
+// pages (Il Conto's harness and apps: no `ctx.extension`), the run says
+// what to open instead, as before.
+//
 // The eStatements are also read, as the content script read them with
 // pdf.js, by code (no AI): `ctx.pdf.read` (the `pdf` capability) gives a
 // bank statement's text cells by position and a card statement's lines,
@@ -49,6 +69,21 @@ const WINDOW_DAYS = 60;
 const MAX_WINDOWS = 30;
 const NO_READER = "eStatements: this runner reads no PDFs, so they are saved as files only, unread";
 const NO_CARD_SESSION = "open the card last in EasyWeb (click it on Accounts Overview after any other page, Statements & Documents too), then run again";
+/** Said of a card whose page the run opened, and whose cycles still didn't answer. */
+const NO_CARD_PAGE = "EasyWeb didn't open the card's session when the run opened its page: open the card in EasyWeb (click it on Accounts Overview), then run again";
+/**
+ * The way NorthStar (EasyWeb's accounts app) opens the older pages, as a
+ * click does, and the routes of the two it opens: a card's details and
+ * Statements & Documents. Both end in the WAW app, at LANDED.
+ */
+const ENTRY = `${ORIGIN}/waw/ezw/servlet/TransferInFromNorthStarServlet`;
+const CARD_ROUTE = "servlet/ca.tdbank.banking.servlet.AccountDetailsServlet";
+const STATEMENTS_ROUTE = "servlet/com.td.estatement.servlet.EStatementAccountRepositoryServlet";
+const LANDED = "/waw/webui/acct/";
+/** How long a page that didn't reach LANDED gets to go on by itself. */
+const LANDING_MS = 2000;
+/** The accounts' summary, which names each card's page (`accountIdentifier`) when the list doesn't. */
+const SUMMARY = `${ORIGIN}/ms/uainq/v1/accounts/summary`;
 const NO_STATEMENTS =
   "its history before TD's online horizon is in its eStatements, which EasyWeb didn't open: open Statements & Documents in EasyWeb once, then run again";
 const MONTHS = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
@@ -165,19 +200,76 @@ function bankRecord(txn, account, today) {
   };
 }
 
-/** A card's transactions back to `since` (all cycles without one), or why not. */
-async function card(ctx, account, since) {
+/** Whether the run's runner opens pages in its tab: the extension's (ADR-1002 decision 43), which adds `ctx.extension`. */
+const opens = (ctx) => ctx.extension !== undefined;
+
+/**
+ * Opens EasyWeb's page at `route` (with a card's `identifier`) in the run's
+ * tab, as a click on Accounts Overview does, and says so in the log with
+ * `said`; EasyWeb takes it on to the WAW app by itself. A page that didn't
+ * get there gets LANDING_MS more. Throws SignedOut when EasyWeb sent the tab
+ * to sign in.
+ */
+async function open(ctx, route, identifier, said) {
+  const which = identifier === undefined ? "" : `&accountIdentifier=${encodeURIComponent(identifier)}`;
+  const page = await ctx.page.navigate(`${ENTRY}?ezwTargetRoute=${route}${which}`);
+  ctx.log(said);
+  const at = new URL(page.url);
+  if (at.origin !== ORIGIN || page.status === 401 || page.status === 403) throw new SignedOut("EasyWeb wants you to sign in");
+  if (!at.pathname.startsWith(LANDED)) {
+    ctx.log(`EasyWeb's page stopped at ${at.pathname}, before its accounts`);
+    await ctx.extension.wait(LANDING_MS);
+  }
+}
+
+/**
+ * The cards' `accountIdentifier`s by `accountKey`, from the accounts'
+ * summary (`financialSummaries.personalSummary.profileGroups[].productGroups[].accounts[]`):
+ * those that name both. Empty when it doesn't answer.
+ */
+async function summaryIdentifiers(ctx) {
+  const found = new Map();
+  const response = await ctx.fetch(SUMMARY, { headers: bankingHeaders() });
+  if (response.status === 401 || response.status === 403) throw new SignedOut("EasyWeb wants you to sign in");
+  if (!response.ok) return found;
+  let groups;
+  try {
+    groups = response.json().financialSummaries.personalSummary.profileGroups;
+  } catch {
+    return found;
+  }
+  for (const group of Array.isArray(groups) ? groups : []) {
+    for (const product of group.productGroups || []) {
+      for (const a of product.accounts || []) {
+        if (a.accountKey !== undefined && typeof a.accountIdentifier === "string" && a.accountIdentifier !== "") found.set(String(a.accountKey), a.accountIdentifier);
+      }
+    }
+  }
+  return found;
+}
+
+/**
+ * A card's transactions back to `since` (all cycles without one), or why
+ * not. When its first cycle is refused, `reopen()` opens the card's page
+ * (answering null) or says why it didn't (a reason), and the cycle is asked
+ * again.
+ */
+async function card(ctx, account, since, reopen) {
   const authorized = [];
   const posted = [];
+  const cycleOf = (cycle) =>
+    ctx.fetch(`${ORIGIN}/waw/api/account/creditcard/transactions?accountKey=${encodeURIComponent(account.account_id)}&cycleId=${cycle}`, {
+      headers: { accept: "application/json, text/plain, */*" },
+    });
   for (let cycle = 0; cycle < MAX_CYCLES; cycle += 1) {
-    const response = await ctx.fetch(
-      `${ORIGIN}/waw/api/account/creditcard/transactions?accountKey=${encodeURIComponent(account.account_id)}&cycleId=${cycle}`,
-      { headers: { accept: "application/json, text/plain, */*" } },
-    );
-    if (!response.ok) {
-      if (cycle === 0) return { problem: NO_CARD_SESSION };
-      break;
+    let response = await cycleOf(cycle);
+    if (!response.ok && cycle === 0) {
+      const why = await reopen();
+      if (why !== null) return { problem: why };
+      response = await cycleOf(cycle);
+      if (!response.ok) return { problem: NO_CARD_PAGE };
     }
+    if (!response.ok) break;
     const text = response.text();
     const txns = text && text !== "null" ? JSON.parse(text).transactions : undefined;
     if (!txns) break;
@@ -546,8 +638,24 @@ function bankStatement(pages, named) {
 
 async function edelivery(ctx, path) {
   const response = await ctx.fetch(`${ORIGIN}/waw/api/edelivery/estmt/${path}`, { headers: EDELIVERY });
-  if (!response.ok) throw new Error(`answered ${response.status}`);
+  if (!response.ok) throw Object.assign(new Error(`answered ${response.status}`), { status: response.status });
   return response.json();
+}
+
+/**
+ * The accounts EasyWeb has eStatements of. Refused (EasyWeb's older pages
+ * not open), Statements & Documents is opened in the run's tab, as a click
+ * opens it, and they are asked again.
+ */
+async function offeredStatements(ctx) {
+  const ask = async () => (await edelivery(ctx, "accountlist")).estatementAccounts || [];
+  try {
+    return await ask();
+  } catch (error) {
+    if (!opens(ctx) || (error.status !== 401 && error.status !== 403)) throw error;
+  }
+  await open(ctx, STATEMENTS_ROUTE, undefined, "opened Statements & Documents in EasyWeb to read the eStatements");
+  return ask();
 }
 
 /**
@@ -716,6 +824,8 @@ defineAdapter(async (ctx) => {
     },
     type: a.accountType,
     balance: a.accountBalance && typeof a.accountBalance.amt === "number" ? a.accountBalance.amt : null,
+    // The id a card's page is opened by, when the list gives it (else the summary's).
+    identifier: typeof a.accountIdentifier === "string" && a.accountIdentifier !== "" ? a.accountIdentifier : undefined,
   }));
   const accounts = listed.map((l) => l.account);
   await ctx.output.accounts(accounts);
@@ -739,12 +849,29 @@ defineAdapter(async (ctx) => {
   const short = new Set();
   // The first day each account's API rows start on: a statement fills only before it.
   const online = new Map();
+  // The summary's ids of the cards' pages, read once, when a card the list gives none of needs its page.
+  let summary;
+  /** Opens the page of card `n` of the list (`identifier`, or the summary's for `key`): null, or why it didn't. */
+  const reopen = async (n, key, identifier) => {
+    if (!opens(ctx)) return NO_CARD_SESSION;
+    let id = identifier;
+    if (id === undefined) {
+      if (summary === undefined) summary = await summaryIdentifiers(ctx);
+      id = summary.get(key);
+    }
+    if (id === undefined) {
+      ctx.log(`account ${n}: EasyWeb's accounts don't say how to open the card's page`);
+      return NO_CARD_SESSION;
+    }
+    await open(ctx, CARD_ROUTE, id, `opened the card's page in EasyWeb to read it (account ${n})`);
+    return null;
+  };
   try {
-    for (const [done, { account, type }] of listed.entries()) {
+    for (const [done, { account, type, identifier }] of listed.entries()) {
       ctx.progress({ message: `Account ${done + 1} of ${listed.length}`, done, total: listed.length });
       let read;
       if (BANKING.includes(type)) read = await bank(ctx, account, ctx.since, today);
-      else if (CARDS.includes(type)) read = await card(ctx, account, ctx.since);
+      else if (CARDS.includes(type)) read = await card(ctx, account, ctx.since, () => reopen(done + 1, account.account_id, identifier));
       else {
         ctx.log(`account ${done + 1} is of a type this adapter doesn't read (${type})`);
         continue;
@@ -769,8 +896,12 @@ defineAdapter(async (ctx) => {
   ctx.progress({ message: "eStatements", done: listed.length, total: listed.length });
   let offered;
   try {
-    offered = (await edelivery(ctx, "accountlist")).estatementAccounts || [];
+    offered = await offeredStatements(ctx);
   } catch (error) {
+    if (error instanceof SignedOut) {
+      ctx.status("signed_out", { reason: error.message });
+      return;
+    }
     ctx.log(`eStatements: not open (${error.message}); open Statements & Documents in EasyWeb once to include them`);
     for (const id of short) ctx.accountFailed(id, NO_STATEMENTS);
     return;

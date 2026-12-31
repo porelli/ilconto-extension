@@ -115,9 +115,10 @@ test('a build bundles adapters/* and the extra folders, the recipe runner, and t
   assert.throws(() => build.build(temp(), root, 'extra/a'), /adapters\/b\/extension\.json: run_in "popup" is none of copy, own_tab/);
   write(root, 'adapters/b/extension.json', JSON.stringify({ run_in: 'own_tab', reload: true }));
   assert.throws(() => build.build(temp(), root, 'extra/a'), /extension\.json: reload is none of run_in/);
+  // One that opens its site's pages takes the person's tab there (ADR-1002 decision 43).
   write(root, 'adapters/b/adapter.json', JSON.stringify(MANIFEST('own.b', { capabilities: { page_script: true, navigate: true } })));
   write(root, 'adapters/b/extension.json', JSON.stringify({ run_in: 'own_tab' }));
-  assert.throws(() => build.build(temp(), root, 'extra/a'), /run_in own_tab with navigate would take the person's tab elsewhere/);
+  assert.equal(build.build(temp(), root, 'extra/a').adapters['own.b'].run_in, 'own_tab');
   write(root, 'adapters/b/adapter.json', JSON.stringify(MANIFEST('own.b', { capabilities: { page_script: true } })));
   fs.rmSync(path.join(root, 'adapters/b/extension.json'));
 

@@ -1,0 +1,14 @@
+{
+  "financialSummaries": {
+    "personalSummary": {
+      "profileGroups": [
+        {
+          "productGroups": [
+            { "accounts": [{ "accountKey": "tdk-a1", "accountIdentifier": "tdi-a1-SYNTHETIC" }, { "accountKey": "tdk-b2", "accountIdentifier": "tdi-b2-SYNTHETIC" }] },
+            { "accounts": [{ "accountKey": "tdk-c4", "accountIdentifier": "tdi-c4-SYNTHETIC" }, { "accountKey": "tdk-d5" }] }
+          ]
+        }
+      ]
+    }
+  }
+}

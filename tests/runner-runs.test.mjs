@@ -929,6 +929,42 @@ test("an adapter that runs in the person's own tab: guarded there, told there, n
   await scheduled;
 });
 
+test("an adapter in the person's own tab that opens its site's pages (ADR-1002 decision 43): the person's tab navigates, its strip again on each page, never closed", async () => {
+  const own = { manifest: { ...PLAIN, id: 'test.own-nav', capabilities: { navigate: true } }, file: 'runner/adapters/test.own-nav.js', page: null, run_in: 'own_tab' };
+  const navigate = async (tabId, url) => {
+    world.calls.push(['navigate', tabId, url]);
+    return { status: 200, url, headers: {} };
+  };
+  const sendAgent = async (tabId, m) => {
+    world.calls.push(['agent', m.ilcontoAgent, m, tabId]);
+    return { ok: true, value: m.ilcontoAgent === 'document' ? { url: 'https://bank.example/card', html: '<p>card</p>' } : m.ilcontoAgent === 'blocked' ? [] : null };
+  };
+  let world = fakes({ navigate, sendAgent });
+  const base = world.env.bundled;
+  world.env.bundled = async () => ({ ...(await base()), 'test.own-nav': own });
+  let { say, report, replies } = await started(world, { adapter: { kind: 'bundled', id: 'test.own-nav' } });
+  await say({ id: 1, op: 'navigate', url: 'https://bank.example/card' });
+  assert.equal(replies()[0].ok, true);
+  const order = world.calls.map(named).filter((n) => ['navigate', 'banner', 'inject'].includes(n));
+  assert.deepEqual(order, ['banner', 'inject', 'navigate', 'banner', 'inject']);
+  assert.deepEqual(world.calls.find((c) => c[0] === 'navigate'), ['navigate', 9, 'https://bank.example/card']);
+  await say({ id: 0, op: 'done', result: { outcome: 'complete', refusals: [] } });
+  assert.equal((await report).result.outcome, 'complete');
+  assert.ok(!world.calls.some((c) => c[0] === 'close'), "the person's tab stays where it is, open");
+  // A strip that can't show on the page opened stops nothing.
+  let shown = 0;
+  world = fakes({ navigate, sendAgent, runBanner: async () => {
+    shown += 1;
+    if (shown > 1) throw new Error('no strip');
+  } });
+  world.env.bundled = async () => ({ ...(await base()), 'test.own-nav': own });
+  ({ say, report, replies } = await started(world, { adapter: { kind: 'bundled', id: 'test.own-nav' } }));
+  await say({ id: 1, op: 'navigate', url: 'https://bank.example/card' });
+  assert.equal(replies()[0].ok, true);
+  await say({ id: 0, op: 'done', result: { outcome: 'complete', refusals: [] } });
+  assert.equal((await report).result.outcome, 'complete');
+});
+
 /**
  * A run in the person's own tab whose captured header comes when `arrive()`
  * is called: the world, its clock (`now`), the countdown's ticks, and the

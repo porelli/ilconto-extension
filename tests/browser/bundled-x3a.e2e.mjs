@@ -142,6 +142,13 @@ for (const name of BROWSERS) {
 
     /** Whether TD's synthetic session ended (its page's notification refused): EasyWeb's APIs then refuse everything. */
     let tdEnded = false;
+    /**
+     * TD's older pages (ADR-1002 decision 43): when `closed`, its card and
+     * eStatements calls are refused until the run's tab opened their page,
+     * whose form hands the session on (`POST /waw/api/ssologin`, answered
+     * with the redirect to the WAW app); `entry` the last page opened.
+     */
+    const td = { closed: false, open: { card: false, statements: false }, entry: null };
 
     /** A run of `name`'s adapter on its pages, its page's scripts doing `extra` too. */
     async function run(pkg, extra) {
@@ -152,7 +159,9 @@ for (const name of BROWSERS) {
       // on its hosts, and the trackers it lets its code reach (which the guard blocks).
       world.sites.state.csp = `default-src 'self' ${sources} ${TRACKERS}; script-src 'self'; object-src 'none'`;
       world.sites.state.pages.set(`${origin}/__test/app.js`, { status: 200, type: 'text/javascript', body: Buffer.from(appScript(pkg, extra)) });
-      world.sites.state.inject = (url) => (url.origin === origin ? '<script src="/__test/app.js"></script>' : '');
+      // EasyWeb's NorthStar page only: its older pages and its WAW app are other apps (TD's notification is NorthStar's).
+      const northstar = (url) => url.origin === origin && !(pkg.name === 'td-easyweb' && url.pathname.startsWith('/waw/'));
+      world.sites.state.inject = (url) => (northstar(url) ? '<script src="/__test/app.js"></script>' : '');
       for (const url of BMO_PAGE_READS) world.sites.state.pages.set(url, { status: 200, type: 'application/json', body: Buffer.from('{"SYNTHETIC":true}') });
       tdEnded = false;
       if (pkg.name === 'td-easyweb') {
@@ -164,6 +173,14 @@ for (const name of BROWSERS) {
           const page = world.sites.state.pages.get(url.href);
           if (page) return page;
           if (tdEnded && /^\/(ms|waw)\//.test(url.pathname)) return { status: 403, type: 'application/json', body: Buffer.from('{"SYNTHETIC":"session ended"}') };
+          if (url.pathname === '/waw/ezw/servlet/TransferInFromNorthStarServlet') td.entry = url.search.includes('estatement') ? 'statements' : 'card';
+          if (req.method === 'POST' && url.pathname === '/waw/api/ssologin') {
+            if (td.entry !== null) td.open[td.entry] = true;
+            return { status: 302, type: 'text/plain', headers: { location: '/waw/webui/acct/#/' }, body: Buffer.alloc(0) };
+          }
+          const refused = { status: 403, type: 'application/json', body: Buffer.from('{"SYNTHETIC":"not open"}') };
+          if (td.closed && !td.open.card && url.pathname.startsWith('/waw/api/account/creditcard/')) return refused;
+          if (td.closed && !td.open.statements && url.pathname.startsWith('/waw/api/edelivery/')) return refused;
           return world.sites.state.site.respond(req.method, url, body, req.headers.authorization, req.headers['sec-fetch-mode'] === 'navigate');
         });
       }
@@ -235,6 +252,31 @@ for (const name of BROWSERS) {
       assert.deepEqual(known.known, { method: 'POST', url: 'https://easyweb.td.com/ms/uainq/v1/accounts/sendnotification' });
       assert.equal(copy.notice.write, false);
       assert.ok(!(pkg.manifest.writes || []).some((w) => w.url.includes('sendnotification')), 'sendnotification is never declared as a write');
+    });
+
+    test("td-easyweb opens a card's page, then Statements & Documents, in the person's tab when their calls are refused, follows EasyWeb's way to its accounts app, and reads as before (ADR-1002 decision 43)", async () => {
+      const pkg = adapterPackage('td-easyweb');
+      Object.assign(td, { closed: true, open: { card: false, statements: false }, entry: null });
+      const from = world.sites.log.length;
+      try {
+        const report = await run(pkg);
+        assert.deepEqual(expectedOf(report), pkg.expected);
+        assert.equal(tdEnded, false, 'nothing loaded NorthStar again');
+        const log = world.sites.log.slice(from).filter((e) => e.url && !e.proxied);
+        const opened = log.filter((e) => e.headers['sec-fetch-mode'] === 'navigate').map((e) => `${e.method} ${new URL(e.url).pathname}${new URL(e.url).search.includes('estatement') ? ' (eStatements)' : new URL(e.url).search.includes('accountIdentifier=tdi-c4-SYNTHETIC') ? ' (card)' : ''}`);
+        assert.deepEqual(opened, [
+          'GET /waw/ezw/servlet/TransferInFromNorthStarServlet (card)', 'POST /waw/api/ssologin', 'GET /waw/webui/acct/',
+          'GET /waw/ezw/servlet/TransferInFromNorthStarServlet (eStatements)', 'POST /waw/api/ssologin', 'GET /waw/webui/acct/',
+        ]);
+        assert.deepEqual(td.open, { card: true, statements: true });
+        assert.ok(report.logs.includes("opened the card's page in EasyWeb to read it (account 3)"), JSON.stringify(report.logs));
+        assert.ok(report.logs.includes('opened Statements & Documents in EasyWeb to read the eStatements'));
+        assert.ok(!report.logs.some((l) => l.startsWith("EasyWeb's page stopped")), 'each page reached the accounts app');
+        // The person's tab is left where EasyWeb took it, open.
+        assert.equal(new URL(report.personUrl).pathname, '/waw/webui/acct/');
+      } finally {
+        Object.assign(td, { closed: false, open: { card: false, statements: false }, entry: null });
+      }
     });
 
     test('no rule of the guard is left once the runs end', async () => {

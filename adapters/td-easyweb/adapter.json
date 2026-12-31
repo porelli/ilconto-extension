@@ -2,12 +2,12 @@
   "manifest_version": 1,
   "id": "ilconto.td-easyweb",
   "name": "TD EasyWeb",
-  "version": "1.2.9",
+  "version": "1.3.0",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [{ "name": "TD", "domain": "td.com" }],
   "countries": ["CA"],
-  "hosts": [{ "host": "easyweb.td.com", "purpose": "Your accounts, their balances and history, and your eStatements" }],
+  "hosts": [{ "host": "easyweb.td.com", "purpose": "Your accounts, their balances and history, and your eStatements; a card's page and Statements & Documents, opened in your tab when EasyWeb needs them first" }],
   "third_parties": [
     { "domain": "*.online-metrix.net", "purpose": "ThreatMetrix (LexisNexis Risk Solutions), the anti-fraud check of your device that TD's sign-in runs" }
   ],
@@ -15,10 +15,12 @@
   "capabilities": {
     "download": true,
     "download_bytes": { "media_types": ["application/pdf"], "max_bytes": 16777216 },
-    "pdf": true
+    "pdf": true,
+    "navigate": true
   },
   "writes": [
-    { "method": "POST", "url": "https://easyweb.td.com/ms/uainq/v1/accounts/{account}/transactions" }
+    { "method": "POST", "url": "https://easyweb.td.com/ms/uainq/v1/accounts/{account}/transactions" },
+    { "method": "POST", "url": "https://easyweb.td.com/waw/api/ssologin" }
   ],
   "known_page_writes": [
     { "method": "POST", "url": "https://easyweb.td.com/ms/uainq/v1/accounts/sendnotification", "note": "EasyWeb's request to send a notification, which is no read" }

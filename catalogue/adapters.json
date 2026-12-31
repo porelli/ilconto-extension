@@ -1861,6 +1861,17 @@
       },
       "changes": [
         {
+          "version": "1.2.0",
+          "summary": {
+            "en": "When Canada Life’s page sends nothing while the run waits, the run opens your portfolio in its tab and reads the session from the requests that page sends as it loads, instead of asking you to open a page. It asks you only when that page sends nothing either.",
+            "fr": "Quand la page de Canada Vie n’envoie rien pendant que l’exécution attend, l’exécution ouvre votre portefeuille dans son onglet et lit la session dans les requêtes que cette page envoie en se chargeant, au lieu de vous demander d’ouvrir une page. Elle ne vous le demande que si cette page n’envoie rien non plus.",
+            "it": "Quando la pagina di Canada Life non invia nulla mentre l’esecuzione attende, l’esecuzione apre il tuo portafoglio nella sua scheda e legge la sessione dalle richieste che quella pagina invia mentre si carica, invece di chiederti di aprire una pagina. Te lo chiede solo se neanche quella pagina invia nulla.",
+            "de": "Wenn die Seite von Canada Life nichts sendet, während der Lauf wartet, öffnet der Lauf dein Portfolio in seinem Tab und liest die Sitzung aus den Anfragen, die diese Seite beim Laden sendet, statt dich zu bitten, eine Seite zu öffnen. Er bittet dich nur, wenn auch diese Seite nichts sendet.",
+            "es": "Cuando la página de Canada Life no envía nada mientras la ejecución espera, la ejecución abre tu cartera en su pestaña y lee la sesión de las solicitudes que esa página envía al cargarse, en lugar de pedirte que abras una página. Solo te lo pide si esa página tampoco envía nada.",
+            "pt": "Quando a página da Canada Life não envia nada enquanto a execução espera, a execução abre a sua carteira na aba dela e lê a sessão das solicitações que essa página envia ao carregar, em vez de pedir que você abra uma página. Só pede a você se essa página também não enviar nada."
+          }
+        },
+        {
           "version": "1.1.2",
           "summary": {
             "en": "Canada Life’s sign-in page draws in Il Conto’s own browser: the adapter names Auth0’s file host (cdn.auth0.com), whose style sheet and script the sign-in page of Canada Life’s sign-in provider needs. During a run it may load only its scripts. Its trackers stay out. You approve it as you approve a domain.",
@@ -1917,6 +1928,17 @@
         "pt": "Benefícios coletivos da Canada Life: seus pedidos de reembolso de saúde, odontológicos, de medicamentos e de conta de despesas, o que foi coberto e como cada um foi reembolsado."
       },
       "changes": [
+        {
+          "version": "1.1.0",
+          "summary": {
+            "en": "When your Canada Life tab sends nothing at once, the run opens your claim history in it, whose page sends the session as it loads, instead of asking you to press Next page. It asks you only when that page sends nothing either.",
+            "fr": "Quand votre onglet Canada Vie n’envoie rien tout de suite, l’exécution y ouvre votre historique des demandes, dont la page envoie la session en se chargeant, au lieu de vous demander d’appuyer sur Page suivante. Elle ne vous le demande que si cette page n’envoie rien non plus.",
+            "it": "Quando la tua scheda di Canada Life non invia nulla subito, l’esecuzione vi apre la cronologia delle richieste di rimborso, la cui pagina invia la sessione mentre si carica, invece di chiederti di premere Pagina successiva. Te lo chiede solo se neanche quella pagina invia nulla.",
+            "de": "Wenn dein Canada-Life-Tab nicht sofort etwas sendet, öffnet der Lauf darin deinen Antragsverlauf, dessen Seite die Sitzung beim Laden sendet, statt dich zu bitten, auf Nächste Seite zu drücken. Er bittet dich nur, wenn auch diese Seite nichts sendet.",
+            "es": "Cuando tu pestaña de Canada Life no envía nada enseguida, la ejecución abre en ella tu historial de solicitudes, cuya página envía la sesión al cargarse, en lugar de pedirte que pulses Página siguiente. Solo te lo pide si esa página tampoco envía nada.",
+            "pt": "Quando a sua aba da Canada Life não envia nada de imediato, a execução abre nela o seu histórico de pedidos, cuja página envia a sessão ao carregar, em vez de pedir que você toque em Próxima página. Só pede a você se essa página também não enviar nada."
+          }
+        },
         {
           "version": "1.0.2",
           "summary": {
@@ -2665,6 +2687,17 @@
         "pt": "Contas bancárias e cartões do TD EasyWeb: suas transações, saldos e eStatements."
       },
       "changes": [
+        {
+          "version": "1.3.0",
+          "summary": {
+            "en": "When EasyWeb hasn’t opened a card’s session or your eStatements yet, the run opens that card’s page or Statements & Documents in your EasyWeb tab itself, one at a time, as a click would, and says so in its log, instead of ending partial and asking you to open them. Your tab is left on EasyWeb’s account page where that ends.",
+            "fr": "Quand EasyWeb n’a pas encore ouvert la session d’une carte ou vos relevés électroniques, l’exécution ouvre elle-même la page de cette carte ou Relevés et documents dans votre onglet EasyWeb, l’une après l’autre, comme un clic le ferait, et le dit dans son journal, au lieu de finir partielle en vous demandant de les ouvrir. Votre onglet reste sur la page de compte d’EasyWeb où cela se termine.",
+            "it": "Quando EasyWeb non ha ancora aperto la sessione di una carta o i tuoi estratti conto elettronici, l’esecuzione apre da sé la pagina di quella carta o Estratti conto e documenti nella tua scheda EasyWeb, una alla volta, come farebbe un clic, e lo dice nel suo registro, invece di finire parziale chiedendoti di aprirle. La tua scheda resta sulla pagina del conto di EasyWeb dove questo finisce.",
+            "de": "Wenn EasyWeb die Sitzung einer Karte oder deine E-Kontoauszüge noch nicht geöffnet hat, öffnet der Lauf die Seite dieser Karte oder Auszüge und Dokumente selbst in deinem EasyWeb-Tab, eine nach der anderen, wie ein Klick es täte, und sagt es in seinem Protokoll, statt teilweise zu enden und dich zu bitten, sie zu öffnen. Dein Tab bleibt auf der Kontoseite von EasyWeb, wo das endet.",
+            "es": "Cuando EasyWeb aún no ha abierto la sesión de una tarjeta o tus eStatements, la ejecución abre ella misma la página de esa tarjeta o Estados de cuenta y documentos en tu pestaña de EasyWeb, una tras otra, como lo haría un clic, y lo dice en su registro, en lugar de terminar parcial pidiéndote que las abras. Tu pestaña queda en la página de cuenta de EasyWeb donde eso termina.",
+            "pt": "Quando o EasyWeb ainda não abriu a sessão de um cartão ou os seus eStatements, a execução abre ela mesma a página desse cartão ou Extratos e documentos na sua aba do EasyWeb, uma de cada vez, como um clique faria, e diz isso no registro dela, em vez de terminar parcial pedindo que você as abra. A sua aba fica na página de conta do EasyWeb onde isso termina."
+          }
+        },
         {
           "version": "1.2.9",
           "summary": {

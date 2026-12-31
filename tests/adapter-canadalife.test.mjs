@@ -80,6 +80,43 @@ test('a page that sends no Aura request while the run waits: it asks to open the
   assert.deepEqual(report.requests, []);
 });
 
+/**
+ * A page whose app sends its Aura requests only on the portfolio page (as a
+ * page loads), the page left idle elsewhere: its clock runs fast there, so
+ * the wait ends at once.
+ */
+const idleBut = (path) => `
+  if (location.pathname !== '${path}') {
+    var t = Date.now(); Date.now = function () { t += 20000; return t; };
+  } else {
+    setInterval(function () {
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', '/s/sfsites/aura?r=1&poll=1');
+      xhr.send(new URLSearchParams({ 'aura.context': '${CONTEXT}', 'aura.token': '${TOKEN}', 'aura.pageURI': location.pathname }).toString());
+    }, 20);
+  }`;
+
+test("a page that sends nothing while the run waits, in the extension: its portfolio opened in the run's tab, whose load gives the session (ADR-1002 decision 43)", async () => {
+  const waits = [];
+  const extension = { wait: async (ms) => waits.push(ms) };
+  const forms = [];
+  const report = await runAdapter(DIR, { extension, pageSource: idleBut('/s/savings/your-portfolio'), answer: (m, url, body) => { if (url.search.includes('ApexAction')) forms.push(new URLSearchParams(body)); } });
+  assert.equal(report.result.outcome, 'complete');
+  assert.deepEqual(report.requests.filter((r) => r.navigation).map((r) => r.url), ['https://my.canadalife.com/s/savings/your-portfolio']);
+  assert.ok(report.logs.includes('opened your portfolio in Canada Life, as its page sent nothing to read the session from'));
+  assert.deepEqual([forms[0].get('aura.token'), forms[0].get('aura.pageURI')], [TOKEN, '/s/savings/your-portfolio']);
+  // Its load sending nothing either: asked to open a page, as before.
+  const idle = await runAdapter(DIR, { extension, pageSource: idleBut('/s/nowhere') });
+  assert.equal(idle.result.outcome, 'signed_out');
+  assert.match(idle.result.reason, /open any page of the site/);
+  // Sent to sign in, or refused: signed out.
+  for (const answer of [{ status: 200, type: 'text/html', body: Buffer.from('<html></html>'), url: 'https://secureme.canadalife.com/u/login?SYNTHETIC=1' }, { status: 403, type: 'text/html', body: Buffer.from('') }]) {
+    const out = await runAdapter(DIR, { extension, pageSource: idleBut('/s/nowhere'), answer: (m, url, body, headers, navigation) => (navigation ? answer : undefined) });
+    assert.deepEqual([out.result.outcome, out.result.reason], ['signed_out', 'Canada Life wants you to sign in']);
+  }
+  assert.deepEqual(waits, []);
+});
+
 test('signed out: a sign-in page, an invalid session event, no plans for the member', async () => {
   const cases = [
     { getBasicUserData: () => text('<!doctype html><title>Sign in</title>', 200, 'text/html') },

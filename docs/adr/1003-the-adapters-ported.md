@@ -253,6 +253,13 @@ request"). `ilconto.td-easyweb` 1.2.0 asks for it and ports content/td.js's
   where `date` and `postedOnDate` are the effective day (the operator's names
   and comparisons, 2026-12-26): a row is dated by it, as a Toronto day, then
   today at the latest (1.2.9).
+- **A card's page and Statements & Documents, opened when EasyWeb needs
+  them** (TD EasyWeb 1.3.0, ADR-1002 decision 43): a card whose first cycle
+  is refused gets its page opened in the person's tab (NorthStar's
+  `TransferInFromNorthStarServlet` with the card's `accountIdentifier`) and
+  its cycles asked again; the eStatements' account list refused, the
+  eStatements' route opened, then asked again. Where the runner opens no
+  pages, `NO_CARD_SESSION` and `NO_STATEMENTS` say what to open, as before.
 - **Where the API and a statement both cover a day, the API's rows win**: a
   statement gives only rows dated before the first row the API gave that
   account in the run (every row when it gave none, a card without its

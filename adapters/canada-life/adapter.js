@@ -10,6 +10,14 @@
 // employer paid in, reversals sells with the cash going back;
 // the units held as balances. Ported from content/canadalife.js and its page
 // script (ADR-1003).
+//
+// When the page sends no Aura request while the run waits (a page left idle),
+// the run opens the portfolio page in its tab (the `navigate` capability, Il
+// Conto's ADR-1228; ADR-1002 decision 43), whose app sends its own requests
+// as it loads, and reads the session from those, said in the run's log. A
+// page that lands off the site (its sign-in) ends the run signed out. Where
+// the runner opens no pages (Il Conto's harness and apps: no
+// `ctx.extension`), the run asks the person to open a page, as before.
 
 /* global window, location, XMLHttpRequest, setTimeout -- page code only: auraSession runs in the page (ctx.page.run) */
 
@@ -17,6 +25,10 @@ const SOURCE = "canadalife";
 const INSTITUTION = "Canada Life";
 const AURA = "https://my.canadalife.com/s/sfsites/aura";
 const CONTROLLER = "MclawGrsaActivityPlansController";
+/** The page the run opens when the tab's sends nothing: the plans' portfolio, the site's own start (its sign_in_url). */
+const PLANS_PAGE = "https://my.canadalife.com/s/savings/your-portfolio";
+/** How long a page has to send its next Aura request. */
+const SESSION_WAIT_MS = 15000;
 const TAX_TYPES = { RRSP: "ca.rrsp", DPSP: "ca.dpsp", TFSA: "ca.tfsa", FHSA: "ca.fhsa", RESP: "ca.resp", RDSP: "ca.rdsp" };
 
 class SignedOut extends Error {}
@@ -246,7 +258,17 @@ function records(plan, account, rows) {
 }
 
 defineAdapter(async (ctx) => {
-  const session = await ctx.page.run(auraSession, 15000);
+  let session = await ctx.page.run(auraSession, SESSION_WAIT_MS);
+  // Nothing came: the portfolio opened in the tab, whose app sends its requests as it loads.
+  if (session === null && ctx.extension !== undefined) {
+    const page = await ctx.page.navigate(PLANS_PAGE);
+    ctx.log("opened your portfolio in Canada Life, as its page sent nothing to read the session from");
+    if (new URL(page.url).origin !== new URL(AURA).origin || page.status === 401 || page.status === 403) {
+      ctx.status("signed_out", { reason: "Canada Life wants you to sign in" });
+      return;
+    }
+    session = await ctx.page.run(auraSession, SESSION_WAIT_MS);
+  }
   if (session === null) {
     ctx.status("signed_out", { reason: "the Canada Life page sent no request to join while the run went on: open any page of the site, then run it again" });
     return;

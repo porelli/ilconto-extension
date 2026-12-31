@@ -1,10 +1,12 @@
 // TD EasyWeb's adapter (adapters/td-easyweb, ADR-1003) beyond its harness
 // run: the app's headers, the bank accounts' history windows (a write with
 // an `{account}` placeholder, ADR-1009), the cards' billing cycles, the
-// eStatements saved from bytes, and how it ends when the site signs out,
-// changes or has no card or statements session.
+// eStatements saved from bytes, how it opens a card's page or Statements &
+// Documents in the person's tab when their calls are refused (ADR-1002
+// decision 43), and how it ends when the site signs out, changes or has no
+// card or statements session.
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { adapterPackage, runPackage } from './helpers/harness-x3a.mjs';
+import { adapterPackage, answering as answeringWith, expectedOf, readOnlyRefusal, runPackage } from './helpers/harness-x3a.mjs';
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -242,4 +244,137 @@ test("statements EasyWeb didn't open: an account whose history needed them fails
   assert.equal(none.outputs.statements.length, 1);
   const empty = await runPackage(pkg, { site: answering({ [ESTMT('documentlist?accountKey=tdk-c4&period=2026&documentType=CCSTMT')]: { status: 200, body: {} } }) });
   assert.equal(empty.outputs.statements.length, 1);
+});
+
+// -- The pages it opens when EasyWeb's older pages aren't open (ADR-1002 decision 43) --
+
+const ENTRY = 'https://easyweb.td.com/waw/ezw/servlet/TransferInFromNorthStarServlet';
+const CARD_PAGE = (id) => `${ENTRY}?ezwTargetRoute=servlet/ca.tdbank.banking.servlet.AccountDetailsServlet&accountIdentifier=${id}`;
+const STATEMENTS_PAGE = `${ENTRY}?ezwTargetRoute=servlet/com.td.estatement.servlet.EStatementAccountRepositoryServlet`;
+const LANDED = 'https://easyweb.td.com/waw/webui/acct/#/';
+const SUMMARY = 'https://easyweb.td.com/ms/uainq/v1/accounts/summary';
+
+/** The extension's realm's ctx.extension, its waits kept. */
+const realm = () => {
+  const waits = [];
+  return { waits, extension: { wait: async (ms) => waits.push(ms) } };
+};
+
+/**
+ * EasyWeb, whose card and eStatements calls are refused until the run's tab
+ * opened their page (`opens`: its `{status, url}` where the page landed, by
+ * the page's URL), as a click does; `over(method, url, body, navigation)`
+ * answers first.
+ */
+function stateful({ opens = {}, over = () => undefined, open = { card: false, statements: false } } = {}) {
+  const site = answeringWith(pkg, (method, url, body, navigation) => {
+    const mine = over(method, url, body, navigation);
+    if (mine !== undefined) return mine;
+    if (navigation && url.startsWith(ENTRY)) {
+      if (url.includes('AccountDetailsServlet')) open.card = true;
+      else open.statements = true;
+      return { status: 200, type: 'text/html', body: '<html></html>', url: LANDED, ...opens[url] };
+    }
+    if (url.startsWith('https://easyweb.td.com/waw/api/account/creditcard/') && !open.card) return { status: 403 };
+    if (url.startsWith('https://easyweb.td.com/waw/api/edelivery/') && !open.statements) return { status: 403 };
+    return undefined;
+  });
+  return { site, open };
+}
+
+const pages = (report) => report.requests.filter((r) => r.navigation).map((r) => r.url);
+
+test("its manifest: it may open EasyWeb's pages in the tab, and the SSO POST those pages send is declared, by the read-only rules", () => {
+  assert.equal(pkg.manifest.capabilities.navigate, true);
+  assert.ok(pkg.manifest.writes.some((w) => w.method === 'POST' && w.url === 'https://easyweb.td.com/waw/api/ssologin'));
+  assert.equal(readOnlyRefusal(pkg.manifest), null);
+  assert.ok(!pkg.manifest.writes.some((w) => w.url.includes('sendnotification')));
+});
+
+test("a card whose session isn't open: its page opened in the tab (its id from the summary), then the whole run as when it was", async () => {
+  const { site } = stateful();
+  const { waits, extension } = realm();
+  const report = await runPackage(pkg, { site, extension });
+  assert.deepEqual(expectedOf(report).outputs, pkg.expected.outputs);
+  assert.deepEqual([report.result.outcome, report.result.accounts], [pkg.expected.result.outcome, pkg.expected.result.accounts]);
+  // One page for the card (then Statements & Documents, refused too), each said once in the log.
+  assert.deepEqual(pages(report), [CARD_PAGE('tdi-c4-SYNTHETIC'), STATEMENTS_PAGE]);
+  assert.ok(report.logs.includes("opened the card's page in EasyWeb to read it (account 3)"));
+  assert.ok(report.logs.includes('opened Statements & Documents in EasyWeb to read the eStatements'));
+  assert.deepEqual(waits, [], 'it landed: nothing waited');
+  // The summary read once, for the card's id, before its page; its first cycle asked again after it.
+  const order = report.requests.map((r) => r.url).filter((u) => [SUMMARY, CYCLE(0), CARD_PAGE('tdi-c4-SYNTHETIC')].includes(u));
+  assert.deepEqual(order, [CYCLE(0), SUMMARY, CARD_PAGE('tdi-c4-SYNTHETIC'), CYCLE(0)]);
+  assert.deepEqual(report.result.refusals, []);
+});
+
+test("a card's id from the account list itself, no summary; a page that didn't reach EasyWeb's accounts gets a moment", async () => {
+  const listed = {
+    accountList: [
+      { accountKey: 'tdk-a1', accountType: 'PDA', accountBalance: { amt: 1, ccy: 'CAD' } },
+      { accountKey: 'tdk-c4', accountType: 'VSA', accountIdentifier: 'tdi-listed-SYNTHETIC', accountBalance: { amt: 1, ccy: 'CAD' } },
+    ],
+  };
+  const { site } = stateful({ opens: { [CARD_PAGE('tdi-listed-SYNTHETIC')]: { url: 'https://easyweb.td.com/waw/ezw/blank.jsp' } }, over: (m, url) => (url === LIST ? { status: 200, body: listed } : undefined) });
+  const { waits, extension } = realm();
+  const report = await runPackage(pkg, { site, extension });
+  assert.deepEqual(pages(report)[0], CARD_PAGE('tdi-listed-SYNTHETIC'));
+  assert.ok(!report.requests.some((r) => r.url === SUMMARY));
+  assert.deepEqual(waits, [2000]);
+  assert.ok(report.logs.includes("EasyWeb's page stopped at /waw/ezw/blank.jsp, before its accounts"));
+  assert.ok(report.outputs.transactions.some((t) => t.account_id === 'tdk-c4' && t.source === 'td_creditcard'));
+});
+
+test("a card whose page can't be opened, or whose session its page didn't open, says what to do; the page's own calls are never sent by it", async () => {
+  const { extension } = realm();
+  const card = (report) => report.result.accounts.find((a) => a.account_id === 'tdk-c4');
+  // No id anywhere: the summary failing, not JSON, or naming no such card.
+  for (const answer of [{ status: 500 }, { status: 200, type: 'text/html', body: '<html>' }, { status: 200, body: { financialSummaries: {} } }, { status: 200, body: { financialSummaries: { personalSummary: { profileGroups: [{}, { productGroups: [{}] }] } } } }]) {
+    const { site } = stateful({ over: (m, url) => (url === SUMMARY ? answer : undefined) });
+    const report = await runPackage(pkg, { site, extension });
+    assert.equal(card(report).reason, 'open the card last in EasyWeb (click it on Accounts Overview after any other page, Statements & Documents too), then run again');
+    assert.ok(!pages(report).some((u) => u.includes('AccountDetailsServlet')));
+    assert.ok(report.logs.includes("account 3: EasyWeb's accounts don't say how to open the card's page"));
+  }
+  // Opened, and still refused.
+  const { site } = stateful({ over: (m, url) => (url.startsWith('https://easyweb.td.com/waw/api/account/creditcard/') ? { status: 403 } : undefined) });
+  const still = await runPackage(pkg, { site, extension });
+  assert.equal(card(still).reason, "EasyWeb didn't open the card's session when the run opened its page: open the card in EasyWeb (click it on Accounts Overview), then run again");
+  // Without the extension's runner (Il Conto's harness and apps open no pages): what to open, as before, nothing opened.
+  const plain = await runPackage(pkg, { site: stateful().site });
+  assert.equal(card(plain).reason, 'open the card last in EasyWeb (click it on Accounts Overview after any other page, Statements & Documents too), then run again');
+  assert.deepEqual(pages(plain), []);
+  assert.deepEqual(plain.result.refusals, []);
+  assert.ok(!still.requests.some((r) => r.url.includes('/ssologin')));
+});
+
+test("the eStatements refused: Statements & Documents opened in the tab, then read; still refused, or failing otherwise, what to do", async () => {
+  const { extension } = realm();
+  const { site } = stateful({ open: { card: true, statements: false } });
+  const report = await runPackage(pkg, { site, extension });
+  assert.deepEqual(expectedOf(report).outputs, pkg.expected.outputs);
+  assert.deepEqual(pages(report), [STATEMENTS_PAGE]);
+  const asked = report.requests.filter((r) => r.url === ESTMT('accountlist') || r.navigation).map((r) => r.url);
+  assert.deepEqual(asked, [ESTMT('accountlist'), STATEMENTS_PAGE, ESTMT('accountlist')]);
+  // Still refused after it: the account whose history needed them fails, as before.
+  const closed = await runPackage(pkg, { site: stateful({ open: { card: true, statements: false }, over: (m, url) => (url === ESTMT('accountlist') ? { status: 403 } : undefined) }).site, extension });
+  assert.deepEqual(closed.result.accounts.map((a) => a.account_id), ['tdk-b2']);
+  assert.match(closed.logs.at(-1), /^eStatements: not open \(answered 403\)/);
+  // Another failure opens nothing.
+  const broken = await runPackage(pkg, { site: answering({ [ESTMT('accountlist')]: { status: 500 } }), extension });
+  assert.deepEqual(pages(broken), []);
+  assert.match(broken.logs.at(-1), /^eStatements: not open \(answered 500\)/);
+});
+
+test('a page it opens that lands on the sign-in, or answers refused, ends the run signed out', async () => {
+  const { extension } = realm();
+  const signIn = { url: 'https://authentication.td.com/uap-ui/?SYNTHETIC=1' };
+  for (const [opens, from] of [[{ [CARD_PAGE('tdi-c4-SYNTHETIC')]: signIn }, 'card'], [{ [CARD_PAGE('tdi-c4-SYNTHETIC')]: { status: 403 } }, 'card'], [{ [STATEMENTS_PAGE]: signIn }, 'statements']]) {
+    const { site } = stateful({ opens, open: { card: from === 'statements', statements: false } });
+    const report = await runPackage(pkg, { site, extension });
+    assert.deepEqual([report.result.outcome, report.result.reason], ['signed_out', 'EasyWeb wants you to sign in'], from);
+  }
+  // The summary refused is the same.
+  const { site } = stateful({ over: (m, url) => (url === SUMMARY ? { status: 401 } : undefined) });
+  assert.equal((await runPackage(pkg, { site, extension })).result.outcome, 'signed_out');
 });

@@ -21,6 +21,15 @@
 // decisions 32 and 38): the session lives in the Aura app's memory, and a
 // copy would start the whole app again under the guard.
 //
+// A loaded claims page sits idle (below), so when the tab sends nothing at
+// once the run opens the claim history in it (the `navigate` capability, Il
+// Conto's ADR-1228; ADR-1002 decision 43), whose app sends its calls as it
+// loads (getProcesseedClaimList's among them), said in the run's log; it asks
+// the person to act only when that load sent nothing either. A page that
+// lands off the site (its sign-in) ends the run signed out. Where the runner
+// opens no pages (Il Conto's harness and apps: no `ctx.extension`), it asks
+// the person at once, as before.
+//
 // Never read into what it sends: the patient's name (`patientsName`,
 // `relationToCustomer`), the drug's name and DIN, a service's description,
 // the remarks, and the certificate and policy numbers (the plan's account id
@@ -64,6 +73,11 @@ const CURRENCY = "CAD";
  * PAGE_MS, 60 s), so the run ends with its own words, not the bridge's.
  */
 const SESSION_WAIT_MS = 40000;
+/** How long the tab's page, then the claim history the run opened, have to send a request before the person is asked. */
+const QUICK_WAIT_MS = 3000;
+const LOAD_WAIT_MS = 15000;
+/** The claim history, which the run opens when the tab sends nothing (its address as the claims app names it, `aura.pageURI`). */
+const CLAIMS_PAGE = "https://my.canadalife.com/identity/s/claims-history";
 /** What the person is asked to do in their tab while the run waits for its session. */
 const WAIT_HINT = "Press Next page, or open your claim history again, in this tab now";
 /** The claims list's page: its offset steps by this many claims. */
@@ -500,15 +514,36 @@ function logCodes(ctx, codes) {
   if (others.length > 0) ctx.log(`relation codes it doesn't know, sent as other: ${others.join(", ")}`);
 }
 
-defineAdapter(async (ctx) => {
-  // The page sends nothing until the person acts on it: asked in the run's line while it waits.
-  ctx.progress({ message: WAIT_HINT, needs_you: "you" });
-  let session = null;
+/** The session from the tab's next request within `waitMs`, or null (the page bridge's own error logged). */
+async function sessionWithin(ctx, waitMs) {
   try {
-    session = await ctx.page.run(claimsSession, SESSION_WAIT_MS, AURA_PATH, CONTROLLER);
+    return await ctx.page.run(claimsSession, waitMs, AURA_PATH, CONTROLLER);
   } catch (error) {
     // The page bridge's own error: logged, and the run ends with its own words below.
     ctx.log(`the page's code ended without the session: ${error.message}`);
+    return null;
+  }
+}
+
+defineAdapter(async (ctx) => {
+  let session = null;
+  if (ctx.extension !== undefined) {
+    // The tab's page first, then the claim history opened, whose app sends its calls as it loads.
+    session = await sessionWithin(ctx, QUICK_WAIT_MS);
+    if (session === null) {
+      const page = await ctx.page.navigate(CLAIMS_PAGE);
+      ctx.log("opened your claim history in Canada Life, as its page sent nothing to read the session from");
+      if (new URL(page.url).origin !== new URL(AURA).origin || page.status === 401 || page.status === 403) {
+        ctx.status("signed_out", { reason: "Canada Life wants you to sign in" });
+        return;
+      }
+      session = await sessionWithin(ctx, LOAD_WAIT_MS);
+    }
+  }
+  if (session === null) {
+    // The page sends nothing until the person acts on it: asked in the run's line while it waits.
+    ctx.progress({ message: WAIT_HINT, needs_you: "you" });
+    session = await sessionWithin(ctx, SESSION_WAIT_MS);
   }
   if (session === null) {
     ctx.status("signed_out", { reason: "the Canada Life page sent nothing while the run waited: run it again, then press Next page, or open your claim history again, in your Canada Life tab" });

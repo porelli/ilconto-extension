@@ -28,8 +28,9 @@
 //   from its folder's extension.json (what the extension does for it that
 //   Il Conto's manifest can't say yet): `own_tab`, run in the person's own
 //   tab, never a copy of it, for a site that ends its session in a second
-//   tab; else none (a copy, runner/runs.js). Never with `navigate`, which
-//   would take the person's tab elsewhere.
+//   tab; else none (a copy, runner/runs.js). With `navigate` it takes the
+//   person's tab to its site's own pages and leaves it there (ADR-1002
+//   decision 43).
 //
 //   node scripts/build-adapters.mjs <out>
 
@@ -170,16 +171,13 @@ export function typesOf(root = ROOT) {
 
 /** Where an adapter runs, from its folder's extension.json: `{run_in}` or nothing. */
 export const RUN_IN = ['copy', 'own_tab'];
-export function extensionOf(folder, manifest, what) {
+export function extensionOf(folder, what) {
   const file = path.join(folder, 'extension.json');
   if (!fs.existsSync(file)) return {};
   const said = JSON.parse(fs.readFileSync(file, 'utf8'));
   const extra = Object.keys(said).filter((k) => k !== 'run_in');
   if (extra.length > 0) throw new Error(`${what}/extension.json: ${extra.join(', ')} is none of run_in`);
   if (!RUN_IN.includes(said.run_in)) throw new Error(`${what}/extension.json: run_in ${JSON.stringify(said.run_in)} is none of ${RUN_IN.join(', ')}`);
-  if (said.run_in === 'own_tab' && manifest.capabilities && manifest.capabilities.navigate) {
-    throw new Error(`${what}/extension.json: run_in own_tab with navigate would take the person's tab elsewhere`);
-  }
   return said.run_in === 'own_tab' ? { run_in: 'own_tab' } : {};
 }
 
@@ -213,7 +211,7 @@ export function build(out, root = ROOT, extra = process.env.ILCONTO_EXTRA_ADAPTE
     }
     const kept = `runner/adapters/${manifest.id}.adapter.json`;
     fs.writeFileSync(path.join(out, kept), json);
-    const runIn = extensionOf(folder, manifest, what);
+    const runIn = extensionOf(folder, what);
     adapters[manifest.id] = { manifest: raw, file, page, json: kept, ...(types[manifest.id] ? { type: types[manifest.id] } : {}), ...runIn };
   }
   const recipes = fs.readFileSync(path.join(root, 'vendor/ilconto/recipe-runner.js'), 'utf8');

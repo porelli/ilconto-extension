@@ -507,6 +507,8 @@
       alive(run);
       // Sent off its hosts as it loaded (a sign-in elsewhere): the run ends signed out.
       await onHosts(run);
+      // The person's own tab (ADR-1002 decision 43): its strip again on the page it opened.
+      if (run.ownTab) await env.runBanner(run.tabId, run.manifest.name).catch(() => {});
       await env.injectAgent(run.tabId);
       run.agentIn = true;
       await agent(run, 'hello', { nonce: env.nonce(), page: run.bridge });

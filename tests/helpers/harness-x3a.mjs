@@ -83,7 +83,8 @@ export function fakeBrowser(site, manifest, setup, { pageGlobals = {}, without =
   function send(request) {
     const url = new URL(request.url);
     const body = request.body === undefined ? undefined : decoder.decode(request.body);
-    const log = (status, blocked) => requests.push({ method: request.method, url: request.url, headers: request.headers, body, status, ...(blocked ? { blocked } : {}) });
+    const navigation = request.navigation === true ? { navigation: true } : {};
+    const log = (status, blocked) => requests.push({ method: request.method, url: request.url, headers: request.headers, body, status, ...(blocked ? { blocked } : {}), ...navigation });
     if (!runtime.hostAllowed(manifest.hosts, url.hostname)) {
       log(0, 'host');
       throw new TypeError(`network: ${url.hostname} is blocked`);
@@ -94,9 +95,10 @@ export function fakeBrowser(site, manifest, setup, { pageGlobals = {}, without =
       throw new TypeError(`network: ${request.method} ${url.origin}${url.pathname} is blocked`);
     }
     const served = without.includes(request.url) ? site.serve(404, site.notFound)
-      : site.respond(request.method, url, body, request.headers.authorization);
+      : site.respond(request.method, url, body, request.headers.authorization, request.navigation === true);
     log(served.status);
-    return { status: served.status, url: request.url, headers: { 'content-type': served.type }, body: new Uint8Array(served.body) };
+    // An answer may say where its redirects ended (`url`), as the browser's tab does.
+    return { status: served.status, url: served.url ?? request.url, headers: { 'content-type': served.type }, body: new Uint8Array(served.body) };
   }
 
   // A function of adapter.js runs as its own script in the page, named and
@@ -159,6 +161,11 @@ export function fakeBrowser(site, manifest, setup, { pageGlobals = {}, without =
         const value = await fn(...args);
         return JSON.parse(JSON.stringify(value === undefined ? null : value));
       },
+      // A page the run's tab opens (Il Conto's ADR-1228): the same network layer, as a navigation, where it landed.
+      navigate: async (url) => {
+        const opened = send({ method: 'GET', url: String(url), headers: {}, body: undefined, navigation: true });
+        return { status: opened.status, url: opened.url, headers: opened.headers, html: decoder.decode(opened.body) };
+      },
     },
     sink: {
       output: (kind, items) => {
@@ -186,9 +193,11 @@ export function fakeBrowser(site, manifest, setup, { pageGlobals = {}, without =
  * `ctx.pdf.read` (a fake PDF reader answering the tests' own text, as the
  * runtime's would); without it the run's ctx is the runtime's own, reading
  * with the extension's reader, and `pdf: null` gives it a runner that reads
- * no PDFs (it answers `pdf_unavailable`, as Il Conto's apps do).
+ * no PDFs (it answers `pdf_unavailable`, as Il Conto's apps do). `extension`
+ * is the run's `ctx.extension` (the extension's realm's `wait` and the like),
+ * absent without it as in Il Conto's harness.
  */
-export async function runPackage(pkg, { site = pkg.site, setup = {}, pageGlobals, without, source = pkg.source, pdf } = {}) {
+export async function runPackage(pkg, { site = pkg.site, setup = {}, pageGlobals, without, source = pkg.source, pdf, extension } = {}) {
   const merged = { ...pkg.setup, ...setup, page: { ...pkg.setup.page, ...(setup.page || {}) } };
   const manifest = runtime.readManifest(pkg.manifest);
   const Clock = merged.now === undefined ? Date : scopes.fixedDate(Date, Date.parse(merged.now));
@@ -197,7 +206,10 @@ export async function runPackage(pkg, { site = pkg.site, setup = {}, pageGlobals
     const fn = vm.compileFunction(source, ['defineAdapter', 'Date', ...SHADOWED], { filename: pkg.file });
     fn(defineAdapter, Clock);
   });
-  const run = pdf === undefined || pdf === null ? loaded : (ctx) => loaded({ ...ctx, pdf: { read: async (file, options) => pdf(file, options) } });
+  // What the extension's realm adds to ctx (ADR-1002 decision 41: its pause), when a test gives it.
+  const added = extension === undefined ? {} : { extension };
+  const reading = pdf === undefined || pdf === null ? {} : { pdf: { read: async (file, options) => pdf(file, options) } };
+  const run = (ctx) => loaded({ ...ctx, ...reading, ...added });
   const browser = fakeBrowser(site, manifest, merged, { pageGlobals, without, file: source === pkg.source ? pkg.file : undefined, adapterSource: source });
   if (pdf === null) delete browser.host.pdf;
   const options = merged.since === undefined ? {} : { since: merged.since };
@@ -206,17 +218,18 @@ export async function runPackage(pkg, { site = pkg.site, setup = {}, pageGlobals
 }
 
 /**
- * `pkg`'s site with `answer(method, url, body)` answering first: {status,
- * body (text or JSON), type}, or undefined for the site's own answer.
+ * `pkg`'s site with `answer(method, url, body, navigation)` answering first:
+ * {status, body (text or JSON), type, and `url` where a page's redirects
+ * ended}, or undefined for the site's own answer.
  */
 export function answering(pkg, answer) {
   const site = new Site(pkg.pages);
   const respond = site.respond.bind(site);
-  site.respond = (method, url, body, auth) => {
-    const a = answer(method, url.href, body === undefined || body === '' ? undefined : JSON.parse(body));
-    if (a === undefined) return respond(method, url, body, auth);
+  site.respond = (method, url, body, auth, navigation = false) => {
+    const a = answer(method, url.href, body === undefined || body === '' ? undefined : JSON.parse(body), navigation);
+    if (a === undefined) return respond(method, url, body, auth, navigation);
     const text = typeof a.body === 'string' ? a.body : JSON.stringify(a.body ?? {});
-    return { status: a.status, type: a.type || 'application/json', body: Buffer.from(text) };
+    return { status: a.status, type: a.type || 'application/json', body: Buffer.from(text), ...(a.url === undefined ? {} : { url: a.url }) };
   };
   return site;
 }

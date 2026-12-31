@@ -8,6 +8,12 @@
     },
     {
       "method": "GET",
+      "url": "https://my.canadalife.com/s/savings/your-portfolio",
+      "navigation": true,
+      "file": "home.html"
+    },
+    {
+      "method": "GET",
       "url": "https://my.canadalife.com/__synthetic/app.js",
       "file": "app.js"
     },

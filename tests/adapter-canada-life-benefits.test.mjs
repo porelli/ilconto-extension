@@ -173,13 +173,57 @@ test('a page that sends no Aura request while the run waits: it asks, in the run
   assert.match(broken.logs[0], /^the page's code ended without the session: /);
 });
 
-test("its wait for the session stays well under the page bridge's limit, so the bridge never answers first", () => {
+test("its waits for the session stay well under the page bridge's limit, so the bridge never answers first", () => {
   const { PAGE_MS } = load('runner/agent.js');
-  const wait = Number(/const SESSION_WAIT_MS = (\d+);/.exec(adapterAt(DIR).source)[1]);
+  const { source } = adapterAt(DIR);
   assert.equal(PAGE_MS, 60_000);
-  assert.ok(wait + 15_000 <= PAGE_MS, `SESSION_WAIT_MS ${wait} against PAGE_MS ${PAGE_MS}`);
+  for (const name of ['QUICK_WAIT_MS', 'LOAD_WAIT_MS', 'SESSION_WAIT_MS']) {
+    const wait = Number(new RegExp(`const ${name} = (\\d+);`).exec(source)[1]);
+    assert.ok(wait + 15_000 <= PAGE_MS, `${name} ${wait} against PAGE_MS ${PAGE_MS}`);
+    assert.match(source, new RegExp(`sessionWithin\\(ctx, ${name}\\)`), name);
+  }
   // The page code's own deadline is that wait: what the adapter passes to it.
-  assert.match(adapterAt(DIR).source, /ctx\.page\.run\(claimsSession, SESSION_WAIT_MS, /);
+  assert.match(source, /ctx\.page\.run\(claimsSession, waitMs, /);
+});
+
+/**
+ * A claims page whose app sends its Aura requests only on `path` (as the
+ * claim history loads), idle elsewhere: its clock runs fast there, so each
+ * wait ends at once.
+ */
+const idleBut = (path) => `
+  if (location.pathname !== '${path}') {
+    var t = Date.now(); Date.now = function () { t += 20000; return t; };
+  } else {
+    setInterval(function () {
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', '/identity/s/sfsites/aura?r=1&poll=1');
+      xhr.send(new URLSearchParams({ 'aura.context': '{"mode":"PROD"}', 'aura.token': '${TOKEN}', 'aura.pageURI': location.pathname }).toString());
+    }, 20);
+  }`;
+
+test("in the extension, a tab that sends nothing at once: the claim history opened in it, whose load gives the session, the person asked only when it sent nothing (ADR-1002 decision 43)", async () => {
+  const extension = { wait: async () => {} };
+  const report = await run({ extension, pageSource: idleBut('/identity/s/claims-history'), answer: site() });
+  assert.equal(report.result.outcome, 'complete');
+  assert.equal(claimsOf(report).length, 1);
+  assert.deepEqual(report.requests.filter((r) => r.navigation).map((r) => r.url), ['https://my.canadalife.com/identity/s/claims-history']);
+  assert.ok(report.logs.includes('opened your claim history in Canada Life, as its page sent nothing to read the session from'));
+  assert.ok(!report.progress.some((p) => p.needs_you), 'nothing asked of the person');
+  // A tab whose page sends at once: nothing opened.
+  const busy = await run({ extension, answer: site() });
+  assert.deepEqual(busy.requests.filter((r) => r.navigation), []);
+  // Its load sending nothing either: the person asked, then signed out as before.
+  const idle = await run({ extension, pageSource: idleBut('/identity/s/nowhere') });
+  assert.ok(idle.progress.some((p) => p.needs_you === 'you' && /Press Next page/.test(p.message)));
+  assert.equal(idle.result.outcome, 'signed_out');
+  assert.match(idle.result.reason, /the Canada Life page sent nothing while the run waited/);
+  // Sent to sign in, or refused: signed out.
+  for (const answer of [text('<html></html>', 200, 'text/html'), text('', 401, 'text/html')]) {
+    const signIn = answer.status === 200 ? { ...answer, url: 'https://secureme.canadalife.com/u/login?SYNTHETIC=1' } : answer;
+    const out = await run({ extension, pageSource: idleBut('/identity/s/nowhere'), answer: (m, url, body, headers, navigation) => (navigation ? signIn : undefined) });
+    assert.deepEqual([out.result.outcome, out.result.reason], ['signed_out', 'Canada Life wants you to sign in']);
+  }
 });
 
 test('signed out, the site changed, or a call failing', async () => {

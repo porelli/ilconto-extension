@@ -1095,6 +1095,59 @@ no timer and no state: the coordinator's call, the extension adds them until it 
    waits for it with "Open Transaction History" (ADR-1005 decision 17, amended later on
    2026-12-25).
 
+### Amendment, 2026-12-31: the person's own tab opens the site's pages when the site needs them
+
+The user's request (through the operator, 2026-12-31): "Why can't the script just open the
+page as needed?" TD EasyWeb 1.2.9 ended partial when EasyWeb's older pages hadn't opened a
+card's session or the eStatements' (`NO_CARD_SESSION`, `NO_STATEMENTS`, asking the person to
+click), and the Canada Life adapters ended asking the person to open a page when theirs sent
+nothing. The operator traced what a click on a card does in EasyWeb (names and paths only):
+NorthStar's `GET /waw/ezw/servlet/TransferInFromNorthStarServlet?ezwTargetRoute=<route>
+[&accountIdentifier=<id>]`, a navigation, which EasyWeb takes on by itself (the account's
+details, `blank.jsp`, a form `POST /waw/api/ssologin`, the WAW app at `/waw/webui/acct/#/`);
+the same with the eStatements' route opens Statements & Documents; after either the tab is on
+`/waw/webui/acct/`, the `/ms/` API still answers, and nothing loads NorthStar again. The
+coordinator's calls.
+
+43. **An adapter in the person's own tab may open its site's pages there** (32, amended;
+   Il Conto's ADR-1228). Decision 32 kept the person's tab from ever being navigated, and the
+   build refused `navigate` with `own_tab`. Now an adapter may say both: its
+   `ctx.page.navigate` takes the person's own tab to a page of its hosts, one at a time, as a
+   person opens them, under the same guard and checks as in a copy (a GET of a declared
+   host, the browser's own navigation, its status kept, the network report's `navigation`).
+   It opens a page only when the site needs it first, never to get past a bot or robot check,
+   and logs one line for each ("opened the card's page in EasyWeb to read it"). It asks the
+   person only for what needs them (a sign-in, a code, a check). A page that lands off its
+   hosts ends the run signed out, as a copy's does. The tab is left where the run ends: the
+   person's own page went when it navigated, so going back would load the site again (for TD,
+   NorthStar and its notification, 35). The run's strip is put on each page it opens. Where
+   the runner opens no pages (Il Conto's harness and apps, which give no `ctx.extension`), the
+   adapter says what to open, as before.
+   - **A page that sends the tab on as it loads** (TD's chain: a redirect, a form its script
+     submits) is followed: the extension's `navigateTab` answers once a document stayed loaded
+     `NAVIGATION_SETTLE_MS` (1 s) with no other main-frame request in the tab, with the last
+     document's status and headers and where it landed. Every page opened waits that second.
+   - **TD EasyWeb (1.3.0)** reads the bank accounts from `/ms/` first; for a card whose first
+     cycle is refused it opens NorthStar's entry with the card's route and its
+     `accountIdentifier` (from the account list when it has one, else from
+     `/ms/uainq/v1/accounts/summary`, matched by `accountKey`), waits for the WAW app (2 s
+     more when the page stopped before it), and asks the cycle again, one card at a time; when
+     the eStatements' account list is refused (401, 403) it opens the eStatements' route, then
+     asks again. Only the entry is the adapter's; EasyWeb does the rest. The chain's
+     `POST /waw/api/ssologin` is the page's own session handoff between EasyWeb's apps, which
+     changes nothing of the person's: declared as a write (34's kind, as Morgan Stanley's token
+     exchange, 35), never sent by the adapter. `sendnotification` stays a known page write.
+   - **Canada Life (1.2.0, in a copy)**, when no Aura request came within its 15 s, opens the
+     portfolio (`/s/savings/your-portfolio`, its `sign_in_url`), whose app sends its requests
+     as it loads, and reads the session from them.
+   - **Canada Life benefits (1.1.0)** waits 3 s for the tab's own request, then opens the
+     claim history (`/identity/s/claims-history`, the page the claims app names in its
+     requests' `aura.pageURI`), whose load sends its calls (getProcesseedClaimList's among
+     them), 15 s; only then does it ask the person ("Press Next page...", 40 s).
+   The browser tests' synthetic TD refuses its card and eStatements calls until the run's tab
+   opened their pages, and its entry page sends the tab on to the WAW app by itself.
+
+
 ## Alternatives considered
 ## Alternatives considered
 
