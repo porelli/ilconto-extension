@@ -36,7 +36,10 @@
 // (`OCATransferInServlet`, `FinancialSummaryServlet`, `/ui/ew/fs`). A page
 // that lands off EasyWeb (its sign-in) ends the run signed out. Where the
 // runner opens no pages (Il Conto's harness and apps: no `ctx.extension`),
-// the run says what to open instead, as before.
+// the run says what to open instead, as before. The session the page opens
+// answers only once the WAW app there has started, a second or three after
+// it loads, and refuses (400) before: the call is asked again while it
+// starts (`started()`, START_MS; the operator's retest of 1.0.36).
 //
 // The eStatements are also read, as the content script read them with
 // pdf.js, by code (no AI): `ctx.pdf.read` (the `pdf` capability) gives a
@@ -91,6 +94,20 @@ const STATEMENTS_ROUTE = "servlet/com.td.estatement.servlet.EStatementAccountRep
 const LANDED = "/waw/webui/acct/";
 /** How long a page that didn't reach LANDED gets to go on by itself. */
 const LANDING_MS = 2000;
+/**
+ * The WAW app opens the session only once it has started, after LANDED
+ * loaded: its own `init/global`, `initialize`, `accountlist` and the card's
+ * `details`, 1 to 3 s later in the operator's trace of 2026-12-31, while
+ * the adapter's first ask after the page answered 400. So a call the page
+ * opens is asked again while refused (REFUSED), after pauses doubling from
+ * START_FIRST_MS to START_MOST_MS, until they add up to START_MS.
+ */
+const START_MS = 30_000;
+const START_FIRST_MS = 250;
+const START_MOST_MS = 4000;
+/** What EasyWeb answers a call whose session isn't open: 400 (a card's cycle, 2026-12-31), 401 or 403. */
+const REFUSED = [400, 401, 403];
+const STARTING = "EasyWeb's accounts app is still starting: asking again while it does";
 /** The accounts' summary, which names each card's page (`accountIdentifier`, by its `accountKey`). */
 const SUMMARY = `${ORIGIN}/ms/uainq/v1/accounts/summary`;
 const NO_STATEMENTS =
@@ -232,6 +249,22 @@ async function open(ctx, route, identifier, said) {
 }
 
 /**
+ * `ask()`'s answer once it isn't refused (`refused(answer)`), asked again
+ * while EasyWeb's app starts (START_MS), said once in the log; the last
+ * answer when it never was.
+ */
+async function started(ctx, ask, refused) {
+  let answer = await ask();
+  for (let waited = 0, pause = START_FIRST_MS; refused(answer) && waited < START_MS; pause = Math.min(2 * pause, START_MOST_MS)) {
+    if (waited === 0) ctx.log(STARTING);
+    await ctx.extension.wait(pause);
+    waited += pause;
+    answer = await ask();
+  }
+  return answer;
+}
+
+/**
  * The cards' `accountIdentifier`s by `accountKey`, from the accounts'
  * summary (`financialSummaries.personalSummary.profileGroups[].productGroups[].accounts[]`):
  * those that name both. Empty when it doesn't answer.
@@ -275,7 +308,7 @@ async function card(ctx, account, since, reopen) {
     if (!response.ok && cycle === 0) {
       const why = await reopen();
       if (why !== null) return { problem: why };
-      response = await cycleOf(cycle);
+      response = await started(ctx, () => cycleOf(cycle), (r) => REFUSED.includes(r.status));
       if (!response.ok) return { problem: NO_CARD_PAGE };
     }
     if (!response.ok) break;
@@ -657,14 +690,21 @@ async function edelivery(ctx, path) {
  * opens it, and they are asked again.
  */
 async function offeredStatements(ctx) {
-  const ask = async () => (await edelivery(ctx, "accountlist")).estatementAccounts || [];
-  try {
-    return await ask();
-  } catch (error) {
-    if (!opens(ctx) || (error.status !== 401 && error.status !== 403)) throw error;
+  const ask = async () => {
+    try {
+      return { list: (await edelivery(ctx, "accountlist")).estatementAccounts || [] };
+    } catch (error) {
+      return { error };
+    }
+  };
+  const refused = (asked) => asked.error !== undefined && REFUSED.includes(asked.error.status);
+  let asked = await ask();
+  if (refused(asked) && opens(ctx)) {
+    await open(ctx, STATEMENTS_ROUTE, undefined, "opened Statements & Documents in EasyWeb to read the eStatements");
+    asked = await started(ctx, ask, refused);
   }
-  await open(ctx, STATEMENTS_ROUTE, undefined, "opened Statements & Documents in EasyWeb to read the eStatements");
-  return ask();
+  if (asked.error !== undefined) throw asked.error;
+  return asked.list;
 }
 
 /**

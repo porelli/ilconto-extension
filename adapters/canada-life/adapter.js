@@ -36,6 +36,16 @@ const CONTROLLER = "MclawGrsaActivityPlansController";
 const PLANS_PAGE = "https://my.canadalife.com/s/savings/your-portfolio";
 /** How long a page has to send its next Aura request. */
 const SESSION_WAIT_MS = 15000;
+/**
+ * A contribution Canada Life received but hasn't invested yet (pending,
+ * the operator's retest of 2026-12-31: "New contribution  - awaiting
+ * investment"): left out without failing the plan, as importing it would
+ * count it twice once invested. Invested, it is expected as a "New
+ * contribution" with its units (the buy and its cash below), read by a later
+ * run (a run starts a week before the last export); nothing here links the
+ * two, and the live site hasn't yet shown the invested one.
+ */
+const AWAITING = /^new contribution ?- ?awaiting investment$/i;
 const TAX_TYPES = { RRSP: "ca.rrsp", DPSP: "ca.dpsp", TFSA: "ca.tfsa", FHSA: "ca.fhsa", RESP: "ca.resp", RDSP: "ca.rdsp" };
 
 class SignedOut extends Error {}
@@ -171,7 +181,13 @@ async function readPlan(ctx, aura, plan, today) {
     for (const a of activities) {
       const [fund, sub] = vehicle(a.InvestmentVehicleAndAccountLongName);
       funds.add(fund);
-      const kind = /^new contribution$/i.test(a.Activity) ? "buy" : /^new contribution \(reversed\)$/i.test(a.Activity) ? "sell" : null;
+      // The site's labels, their spaces as one ("New contribution  - awaiting investment").
+      const label = String(a.Activity ?? "").replace(/\s+/g, " ").trim();
+      if (AWAITING.test(label)) {
+        ctx.log(`${plan.EnglishShortName}: left out a contribution of ${day(a.Date)} still awaiting investment: it is sent once it's invested`);
+        continue;
+      }
+      const kind = /^new contribution$/i.test(label) ? "buy" : /^new contribution \(reversed\)$/i.test(label) ? "sell" : null;
       if (kind === null) {
         problems.push(`an activity of a kind it doesn't know (${a.Activity}), left out`);
         continue;

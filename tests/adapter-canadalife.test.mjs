@@ -130,7 +130,7 @@ test("Canada Life's signed-out landing is on www.canadalife.com, no host of the 
   const hosts = raw.hosts.map((h) => h.host);
   assert.deepEqual(hosts, ['my.canadalife.com']);
   assert.equal(new URL(raw.sign_in_url).hostname, 'my.canadalife.com');
-  assert.equal(raw.version, '1.2.1');
+  assert.equal(raw.version, '1.2.2');
 });
 
 test('signed out: a sign-in page, an invalid session event, no plans for the member', async () => {
@@ -213,4 +213,20 @@ test('repeated rows keep their ids apart; a plan list of none', async () => {
   assert.equal(ids[1], `${ids[0]}_2`);
   const none = await runAdapter(DIR, { answer: site(() => ({}), { getPlanSelectionScreenData: () => aura({}) }) });
   assert.deepEqual(none.outputs.accounts, []);
+});
+
+test("a contribution still awaiting investment is left out, said in the log, and the plan isn't partial", async () => {
+  // The site's label as it came (two spaces), and one spaced otherwise: no units until invested.
+  const pending = [act('2026-11-18', 'New contribution  - awaiting investment', 'Fund A-Employer', 0, 0, 40), act('2026-11-19', ' New Contribution -  Awaiting Investment ', 'Fund A-Member', 0, 0, 10)];
+  const run = await runAdapter(DIR, {
+    since: '2026-11-01',
+    answer: site((p) => p.agreementId.endsWith('1') ? report(100, 60, 160, [act('2026-11-07', 'New Contribution', 'Fund A-Employer', 1, 10, 10), ...pending], [['Fund A', 50, 160, 3.2]]) : report(100, 0, 100, [], [['Fund A', 50, 160, 3.2]])),
+  });
+  assert.equal(run.result.outcome, 'complete', JSON.stringify(run.result));
+  assert.deepEqual(run.outputs.investments.filter((t) => t.account_id === 'a0XSYNTH000001').map((t) => t.date), ['2026-11-07']);
+  assert.deepEqual(run.outputs.transactions.filter((t) => t.account_id === 'a0XSYNTH000001').map((t) => t.date), ['2026-11-07']);
+  assert.deepEqual(run.logs.filter((l) => l.includes('awaiting investment')), [
+    "RRSP: left out a contribution of 2026-11-18 still awaiting investment: it is sent once it's invested",
+    "RRSP: left out a contribution of 2026-11-19 still awaiting investment: it is sent once it's invested",
+  ]);
 });

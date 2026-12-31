@@ -261,22 +261,32 @@ const realm = () => {
 };
 
 /**
- * EasyWeb, whose card and eStatements calls are refused until the run's tab
- * opened their page (`opens`: its `{status, url}` where the page landed, by
- * the page's URL), as a click does; `over(method, url, body, navigation)`
- * answers first.
+ * EasyWeb, whose card and eStatements calls are refused (`refusal`, 400 as
+ * TD answers a card's) until the run's tab opened their page (`opens`: its
+ * `{status, url}` where the page landed, by the page's URL), as a click
+ * does, and the WAW app there started: its first `starting` calls after the
+ * page are still refused, as while the app starts (the operator's trace of
+ * 2026-12-31); `over(method, url, body, navigation)` answers first.
  */
-function stateful({ opens = {}, over = () => undefined, open = { card: false, statements: false } } = {}) {
+function stateful({ opens = {}, over = () => undefined, open = { card: false, statements: false }, starting = 0, refusal = 400 } = {}) {
+  const left = { card: 0, statements: 0 };
   const site = answeringWith(pkg, (method, url, body, navigation) => {
     const mine = over(method, url, body, navigation);
     if (mine !== undefined) return mine;
     if (navigation && url.startsWith(ENTRY)) {
-      if (url.includes('AccountDetailsServlet')) open.card = true;
-      else open.statements = true;
+      const which = url.includes('AccountDetailsServlet') ? 'card' : 'statements';
+      open[which] = true;
+      left[which] = starting;
       return { status: 200, type: 'text/html', body: '<html></html>', url: LANDED, ...opens[url] };
     }
-    if (url.startsWith('https://easyweb.td.com/waw/api/account/creditcard/') && !open.card) return { status: 403 };
-    if (url.startsWith('https://easyweb.td.com/waw/api/edelivery/') && !open.statements) return { status: 403 };
+    for (const [which, path] of [['card', 'account/creditcard/'], ['statements', 'edelivery/']]) {
+      if (!url.startsWith(`https://easyweb.td.com/waw/api/${path}`)) continue;
+      if (!open[which]) return { status: refusal };
+      if (left[which] > 0) {
+        left[which] -= 1;
+        return { status: 400 };
+      }
+    }
     return undefined;
   });
   return { site, open };
@@ -285,7 +295,7 @@ function stateful({ opens = {}, over = () => undefined, open = { card: false, st
 const pages = (report) => report.requests.filter((r) => r.navigation).map((r) => r.url);
 
 test("its manifest: it may open EasyWeb's pages in the tab, and the SSO POST and card summary those pages send are declared, by the read-only rules", () => {
-  assert.equal(pkg.manifest.version, '1.3.1');
+  assert.equal(pkg.manifest.version, '1.3.2');
   assert.equal(pkg.manifest.capabilities.navigate, true);
   assert.ok(pkg.manifest.writes.some((w) => w.method === 'POST' && w.url === 'https://easyweb.td.com/waw/api/ssologin'));
   assert.ok(pkg.manifest.writes.some((w) => w.method === 'POST' && w.url === 'https://easyweb.td.com/ms/clty/v1/summary/card'));
@@ -401,4 +411,43 @@ test("it never takes the tab back to Accounts Overview, whose NorthStar pages PO
   // Its one way to open a page is the entry's.
   assert.deepEqual(pkg.source.match(/ctx\.page\.navigate\([^)]*\)/g), ['ctx.page.navigate(`${ENTRY}?ezwTargetRoute=${route}${which}`)']);
   assert.doesNotMatch(pkg.source, /history\.(back|go)/);
+});
+
+test("a card's session opens once EasyWeb's app has started after its page: refused (400) meanwhile, its first cycle is asked again, with pauses, until it answers", async () => {
+  const { waits, extension } = realm();
+  const report = await runPackage(pkg, { site: stateful({ starting: 2 }).site, extension });
+  assert.deepEqual(expectedOf(report).outputs, pkg.expected.outputs);
+  assert.deepEqual([report.result.outcome, report.result.accounts], [pkg.expected.result.outcome, pkg.expected.result.accounts]);
+  // Refused before its page, then twice while the app started (and the eStatements' once each), then read.
+  const order = report.requests.map((r) => r.url).filter((u) => [CYCLE(0), CARD_PAGE('tdi-c4-SYNTHETIC')].includes(u));
+  assert.deepEqual(order, [CYCLE(0), CARD_PAGE('tdi-c4-SYNTHETIC'), CYCLE(0), CYCLE(0), CYCLE(0)]);
+  assert.deepEqual(waits, [250, 500, 250, 500], 'the card\'s pauses, then the eStatements\'');
+  assert.equal(report.logs.filter((l) => l === "EasyWeb's accounts app is still starting: asking again while it does").length, 2);
+  assert.deepEqual(pages(report), [CARD_PAGE('tdi-c4-SYNTHETIC'), STATEMENTS_PAGE]);
+});
+
+test("an app that never opens the card's session: asked again for half a minute of pauses, then what to do", async () => {
+  const { waits, extension } = realm();
+  const report = await runPackage(pkg, { site: stateful({ starting: 1000, open: { card: false, statements: true } }).site, extension });
+  assert.equal(report.result.accounts.find((a) => a.account_id === 'tdk-c4').reason, "EasyWeb didn't open the card's session when the run opened its page: open the card in EasyWeb (click it on Accounts Overview), then run again");
+  assert.deepEqual(waits, [250, 500, 1000, 2000, 4000, 4000, 4000, 4000, 4000, 4000, 4000]);
+  assert.equal(report.requests.filter((r) => r.url === CYCLE(0)).length, 13);
+  // A card's cycle failing otherwise after its page isn't asked again.
+  const broken = realm();
+  let asked = 0;
+  const failing = stateful({ over: (m, url) => (url === CYCLE(0) && asked++ > 0 ? { status: 500 } : undefined) });
+  const once = await runPackage(pkg, { site: failing.site, extension: broken.extension });
+  assert.deepEqual(broken.waits, []);
+  assert.equal(once.result.accounts.find((a) => a.account_id === 'tdk-c4').reason, "EasyWeb didn't open the card's session when the run opened its page: open the card in EasyWeb (click it on Accounts Overview), then run again");
+});
+
+test("the eStatements refused with 400, as TD refuses a card: Statements & Documents opened, asked again while its app starts; without the extension's runner, what to do", async () => {
+  const { waits, extension } = realm();
+  const report = await runPackage(pkg, { site: stateful({ open: { card: true, statements: false }, starting: 1 }).site, extension });
+  assert.deepEqual(expectedOf(report).outputs, pkg.expected.outputs);
+  assert.deepEqual(pages(report), [STATEMENTS_PAGE]);
+  assert.deepEqual(waits, [250]);
+  const plain = await runPackage(pkg, { site: stateful({ open: { card: true, statements: false } }).site });
+  assert.match(plain.logs.at(-1), /^eStatements: not open \(answered 400\)/);
+  assert.deepEqual(pages(plain), []);
 });

@@ -144,13 +144,24 @@ for (const name of BROWSERS) {
     let tdEnded = false;
     /**
      * TD's older pages (ADR-1002 decision 43): when `closed`, its card and
-     * eStatements calls are refused until the run's tab opened their page,
-     * whose form hands the session on (`POST /waw/api/ssologin`, answered
-     * with its 301 to the WAW app, as the operator's trace of 2026-12-31 has
-     * it); `entry` the last page opened; `hops` each document the tab loaded
-     * on EasyWeb, with its status.
+     * eStatements calls are refused (400, as TD refuses a card's cycle)
+     * until the run's tab opened their page, whose form hands the session on
+     * (`POST /waw/api/ssologin`, answered with its 301 to the WAW app, as the
+     * operator's trace of 2026-12-31 has it), and the WAW app there started
+     * (pages/td-acct.js): its start (`starting`) is held until the run was
+     * refused once after the page, as the real app's comes a second or
+     * three after it loads, and the session opens at its last step (the
+     * card's summary POST; Statements & Documents' `initialize`). `entry` is
+     * the last page opened; `hops` each document the tab loaded on EasyWeb,
+     * with its status; `calls` each `/waw/api/` request with its status.
      */
-    const td = { closed: false, open: { card: false, statements: false }, entry: null, hops: [] };
+    const td = { closed: false, open: { card: false, statements: false }, entry: null, starting: null, hops: [], calls: [] };
+    /** The WAW app's start, held until `refused()`. */
+    const startOf = (which) => {
+      let refused;
+      const early = new Promise((resolve) => { refused = resolve; });
+      return { which, early, refused };
+    };
 
     /** A run of `name`'s adapter on its pages, its page's scripts doing `extra` too. */
     async function run(pkg, extra) {
@@ -167,7 +178,7 @@ for (const name of BROWSERS) {
       for (const url of BMO_PAGE_READS) world.sites.state.pages.set(url, { status: 200, type: 'application/json', body: Buffer.from('{"SYNTHETIC":true}') });
       tdEnded = false;
       /** EasyWeb's synthetic answer to the tab's and the run's requests. */
-      const tdAnswer = (req, body, url) => {
+      const tdAnswer = async (req, body, url) => {
         if (url.pathname === '/__test/td/end') {
           tdEnded = true;
           return { status: 200, type: 'application/json', body: Buffer.from('{}') };
@@ -177,19 +188,38 @@ for (const name of BROWSERS) {
         if (tdEnded && /^\/(ms|waw)\//.test(url.pathname)) return { status: 403, type: 'application/json', body: Buffer.from('{"SYNTHETIC":"session ended"}') };
         if (url.pathname === '/waw/ezw/servlet/TransferInFromNorthStarServlet') td.entry = url.search.includes('estatement') ? 'statements' : 'card';
         if (req.method === 'POST' && url.pathname === '/waw/api/ssologin') {
-          if (td.entry !== null) td.open[td.entry] = true;
+          if (td.closed && td.entry !== null) {
+            td.starting?.refused();
+            td.starting = startOf(td.entry);
+          }
           return { status: 301, type: 'text/plain', headers: { location: '/waw/webui/acct/' }, body: Buffer.alloc(0) };
         }
-        const refused = { status: 403, type: 'application/json', body: Buffer.from('{"SYNTHETIC":"not open"}') };
-        if (td.closed && !td.open.card && url.pathname.startsWith('/waw/api/account/creditcard/')) return refused;
-        if (td.closed && !td.open.statements && url.pathname.startsWith('/waw/api/edelivery/')) return refused;
+        const starting = td.starting;
+        if (starting !== null) {
+          // The app's first step waits for the run's early ask; its last opens the session.
+          if (url.pathname === '/waw/api/webbnkg/init/global') await starting.early;
+          const last = starting.which === 'card' ? req.method === 'POST' && url.pathname === '/ms/clty/v1/summary/card' : url.pathname === '/waw/api/initialize';
+          if (last) {
+            td.open[starting.which] = true;
+            td.starting = null;
+          }
+        }
+        const started = url.pathname === '/waw/api/account/creditcard/details';
+        const refused = { status: 400, type: 'application/json', body: Buffer.from('{"SYNTHETIC":"not open"}') };
+        for (const [which, path] of [['card', '/waw/api/account/creditcard/'], ['statements', '/waw/api/edelivery/']]) {
+          if (td.closed && !td.open[which] && !started && url.pathname.startsWith(path)) {
+            if (starting !== null && starting.which === which) starting.refused();
+            return refused;
+          }
+        }
         return world.sites.state.site.respond(req.method, url, body, req.headers.authorization, req.headers['sec-fetch-mode'] === 'navigate');
       };
       if (pkg.name === 'td-easyweb') {
-        world.sites.state.handlers.set('easyweb.td.com', (req, body, url) => {
-          const answer = tdAnswer(req, body, url);
+        world.sites.state.handlers.set('easyweb.td.com', async (req, body, url) => {
+          const answer = await tdAnswer(req, body, url);
           const which = url.search.includes('estatement') ? ' (eStatements)' : url.search.includes('accountIdentifier=tdi-c4-SYNTHETIC') ? ' (card)' : '';
           if (req.headers['sec-fetch-mode'] === 'navigate') td.hops.push(`${req.method} ${url.pathname}${which} ${answer.status}`);
+          else if (url.pathname.startsWith('/waw/api/')) td.calls.push(`${req.method} ${url.pathname}${url.search} ${answer.status}`);
           return answer;
         });
       }
@@ -203,6 +233,8 @@ for (const name of BROWSERS) {
           clock: setup.now === undefined ? undefined : { now: Date.parse(setup.now) },
         });
       } finally {
+        td.starting?.refused();
+        td.starting = null;
         world.sites.state.handlers.delete('easyweb.td.com');
         world.sites.state.inject = null;
         world.sites.state.csp = null;
@@ -268,7 +300,7 @@ for (const name of BROWSERS) {
 
     test("td-easyweb opens a card's page, then Statements & Documents, in the person's tab when their calls are refused, follows EasyWeb's way to its accounts app, and reads as before (ADR-1002 decision 43)", async () => {
       const pkg = adapterPackage('td-easyweb');
-      Object.assign(td, { closed: true, open: { card: false, statements: false }, entry: null, hops: [] });
+      Object.assign(td, { closed: true, open: { card: false, statements: false }, entry: null, starting: null, hops: [], calls: [] });
       const from = world.sites.log.length;
       try {
         const report = await run(pkg);
@@ -300,10 +332,21 @@ for (const name of BROWSERS) {
         assert.ok(report.logs.includes("opened the card's page in EasyWeb to read it (account 3)"), JSON.stringify(report.logs));
         assert.ok(report.logs.includes('opened Statements & Documents in EasyWeb to read the eStatements'));
         assert.ok(!report.logs.some((l) => l.startsWith("EasyWeb's page stopped")), 'each page reached the accounts app');
+        // Each page's app started after its page loaded: the run's first ask then was refused (400), as
+        // the operator's retest of 1.0.36 saw, and asked again once the app had started.
+        const cycle0 = '/waw/api/account/creditcard/transactions?accountKey=tdk-c4&cycleId=0';
+        const at = (call) => td.calls.indexOf(call);
+        const card = td.calls.slice(0, at(`GET ${cycle0} 200`) + 1);
+        assert.deepEqual(card.filter((c) => c.includes(cycle0)).slice(0, 2), [`GET ${cycle0} 400`, `GET ${cycle0} 400`], JSON.stringify(td.calls));
+        assert.ok(at('GET /waw/api/account/creditcard/details?accountKey=tdk-c4 200') < at(`GET ${cycle0} 200`), JSON.stringify(td.calls));
+        const list = '/waw/api/edelivery/estmt/accountlist';
+        assert.deepEqual(td.calls.filter((c) => c.includes(list)).slice(0, 2), [`GET ${list} 400`, `GET ${list} 400`], JSON.stringify(td.calls));
+        assert.ok(td.calls.lastIndexOf('GET /waw/api/initialize 200') < at(`GET ${list} 200`), JSON.stringify(td.calls));
+        assert.equal(report.logs.filter((l) => l === "EasyWeb's accounts app is still starting: asking again while it does").length, 2, said);
         // The person's tab is left where EasyWeb took it, open.
         assert.equal(new URL(report.personUrl).pathname, '/waw/webui/acct/');
       } finally {
-        Object.assign(td, { closed: false, open: { card: false, statements: false }, entry: null, hops: [] });
+        Object.assign(td, { closed: false, open: { card: false, statements: false }, entry: null, starting: null, hops: [], calls: [] });
       }
     });
 

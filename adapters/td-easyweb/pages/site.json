@@ -1,5 +1,5 @@
 {
-  "//": "Synthetic: TD EasyWeb's app API and pages with made-up accounts and numbers. A route marked `navigation` answers only a page the run's tab opens (Il Conto's ADR-1228): the NorthStar app's way to a card's page and to Statements & Documents, as the operator's trace of 2026-12-31 has it: the entry, blank.jsp, then the route's page, each moving on by itself (td-chain.js), whose form posts the SSO handoff on to the WAW app (`/waw/webui/acct/`; the browser tests answer that POST with its 301), which POSTs its card summary after a card's page (td-acct.js). SPDX-License-Identifier: AGPL-3.0-or-later",
+  "//": "Synthetic: TD EasyWeb's app API and pages with made-up accounts and numbers. A route marked `navigation` answers only a page the run's tab opens (Il Conto's ADR-1228): the NorthStar app's way to a card's page and to Statements & Documents, as the operator's trace of 2026-12-31 has it: the entry, blank.jsp, then the route's page, each moving on by itself (td-chain.js), whose form posts the SSO handoff on to the WAW app (`/waw/webui/acct/`; the browser tests answer that POST with its 301), which starts (its own GETs: init/global, initialize, and after a card's page accountlist and the card's details) and then POSTs its card summary after a card's page (td-acct.js). SPDX-License-Identifier: AGPL-3.0-or-later",
   "not_found": "not-found.json",
   "routes": [
     {
@@ -67,6 +67,26 @@
       "url": "https://easyweb.td.com/waw/webui/acct/",
       "navigation": true,
       "file": "acct.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://easyweb.td.com/waw/api/webbnkg/init/global",
+      "file": "waw-start.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://easyweb.td.com/waw/api/initialize",
+      "file": "waw-start.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://easyweb.td.com/waw/api/common/accountlist",
+      "file": "waw-start.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://easyweb.td.com/waw/api/account/creditcard/details?accountKey=tdk-c4",
+      "file": "waw-start.json"
     },
     {
       "method": "GET",

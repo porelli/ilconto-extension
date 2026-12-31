@@ -1861,6 +1861,17 @@
       },
       "changes": [
         {
+          "version": "1.2.2",
+          "summary": {
+            "en": "A contribution still awaiting investment is left out without marking the plan incomplete, and said in the run’s log: it comes once it’s invested, so it isn’t counted twice.",
+            "fr": "Une cotisation encore en attente de placement est laissée de côté sans marquer le régime comme incomplet, et le journal de l’exécution le dit : elle arrive une fois placée, pour ne pas être comptée deux fois.",
+            "it": "Un contributo ancora in attesa di investimento viene lasciato fuori senza segnare il piano come incompleto, e il registro dell’esecuzione lo dice: arriva una volta investito, così non viene contato due volte.",
+            "de": "Ein Beitrag, der noch auf die Anlage wartet, wird ausgelassen, ohne den Plan als unvollständig zu markieren, und im Protokoll des Laufs genannt: Er kommt, sobald er angelegt ist, damit er nicht doppelt gezählt wird.",
+            "es": "Una aportación que aún espera su inversión se deja fuera sin marcar el plan como incompleto, y el registro de la ejecución lo dice: llega una vez invertida, para que no se cuente dos veces.",
+            "pt": "Uma contribuição ainda aguardando investimento fica de fora sem marcar o plano como incompleto, e o registro da execução diz isso: ela vem depois de investida, para não ser contada duas vezes."
+          }
+        },
+        {
           "version": "1.2.1",
           "summary": {
             "en": "The requests your portfolio page sends as it loads, which the run reads the session from, are no longer blocked. Landing on Canada Life’s sign-in page ends the run signed out.",
@@ -2709,6 +2720,17 @@
         "pt": "Contas bancárias e cartões do TD EasyWeb: suas transações, saldos e eStatements."
       },
       "changes": [
+        {
+          "version": "1.3.2",
+          "summary": {
+            "en": "After it opens a card’s page or Statements & Documents, it waits for EasyWeb’s accounts app to finish starting, asking again for up to half a minute, instead of giving up when the first ask comes too early.",
+            "fr": "Après avoir ouvert la page d’une carte ou Relevés et documents, il attend que l’application de comptes d’EasyWeb ait fini de démarrer, en redemandant pendant une demi-minute au plus, au lieu d’abandonner quand la première demande arrive trop tôt.",
+            "it": "Dopo aver aperto la pagina di una carta o Estratti conto e documenti, aspetta che l’app dei conti di EasyWeb abbia finito di avviarsi, chiedendo di nuovo per al massimo mezzo minuto, invece di rinunciare quando la prima richiesta arriva troppo presto.",
+            "de": "Nachdem es die Seite einer Karte oder Auszüge und Dokumente geöffnet hat, wartet es, bis EasyWebs Konten-App fertig gestartet ist, und fragt bis zu einer halben Minute erneut, statt aufzugeben, wenn die erste Anfrage zu früh kommt.",
+            "es": "Después de abrir la página de una tarjeta o Estados de cuenta y documentos, espera a que la aplicación de cuentas de EasyWeb termine de iniciarse, volviendo a pedir durante medio minuto como máximo, en lugar de rendirse cuando la primera solicitud llega demasiado pronto.",
+            "pt": "Depois de abrir a página de um cartão ou Extratos e documentos, espera o aplicativo de contas do EasyWeb terminar de iniciar, pedindo de novo por até meio minuto, em vez de desistir quando o primeiro pedido chega cedo demais."
+          }
+        },
         {
           "version": "1.3.1",
           "summary": {

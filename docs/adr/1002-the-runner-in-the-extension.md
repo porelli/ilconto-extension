@@ -1152,6 +1152,13 @@ chain ends.
      exchange, 35), never sent by the adapter. `sendnotification` stays a known page write.
      The adapter never opens NorthStar's pages (`OCATransferInServlet`,
      `FinancialSummaryServlet`, `/ui/ew/fs`): no way back to Accounts Overview.
+     Since 1.3.2 it waits for the WAW app to start: the operator's retest of 1.0.36 saw the
+     session open only once the app's own start (`init/global`, `initialize`, `accountlist`,
+     the card's `details`) had answered, 1 to 3 s after `/waw/webui/acct/` loaded, and the
+     cycle asked before that refused with 400. The runner can't watch the page's requests,
+     so after a page it asks again while refused (400, 401, 403), its pauses doubling from
+     0.25 s to 4 s, half a minute in all, then says what to do; the eStatements' account list
+     the same, and a 400 there opens their page too.
    - **Canada Life (1.2.0, in a copy)**, when no Aura request came within its 15 s, opens the
      portfolio (`/s/savings/your-portfolio`, its `sign_in_url`), whose app sends its requests
      as it loads, and reads the session from them. The operator's trace (2026-12-31): as it
