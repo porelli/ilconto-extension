@@ -442,15 +442,22 @@ async function firefox({ extension, proxyPort, prefs = {} }) {
      * A person's click on `selector`: the pointer's input, as a user's
      * (handling user input), once the element can take it, as Playwright
      * waits in Chromium: in view, the same place twice 50 ms apart (a page
-     * still drawing moves it) and not covered at its centre. A click the
-     * page moved the element away from before it landed (BiDi refuses it,
-     * nothing pressed) is tried again; 30 s at most.
+     * still drawing moves it) and not covered at its centre. As Playwright
+     * does, the press checks where it lands: the pointer's events that
+     * reach something else (the page drew above the element between its
+     * pointerdown and pointerup, so the click went to their common
+     * ancestor: network.e2e.mjs's "Ask" lost so, CI run 52786918488) are
+     * held from the page and the element is pressed again, as is one the
+     * page moved away before the press landed (BiDi refuses it, nothing
+     * pressed); 30 s at most.
      */
     async click(context, selector) {
       const deadline = Date.now() + 30_000;
+      const target = JSON.stringify(selector);
+      let state = 'not found';
       for (;;) {
-        const state = await evaluate(context, `(async () => {
-          const el = document.querySelector(${JSON.stringify(selector)});
+        state = await evaluate(context, `(async () => {
+          const el = document.querySelector(${target});
           if (!el) return 'missing';
           el.scrollIntoView({ block: 'center', inline: 'center' });
           const at = () => JSON.stringify(el.getBoundingClientRect());
@@ -464,18 +471,54 @@ async function firefox({ extension, proxyPort, prefs = {} }) {
           return hit !== null && el.contains(hit) ? 'ready' : 'covered';
         })()`);
         if (state === 'ready') {
-          const found = await bidi('script.evaluate', { expression: `document.querySelector(${JSON.stringify(selector)})`, target: { context }, awaitPromise: false, resultOwnership: 'root' });
+          const token = String(Math.random());
+          // Each trusted pointer and mouse event of the press, at the window first: one that lands
+          // outside the element is held from the page and noted; the element's click is noted.
+          await evaluate(context, `(() => {
+            const el = document.querySelector(${target});
+            const press = { token: ${JSON.stringify(token)}, clicked: false, missed: null };
+            const types = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'];
+            const check = (e) => {
+              if (!e.isTrusted) return;
+              if (el !== null && el.isConnected && el.contains(e.target)) {
+                if (e.type === 'click') press.clicked = true;
+                return;
+              }
+              e.preventDefault();
+              e.stopImmediatePropagation();
+              const t = e.target;
+              if (press.missed === null) press.missed = e.type + ' on ' + (t.id ? '#' + t.id : t.className || t.nodeName);
+            };
+            for (const type of types) window.addEventListener(type, check, true);
+            press.stop = () => { for (const type of types) window.removeEventListener(type, check, true); };
+            window.__ilcontoPress = press;
+            return true;
+          })()`);
+          const found = await bidi('script.evaluate', { expression: `document.querySelector(${target})`, target: { context }, awaitPromise: false, resultOwnership: 'root' });
+          let pressed = 'not pressed';
           if (found.type !== 'exception' && found.result.type === 'node') {
             const element = { sharedId: found.result.sharedId };
-            const pressed = await bidi('input.performActions', {
+            pressed = await bidi('input.performActions', {
               context,
               actions: [{ type: 'pointer', id: 'mouse', parameters: { pointerType: 'mouse' }, actions: [{ type: 'pointerMove', x: 0, y: 0, origin: { type: 'element', element } }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }] }],
             }).then(() => null, (e) => e);
             await bidi('input.releaseActions', { context });
-            if (pressed === null) return;
             // Moved out of the pointer's reach before it pressed: nothing was clicked.
-            if (!/move target out of bounds/.test(pressed.message)) throw new Error(`${selector}: ${pressed.message}`);
+            if (pressed !== null && !/move target out of bounds/.test(pressed.message)) throw new Error(`${selector}: ${pressed.message}`);
           }
+          // Where the press landed, once its click came (or one of its events missed); a page the
+          // click closed or navigated away from has no press left: it landed. Never pressed twice
+          // while the first press may still land.
+          const where = () => evaluate(context, `(() => {
+            const press = window.__ilcontoPress;
+            if (!press || press.token !== ${JSON.stringify(token)}) return 'gone';
+            return press.clicked ? 'clicked' : press.missed === null ? null : 'missed: ' + press.missed;
+          })()`).catch(() => 'gone');
+          const landed = pressed === null ? await settled(where, Math.max(0, deadline - Date.now())) : 'not pressed';
+          if (landed !== 'gone') await evaluate(context, `(() => { if (window.__ilcontoPress) window.__ilcontoPress.stop(); delete window.__ilcontoPress; return true; })()`).catch(() => {});
+          if (landed === 'clicked' || landed === 'gone') return;
+          if (!landed) throw new Error(`${selector}: pressed, but no click reached it, nor anything else, in 30 s`);
+          state = landed;
         }
         if (Date.now() > deadline) throw new Error(`no ${selector} to click (${state})`);
         await new Promise((r) => setTimeout(r, 50));
