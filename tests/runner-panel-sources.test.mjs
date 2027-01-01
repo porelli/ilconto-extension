@@ -714,6 +714,27 @@ test('the tab leaving the site of the screen shown: the panel follows it, though
   assert.equal(ui.current, 'bundled:store');
 });
 
+test("the same tab asked twice, the first ask answering last with the site before: the latest ask's answer stays (Firefox's tag gate, 2027-01-01)", async () => {
+  const bank = { tabId: 6, url: 'https://bank.example/', adapters: [{ kind: 'bundled', id: 'bank', key: 'bundled:bank', name: 'Example Bank', source: true, last_run: null, replaced_by: null, start: null, unsent: null }] };
+  let release = null;
+  let answer = () => bank;
+  const page = fakePage({ answers: { 'export-here-state': () => answer() } });
+  const { ui, sources } = mount(page);
+  sources([BANK, STORE]);
+  await ui.followTab(6);
+  ui.show('bundled:bank', { person: true });
+  // The address changes: the first ask still sees the bank's page and answers late.
+  answer = () => new Promise((resolve) => { release = () => resolve(bank); });
+  const first = ui.followTab(6);
+  // The page loaded: the second ask sees the other site and answers at once.
+  answer = () => ({ tabId: 6, url: 'https://driver.example/', adapters: [] });
+  await ui.followTab(6);
+  assert.equal(ui.current, null, 'the other site: the home');
+  release();
+  await first;
+  assert.deepEqual([ui.current, ui.here.url], [null, 'https://driver.example/']);
+});
+
 test("the tab's lead site script: a source first, else the one that ran here last (exported, or run in this browser), else the first", () => {
   const one = (id, extra = {}) => ({ kind: 'bundled', id, key: `bundled:${id}`, name: id, source: false, last_run: null, replaced_by: null, ...extra });
   const tab = { adapters: [one('a'), one('b'), one('c', { last_run: { at: '2026-12-19T09:00:00Z', outcome: 'complete', reason: null } })] };

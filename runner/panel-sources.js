@@ -180,6 +180,8 @@
     let sources = page.sources || [];
     let state = page.state || null;
     let here = { tabId: null, url: null, adapters: [], ai: false, fixes: [] };
+    /** followTab's asks so far: only the latest one's answer draws. */
+    let asked = 0;
     let kept = null;
     /** The screen shown: a source's key (or a supported site's adapter's), null for home. */
     let current = null;
@@ -656,14 +658,18 @@
      * or an export runs, its site's screen, else the home. `stay`: the
      * panel came back to that tab from a page it opened (Settings, Details,
      * Il Conto's review) or a tab that closed: the screen shown stays
-     * (sidepanel/panel.js). Another tab followed meanwhile: its own answer draws.
+     * (sidepanel/panel.js). Asked again meanwhile, for that tab or another:
+     * only the latest ask's answer draws (Firefox's tag gate of 2027-01-01: the
+     * ask at a new address answered last, with the site before, and the panel
+     * went back to that site's screen after the page's own had drawn the home).
      */
     async function followTab(tabId, { activated = false, stay = false } = {}) {
       const before = here.tabId === tabId ? { keys: here.adapters.map((a) => a.key), host: hostOf(here.url) } : { keys: [], host: null };
       here = { ...here, tabId };
+      const ask = ++asked;
       let got = { tabId, url: null, adapters: [], ai: false, fixes: [] };
       if (tabId !== null) got = await page.ask({ action: 'export-here-state', tabId }).catch(() => got);
-      if (here.tabId !== tabId) return here;
+      if (ask !== asked) return here;
       here = { ai: false, fixes: [], ...got, tabId };
       const host = hostOf(here.url);
       const left = before.keys.includes(current) && !here.adapters.some((a) => a.key === current) && host !== null && host !== before.host;
