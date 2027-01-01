@@ -131,7 +131,13 @@ test('the device grant: the code, the approval page, waiting, slowing down, conn
   const state = await w.conn.state();
   assert.deepEqual({ connected: state.connected, url: state.url, pending: state.pending }, { connected: true, url: BASE, pending: null });
   assert.equal(w.env.local.kept[server.KEY].refresh_token, 'ilcr_1');
-  await assert.rejects(w.conn.poll(), (e) => e.code === 'not_connecting');
+  // Polled again after the approval (another page's poll got it first): connected, nothing asked.
+  const asked = w.requests.length;
+  assert.deepEqual(await w.conn.poll(), { status: 'connected' });
+  assert.equal(w.requests.length, asked);
+  // Neither connected nor connecting: start connecting first.
+  const none = world({});
+  await assert.rejects(none.conn.poll(), (e) => e.code === 'not_connecting');
 });
 
 test('a sign-in refused, expired, or failing ends there', async () => {

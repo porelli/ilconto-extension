@@ -424,6 +424,9 @@
        */
       async poll() {
         const pending = (await env.session.get(PENDING))[PENDING] || null;
+        // Another page's poll got the approval first (it keeps the connection, then forgets the
+        // sign-in): connected, not "start connecting first" (Firefox's tag gate of 2027-01-01).
+        if (pending === null && (await kept()) !== null) return { status: 'connected' };
         if (pending === null) throw new ServerError('not_connecting', I18n.coded('error_server_not_connecting'));
         if (pending.expires_at <= env.now()) {
           await env.session.remove(PENDING);
