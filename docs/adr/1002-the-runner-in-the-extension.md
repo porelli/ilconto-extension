@@ -1072,6 +1072,11 @@ no timer and no state: the coordinator's call, the extension adds them until it 
      runtime's `ctx.fetch` takes no `redirect` option, and a page's `redirect: 'manual'`
      would say nothing of the target (an opaque redirect), so the guard's own record is the
      one that knows the host.
+   - `startedOn` (amended 2026-12-31, for TD EasyWeb 1.3.3): the page the run started on, its
+     `{host, path}` only (never its query or fragment, which may carry a session's token),
+     frozen; undefined from a runner that doesn't say. The person's tab's URL for a run by
+     hand, the URL a scheduled run opens. For a site whose calls answer differently by the app
+     its tab is in: TD's `/waw/api/` from NorthStar's pages breaks the card's session.
    A local adapter's code (in the tab) has none of it; Il Conto's harness and apps have none
    either, so an adapter uses it only when present and says what it does without. When Il
    Conto's runtime gives these, the adapters move to its API and this goes.
@@ -1159,6 +1164,20 @@ chain ends.
      so after a page it asks again while refused (400, 401, 403), its pauses doubling from
      0.25 s to 4 s, half a minute in all, then says what to do; the eStatements' account list
      the same, and a 400 there opens their page too.
+     Since 1.3.3 a run started on a NorthStar page (`/ui/ew/...`), or on a page the runner
+     doesn't name (`ctx.extension.startedOn`, 41), asks nothing of `/waw/api/` before it opened
+     a page: it opens the card's page first, then reads (the eStatements' page the same, when
+     no card took the tab into the WAW app). The operator's retest of 1.3.2 (2026-12-31): from
+     Accounts Overview the adapter's first cycle answered 403 (no WAW session), and once the
+     card's page had opened, the WAW app's own call for the card's history answered 400 too,
+     and the adapter's 13 asks over 45 s; from `/waw/webui/acct/` (its early call 400) the run
+     read the card, as a click from Accounts Overview did. That the early call breaks the
+     card's session is a strong hypothesis, not proven. From a `/waw/` page each call is asked
+     first, as before. And it asks again after a page for about 6 s only (pauses of 0.25, 0.5,
+     1, 2 and 2 s): the app's start ended within 3.4 s of the page in the traces, so a call
+     still refused past twice that is refused, and the run says so at once ("EasyWeb refused
+     the card's history: open the card in EasyWeb, then run again"). The adapter can't watch
+     the app's calls; its own pauses are what it can count.
    - **Canada Life (1.2.0, in a copy)**, when no Aura request came within its 15 s, opens the
      portfolio (`/s/savings/your-portfolio`, its `sign_in_url`), whose app sends its requests
      as it loads, and reads the session from them. The operator's trace (2026-12-31): as it

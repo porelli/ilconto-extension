@@ -189,6 +189,21 @@ test("what the run's Il Conto takes that an adapter reads more for (ctx.extensio
   assert.deepEqual(await logs({}), ['none']);
 });
 
+test("the page the run started on (ctx.extension.startedOn, 2026-12-31): its host and path, frozen, undefined without", async () => {
+  const source = `defineAdapter(async (ctx) => {
+    const p = ctx.extension.startedOn;
+    ctx.log(p === undefined ? 'none' : [Object.isFrozen(p), p.host, p.path, Object.keys(p).join(',')].join(' '));
+  });`;
+  const logs = async (options) => {
+    const { host, told } = fakeHost();
+    const result = await realm.start(globalThis, { manifest: MANIFEST, file: file('started-on', source), options }, host);
+    assert.equal(result.outcome, 'complete', JSON.stringify(result));
+    return plain(told.filter((t) => t[0] === 'log').map((t) => t[1]));
+  };
+  assert.deepEqual(await logs({ startedOn: { host: 'bank.example', path: '/waw/webui/acct/', query: 'x' } }), ['true bank.example /waw/webui/acct/ host,path']);
+  assert.deepEqual(await logs({}), ['none']);
+});
+
 test("a GET the adapter asks to stay on its hosts (ctx.extension.stay, 2026-12-28): the next fetch of its URL only, a redirect off them failing it alone", async () => {
   const source = `defineAdapter(async (ctx) => {
     ctx.extension.stay('https://bank.example/i.pdf?n=1');

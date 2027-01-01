@@ -9,11 +9,14 @@ import { getDomain } from 'tldts';
 import { load, port, tick } from './helpers/runner.mjs';
 import { b64, captureModule, fakes, guardModule, KNOWN, MANIFEST, named, OWN, PLAIN, runs, runtime, split, started } from './helpers/runs-world.mjs';
 
+/** The page the fakes' runs start on (`ctx.extension.startedOn`): the person's tab's host and path, never its query. */
+const STARTED_ON = { host: 'bank.example', path: '/accounts' };
+
 test('a bundled adapter runs: guard, capture, agent, realm, its operations, its end, in order', async () => {
   const world = fakes();
   const { run, realm, say, report, replies } = await started(world, { adapter: { kind: 'bundled', id: 'test.bank' }, since: '2026-01-01' });
   const start = JSON.parse(realm.posted[0]);
-  assert.deepEqual(start, { op: 'start', manifest: MANIFEST, options: { since: '2026-01-01' }, file: 'runner/adapters/test.bank.js' });
+  assert.deepEqual(start, { op: 'start', manifest: MANIFEST, options: { since: '2026-01-01', startedOn: STARTED_ON }, file: 'runner/adapters/test.bank.js' });
   // The guard before the run's tab (the tabs open now kept out), then the
   // tab, a copy of the person's, guarded as it opens.
   assert.deepEqual(world.calls.slice(0, 8).map(named), ['guard', 'quiet', 'own', 'guard-tab', 'capture', 'reload', 'inject', 'agent:hello']);
@@ -102,7 +105,7 @@ test("what an adapter keeps for its source (ctx.extension, ADR-1002 decision 41)
   const world = fakes();
   const kept = { through: '2026-11-19', subcent: { 'a EUR': 2 } };
   const { realm, say, report, replies } = await started(world, { adapter: { kind: 'bundled', id: 'test.bank' }, since: '2026-01-01', kept });
-  assert.deepEqual(JSON.parse(realm.posted[0]).options, { since: '2026-01-01', kept });
+  assert.deepEqual(JSON.parse(realm.posted[0]).options, { since: '2026-01-01', kept, startedOn: STARTED_ON });
   await say({ id: 1, op: 'keep', value: { through: '2026-11-20', subcent: {} } });
   await say({ id: 2, op: 'keep', value: { through: '2026-11-21', subcent: { 'a EUR': 3 } } });
   assert.deepEqual(replies().map((r) => [r.id, r.ok, r.value]), [[1, true, null], [2, true, null]]);
@@ -112,7 +115,7 @@ test("what an adapter keeps for its source (ctx.extension, ADR-1002 decision 41)
   // None kept: none in the report; too much, or nothing JSON keeps, refused and the run failed.
   const none = fakes();
   const quiet = await started(none, { adapter: { kind: 'bundled', id: 'test.bank' } });
-  assert.deepEqual(JSON.parse(quiet.realm.posted[0]).options, {});
+  assert.deepEqual(JSON.parse(quiet.realm.posted[0]).options, { startedOn: STARTED_ON });
   await quiet.say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
   assert.equal('kept' in (await quiet.report), false);
   for (const value of ['x'.repeat(runs.KEPT_CHARS), undefined]) {
@@ -131,7 +134,7 @@ test("what an adapter caches of its site's answers (ctx.extension.cache, 2026-12
   const world = fakes();
   const cached = { found: 'a:1' };
   const { realm, say, report, replies } = await started(world, { adapter: { kind: 'bundled', id: 'test.bank' }, kept: { owed: null }, cached });
-  assert.deepEqual(JSON.parse(realm.posted[0]).options, { kept: { owed: null }, cached });
+  assert.deepEqual(JSON.parse(realm.posted[0]).options, { kept: { owed: null }, cached, startedOn: STARTED_ON });
   await say({ id: 1, op: 'cache', value: { found: 'a:1 b:2' } });
   await say({ id: 2, op: 'keep', value: { owed: null } });
   assert.deepEqual(replies().map((r) => [r.id, r.ok, r.value]), [[1, true, null], [2, true, null]]);
@@ -152,7 +155,14 @@ test("what an adapter caches of its site's answers (ctx.extension.cache, 2026-12
 
 test("what the run's Il Conto takes that its adapter reads more for (ctx.extension.takes, 2026-12-27): given in the start's options, names only", async () => {
   const run = await started(fakes(), { adapter: { kind: 'bundled', id: 'test.bank' }, takes: ['receipts.store_document', 7, null] });
-  assert.deepEqual(JSON.parse(run.realm.posted[0]).options, { takes: ['receipts.store_document'] });
+  assert.deepEqual(JSON.parse(run.realm.posted[0]).options, { takes: ['receipts.store_document'], startedOn: STARTED_ON });
+  await run.say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
+  assert.equal((await run.report).result.outcome, 'complete');
+});
+
+test("the page a run starts on (ctx.extension.startedOn, 2026-12-31): the person's tab's host and path, never its query or fragment", async () => {
+  const run = await started(fakes({ tab: async () => ({ url: 'https://bank.example/waw/webui/acct/?token=SYNTHETIC#top' }) }), { adapter: { kind: 'bundled', id: 'test.bank' } });
+  assert.deepEqual(JSON.parse(run.realm.posted[0]).options, { startedOn: { host: 'bank.example', path: '/waw/webui/acct/' } });
   await run.say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
   assert.equal((await run.report).result.outcome, 'complete');
 });
@@ -529,7 +539,7 @@ test('a teardown step that fails leaves the others to run', async () => {
 test('a local adapter: its code in the user-script world, its ctx in the realm, every call through the background', async () => {
   const world = fakes();
   const { run, realm, say, report } = await started(world, { adapter: { kind: 'community', id: 'local.bank' } });
-  assert.deepEqual(JSON.parse(realm.posted[0]), { op: 'start', manifest: run.manifest, options: {}, relay: true });
+  assert.deepEqual(JSON.parse(realm.posted[0]), { op: 'start', manifest: run.manifest, options: { startedOn: STARTED_ON }, relay: true });
   assert.ok(world.calls.some((c) => c[0] === 'world-before') && world.calls.some((c) => c[0] === 'world-open'));
   // Firefox's user script loaded the page again: no second load for it.
   assert.equal(world.calls.filter((c) => c[0] === 'reload').length, 0);

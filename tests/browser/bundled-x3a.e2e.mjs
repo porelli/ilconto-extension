@@ -154,8 +154,14 @@ for (const name of BROWSERS) {
      * card's summary POST; Statements & Documents' `initialize`). `entry` is
      * the last page opened; `hops` each document the tab loaded on EasyWeb,
      * with its status; `calls` each `/waw/api/` request with its status.
+     * `at` is the path of the tab's document: a `/waw/api/` request while it
+     * is a NorthStar page (not `/waw/`) finds no WAW session (403) and breaks
+     * the card's (`broken`, the request in `early`): its history is refused
+     * (400) from then on, after its page too, the WAW app's own call as well,
+     * as the operator's retest of 1.3.2 saw (2026-12-31).
      */
-    const td = { closed: false, open: { card: false, statements: false }, entry: null, starting: null, hops: [], calls: [] };
+    const td = { closed: false, open: { card: false, statements: false }, entry: null, starting: null, hops: [], calls: [], at: null, broken: false, early: [] };
+    const tdReset = () => Object.assign(td, { closed: false, open: { card: false, statements: false }, entry: null, starting: null, hops: [], calls: [], at: null, broken: false, early: [] });
     /** The WAW app's start, held until `refused()`. */
     const startOf = (which) => {
       let refused;
@@ -163,8 +169,8 @@ for (const name of BROWSERS) {
       return { which, early, refused };
     };
 
-    /** A run of `name`'s adapter on its pages, its page's scripts doing `extra` too. */
-    async function run(pkg, extra) {
+    /** A run of `name`'s adapter on its pages (from `start`, its harness's page), its page's scripts doing `extra` too. */
+    async function run(pkg, extra, start = pkg.setup.page.url) {
       const { manifest, setup } = pkg;
       const origin = new URL(setup.page.url).origin;
       const sources = hostNames(manifest).map((h) => `https://${h}`).join(' ');
@@ -186,6 +192,12 @@ for (const name of BROWSERS) {
         const page = world.sites.state.pages.get(url.href);
         if (page) return page;
         if (tdEnded && /^\/(ms|waw)\//.test(url.pathname)) return { status: 403, type: 'application/json', body: Buffer.from('{"SYNTHETIC":"session ended"}') };
+        if (req.headers['sec-fetch-mode'] === 'navigate') td.at = url.pathname;
+        else if (td.closed && url.pathname.startsWith('/waw/api/') && td.at !== null && !td.at.startsWith('/waw/')) {
+          td.early.push(`${req.method} ${url.pathname}${url.search}`);
+          td.broken = true;
+          return { status: 403, type: 'application/json', body: Buffer.from('{"SYNTHETIC":"no WAW session"}') };
+        }
         if (url.pathname === '/waw/ezw/servlet/TransferInFromNorthStarServlet') td.entry = url.search.includes('estatement') ? 'statements' : 'card';
         if (req.method === 'POST' && url.pathname === '/waw/api/ssologin') {
           if (td.closed && td.entry !== null) {
@@ -206,6 +218,7 @@ for (const name of BROWSERS) {
         }
         const started = url.pathname === '/waw/api/account/creditcard/details';
         const refused = { status: 400, type: 'application/json', body: Buffer.from('{"SYNTHETIC":"not open"}') };
+        if (td.broken && url.pathname === '/waw/api/account/creditcard/transactions') return refused;
         for (const [which, path] of [['card', '/waw/api/account/creditcard/'], ['statements', '/waw/api/edelivery/']]) {
           if (td.closed && !td.open[which] && !started && url.pathname.startsWith(path)) {
             if (starting !== null && starting.which === which) starting.refused();
@@ -226,7 +239,7 @@ for (const name of BROWSERS) {
       try {
         return await runOn(world, {
           site: new Site(pkg.pages),
-          url: setup.page.url,
+          url: start,
           setup: { ...setup.page, session_storage: { ...setup.page.session_storage, __ilcontoTestRun: '1' } },
           adapter: { kind: 'bundled', id: manifest.id },
           since: setup.since,
@@ -298,13 +311,16 @@ for (const name of BROWSERS) {
     /** NorthStar's pages, which going back to Accounts Overview loads, with its transferout and notification POSTs. */
     const NORTHSTAR_PAGES = /OCATransferInServlet|FinancialSummaryServlet|^\/ui\/ew\/fs/;
 
-    test("td-easyweb opens a card's page, then Statements & Documents, in the person's tab when their calls are refused, follows EasyWeb's way to its accounts app, and reads as before (ADR-1002 decision 43)", async () => {
+    test("td-easyweb, started on NorthStar's Accounts Overview, opens a card's page before any /waw/api/ call (one there breaks the card's session), then Statements & Documents when refused, follows EasyWeb's way to its accounts app, and reads as before (ADR-1002 decision 43)", async () => {
       const pkg = adapterPackage('td-easyweb');
-      Object.assign(td, { closed: true, open: { card: false, statements: false }, entry: null, starting: null, hops: [], calls: [] });
+      tdReset();
+      td.closed = true;
       const from = world.sites.log.length;
       try {
         const report = await run(pkg);
-        const said = JSON.stringify({ result: report.result, logs: report.logs, hops: td.hops });
+        const said = JSON.stringify({ result: report.result, logs: report.logs, hops: td.hops, calls: td.calls, early: td.early });
+        // Nothing asked of /waw/api/ from NorthStar's page: the card's session is whole.
+        assert.deepEqual([td.early, td.broken], [[], false], said);
         // The chain of the operator's trace of 2026-12-31, each page moving on by itself, for each page opened.
         const older = (route) => [
           'GET /waw/ezw/blank.jsp 200', `GET /waw/ezw/servlet/${route} 200`, 'POST /waw/api/ssologin 301', 'GET /waw/webui/acct/ 200',
@@ -324,6 +340,9 @@ for (const name of BROWSERS) {
         assert.equal(summaries.length, 1, said);
         assert.ok(summaries[0] > log.indexOf('GET /waw/ezw/servlet/ca.tdbank.banking.servlet.AccountDetailsServlet'));
         assert.ok(summaries[0] < log.indexOf('GET /waw/ezw/servlet/com.td.estatement.servlet.EStatementAccountRepositoryServlet'));
+        // No /waw/api/ request of any kind before the card's page.
+        const firstApi = log.findIndex((e) => e.includes(' /waw/api/'));
+        assert.ok(firstApi > log.indexOf('GET /waw/ezw/servlet/TransferInFromNorthStarServlet'), said);
         // Never back to Accounts Overview: nothing loaded NorthStar again, nor sent its POSTs.
         assert.deepEqual(td.hops.slice(1).filter((h) => NORTHSTAR_PAGES.test(h.split(' ')[1])), []);
         assert.ok(!log.some((e) => e.includes('/waw/api/common/transferout')), said);
@@ -336,17 +355,63 @@ for (const name of BROWSERS) {
         // the operator's retest of 1.0.36 saw, and asked again once the app had started.
         const cycle0 = '/waw/api/account/creditcard/transactions?accountKey=tdk-c4&cycleId=0';
         const at = (call) => td.calls.indexOf(call);
-        const card = td.calls.slice(0, at(`GET ${cycle0} 200`) + 1);
-        assert.deepEqual(card.filter((c) => c.includes(cycle0)).slice(0, 2), [`GET ${cycle0} 400`, `GET ${cycle0} 400`], JSON.stringify(td.calls));
-        assert.ok(at('GET /waw/api/account/creditcard/details?accountKey=tdk-c4 200') < at(`GET ${cycle0} 200`), JSON.stringify(td.calls));
+        assert.equal(td.calls.find((c) => c.includes(cycle0)), `GET ${cycle0} 400`, said);
+        assert.ok(at('GET /waw/api/account/creditcard/details?accountKey=tdk-c4 200') < at(`GET ${cycle0} 200`), said);
+        // The eStatements asked from the WAW app the card's page left: refused, their page opened, refused while it started, read.
         const list = '/waw/api/edelivery/estmt/accountlist';
-        assert.deepEqual(td.calls.filter((c) => c.includes(list)).slice(0, 2), [`GET ${list} 400`, `GET ${list} 400`], JSON.stringify(td.calls));
-        assert.ok(td.calls.lastIndexOf('GET /waw/api/initialize 200') < at(`GET ${list} 200`), JSON.stringify(td.calls));
+        assert.deepEqual(td.calls.filter((c) => c.includes(list)).slice(0, 2), [`GET ${list} 400`, `GET ${list} 400`], said);
+        assert.ok(td.calls.lastIndexOf('GET /waw/api/initialize 200') < at(`GET ${list} 200`), said);
         assert.equal(report.logs.filter((l) => l === "EasyWeb's accounts app is still starting: asking again while it does").length, 2, said);
         // The person's tab is left where EasyWeb took it, open.
         assert.equal(new URL(report.personUrl).pathname, '/waw/webui/acct/');
       } finally {
-        Object.assign(td, { closed: false, open: { card: false, statements: false }, entry: null, starting: null, hops: [], calls: [] });
+        tdReset();
+      }
+    });
+
+    test("td-easyweb, started in EasyWeb's WAW app (/waw/webui/acct/), asks first and opens each page only when refused, and reads as from Accounts Overview", async () => {
+      const pkg = adapterPackage('td-easyweb');
+      tdReset();
+      td.closed = true;
+      try {
+        const report = await run(pkg, '', 'https://easyweb.td.com/waw/webui/acct/');
+        const said = JSON.stringify({ result: report.result, logs: report.logs, hops: td.hops, calls: td.calls, early: td.early });
+        assert.deepEqual([td.early, td.broken], [[], false], said);
+        assert.equal(td.hops[0], 'GET /waw/webui/acct/ 200', said);
+        assert.deepEqual(td.hops.filter((h) => h.includes('TransferInFromNorthStarServlet')), [
+          'GET /waw/ezw/servlet/TransferInFromNorthStarServlet (card) 200', 'GET /waw/ezw/servlet/TransferInFromNorthStarServlet (eStatements) 200',
+        ], said);
+        // Each asked before its page (400, the WAW app's session not the card's yet), as 1.3.2 did.
+        const cycle0 = '/waw/api/account/creditcard/transactions?accountKey=tdk-c4&cycleId=0';
+        const firstCycle = td.calls.findIndex((c) => c.includes(cycle0));
+        assert.equal(td.calls[firstCycle], `GET ${cycle0} 400`, said);
+        assert.ok(td.calls.includes(`GET ${cycle0} 200`), said);
+        assert.deepEqual(expectedOf(report), pkg.expected);
+        assert.equal(report.notice, null);
+        assert.equal(new URL(report.personUrl).pathname, '/waw/webui/acct/');
+      } finally {
+        tdReset();
+      }
+    });
+
+    test("td-easyweb, when EasyWeb keeps refusing a card once its app has started, says so within seconds, with what to do", async () => {
+      const pkg = adapterPackage('td-easyweb');
+      // The card's session broken before the run (as a /waw/api/ call from NorthStar left it): refused after its page too.
+      tdReset();
+      Object.assign(td, { closed: true, broken: true });
+      try {
+        const began = Date.now();
+        const report = await run(pkg);
+        const took = Date.now() - began;
+        const said = JSON.stringify({ result: report.result, logs: report.logs, calls: td.calls, took });
+        const cycle0 = '/waw/api/account/creditcard/transactions?accountKey=tdk-c4&cycleId=0';
+        assert.deepEqual(report.result.accounts.find((a) => a.account_id === 'tdk-c4'), { account_id: 'tdk-c4', reason: "EasyWeb refused the card's history: open the card in EasyWeb, then run again" }, said);
+        // Its page, then six asks (pauses of 0.25 to 2 s, about 6 s in all), not a minute's.
+        assert.equal(td.calls.filter((c) => c.includes(cycle0)).length, 6, said);
+        assert.equal(report.result.outcome, 'partial', said);
+        assert.ok(report.outputs.statements.length > 0, 'the eStatements are still read');
+      } finally {
+        tdReset();
       }
     });
 

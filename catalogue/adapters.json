@@ -2721,6 +2721,17 @@
       },
       "changes": [
         {
+          "version": "1.3.3",
+          "summary": {
+            "en": "Run from Accounts Overview, it opens a card’s page or Statements & Documents before asking EasyWeb for them, which could otherwise refuse the card’s history. When EasyWeb still refuses after the page has started, it says so within seconds instead of asking for a minute.",
+            "fr": "Lancé depuis l’Aperçu des comptes, il ouvre la page d’une carte ou Relevés et documents avant de les demander à EasyWeb, qui pourrait sinon refuser l’historique de la carte. Quand EasyWeb refuse encore une fois la page démarrée, il le dit en quelques secondes au lieu de redemander pendant une minute.",
+            "it": "Avviato dalla Panoramica dei conti, apre la pagina di una carta o Estratti conto e documenti prima di chiederli a EasyWeb, che altrimenti potrebbe rifiutare lo storico della carta. Quando EasyWeb rifiuta ancora dopo l’avvio della pagina, lo dice in pochi secondi invece di chiedere per un minuto.",
+            "de": "Von der Kontenübersicht aus gestartet, öffnet es die Seite einer Karte oder Auszüge und Dokumente, bevor es EasyWeb danach fragt, das sonst den Verlauf der Karte verweigern könnte. Verweigert EasyWeb ihn auch nach dem Start der Seite, sagt es das in wenigen Sekunden, statt eine Minute lang erneut zu fragen.",
+            "es": "Iniciado desde el Resumen de cuentas, abre la página de una tarjeta o Estados de cuenta y documentos antes de pedírselos a EasyWeb, que de lo contrario podría rechazar el historial de la tarjeta. Cuando EasyWeb sigue rechazándolo después de iniciarse la página, lo dice en pocos segundos en lugar de volver a pedir durante un minuto.",
+            "pt": "Iniciado a partir da Visão geral das contas, abre a página de um cartão ou Extratos e documentos antes de pedi-los ao EasyWeb, que de outra forma poderia recusar o histórico do cartão. Quando o EasyWeb ainda recusa depois de a página iniciar, diz isso em poucos segundos em vez de pedir de novo por um minuto."
+          }
+        },
+        {
           "version": "1.3.2",
           "summary": {
             "en": "After it opens a card’s page or Statements & Documents, it waits for EasyWeb’s accounts app to finish starting, asking again for up to half a minute, instead of giving up when the first ask comes too early.",

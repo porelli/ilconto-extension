@@ -115,9 +115,9 @@ test("a page that sends nothing while the run waits, in the extension: its portf
   const idle = await runAdapter(DIR, { extension, pageSource: idleBut('/s/nowhere') });
   assert.equal(idle.result.outcome, 'signed_out');
   assert.match(idle.result.reason, /open any page of the site/);
-  // Sent to Canada Life's signed-out landing or its Auth0 sign-in, or refused: signed out.
+  // Sent to Canada Life's signed-out landing or its Auth0 sign-in (secureme.canadalife.com/authorize, the operator's, 2026-12-31), or refused: signed out.
   const html = (url) => ({ status: 200, type: 'text/html', body: Buffer.from('<html></html>'), url });
-  for (const answer of [html('https://www.canadalife.com/sign-in.html'), html('https://secureme.canadalife.com/u/login?SYNTHETIC=1'), { status: 403, type: 'text/html', body: Buffer.from('') }]) {
+  for (const answer of [html('https://www.canadalife.com/sign-in.html'), html('https://secureme.canadalife.com/u/login?SYNTHETIC=1'), html('https://secureme.canadalife.com/authorize?SYNTHETIC=1'), { status: 403, type: 'text/html', body: Buffer.from('') }]) {
     const out = await runAdapter(DIR, { extension, pageSource: idleBut('/s/nowhere'), answer: (m, url, body, headers, navigation) => (navigation ? answer : undefined) });
     assert.deepEqual([out.result.outcome, out.result.reason], ['signed_out', 'Canada Life wants you to sign in']);
     assert.deepEqual(out.outputs, {});

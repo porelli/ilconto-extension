@@ -22,7 +22,10 @@
 // reads more for (`receipts.store_document`, frozen; undefined otherwise);
 // `stay(url)`, for the adapter's next GET of `url`: redirected to a host its
 // manifest doesn't declare, the hop is blocked as any is, but the request
-// fails alone (coded `redirected_away`, with `host`), not the run (2026-12-28).
+// fails alone (coded `redirected_away`, with `host`), not the run (2026-12-28);
+// `startedOn`, the page the run started on, `{host, path}` (no query or
+// fragment; frozen; undefined when the runner didn't say), for a site whose
+// calls answer differently by the app the tab is in (TD EasyWeb, 2026-12-31).
 // A local adapter's code, in the tab, has none of it.
 (function (root, factory) {
   const api = factory();
@@ -40,9 +43,9 @@
    * `ctx.extension` for one run: its pause on `root`'s timer (taken now,
    * before any adapter code runs), `kept`, `cached` and `takes` (the run's
    * options') frozen, and `keep` and `cache` through `host`, of JSON that
-   * holds no token the adapter read (`holds`).
+   * holds no token the adapter read (`holds`); `startedOn` its host and path only.
    */
-  function extensionOf(root, host, kept, holds, cached, takes, staying = new Set()) {
+  function extensionOf(root, host, kept, holds, cached, takes, staying = new Set(), startedOn = undefined) {
     const timer = root.setTimeout.bind(root);
     const freeze = (value) => {
       if (value !== null && typeof value === 'object') {
@@ -60,6 +63,7 @@
       cached: frozen(cached),
       cache: (value) => send('cache', value),
       takes: frozen(takes),
+      startedOn: startedOn === undefined ? undefined : frozen({ host: String(startedOn.host), path: String(startedOn.path) }),
       stay: (url) => {
         staying.add(new URL(String(url)).href);
       },
@@ -296,7 +300,7 @@
     if (message.relay === true) return names.amend(await runtime.runAdapter(checked, names.wrap(relayed.run), names.host, runOptions));
     if (!FILE.test(String(file))) return hosts.failedRun(`${String(file)} isn't an adapter file of the extension`);
     // Made before the adapter's file loads: its timer is the realm's own.
-    const extension = extensionOf(root, host, options.kept, names.holds, options.cached, options.takes, staying);
+    const extension = extensionOf(root, host, options.kept, names.holds, options.cached, options.takes, staying, options.startedOn);
     const withExtension = (fn) => (ctx) => fn({ ...ctx, extension });
     const wrapped = [];
     root.__ilcontoAdapterFile = (fn) => {

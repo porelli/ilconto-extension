@@ -39,7 +39,19 @@
 // the run says what to open instead, as before. The session the page opens
 // answers only once the WAW app there has started, a second or three after
 // it loads, and refuses (400) before: the call is asked again while it
-// starts (`started()`, START_MS; the operator's retest of 1.0.36).
+// starts (`started()`, START_MS; the operator's retest of 1.0.36), and no
+// longer: past that EasyWeb refused it, and the run says so at once.
+//
+// A run started on a NorthStar page (`/ui/ew/...`, Accounts Overview) asks
+// nothing of `/waw/api/` before it opened the older pages: there such a call
+// finds no WAW session at all (403), and the session EasyWeb then opens for
+// the card refuses its history, the WAW app's own call too (400), as the
+// operator's retest of 1.3.2 saw (2026-12-31; a strong hypothesis, not
+// proven: a run from `/waw/webui/acct/`, whose early call answered 400, read
+// the card, as a click from Accounts Overview did). So from NorthStar, or a
+// page the runner doesn't name, a card's page or Statements & Documents is
+// opened first, then read; from a `/waw/` page (`ctx.extension.startedOn`),
+// each is asked first and opened only when refused, as before.
 //
 // The eStatements are also read, as the content script read them with
 // pdf.js, by code (no AI): `ctx.pdf.read` (the `pdf` capability) gives a
@@ -81,8 +93,8 @@ const WINDOW_DAYS = 60;
 const MAX_WINDOWS = 30;
 const NO_READER = "eStatements: this runner reads no PDFs, so they are saved as files only, unread";
 const NO_CARD_SESSION = "open the card last in EasyWeb (click it on Accounts Overview after any other page, Statements & Documents too), then run again";
-/** Said of a card whose page the run opened, and whose cycles still didn't answer. */
-const NO_CARD_PAGE = "EasyWeb didn't open the card's session when the run opened its page: open the card in EasyWeb (click it on Accounts Overview), then run again";
+/** Said of a card whose page the run opened, and whose cycles EasyWeb still refused once its app had started. */
+const NO_CARD_PAGE = "EasyWeb refused the card's history: open the card in EasyWeb, then run again";
 /**
  * The way NorthStar (EasyWeb's accounts app) opens the older pages, as a
  * click does, and the routes of the two it opens: a card's details and
@@ -92,19 +104,28 @@ const ENTRY = `${ORIGIN}/waw/ezw/servlet/TransferInFromNorthStarServlet`;
 const CARD_ROUTE = "servlet/ca.tdbank.banking.servlet.AccountDetailsServlet";
 const STATEMENTS_ROUTE = "servlet/com.td.estatement.servlet.EStatementAccountRepositoryServlet";
 const LANDED = "/waw/webui/acct/";
+/** EasyWeb's older pages and their WAW app, where a `/waw/api/` call is made from. */
+const WAW = "/waw/";
 /** How long a page that didn't reach LANDED gets to go on by itself. */
 const LANDING_MS = 2000;
 /**
  * The WAW app opens the session only once it has started, after LANDED
  * loaded: its own `init/global`, `initialize`, `accountlist` and the card's
- * `details`, 1 to 3 s later in the operator's trace of 2026-12-31, while
- * the adapter's first ask after the page answered 400. So a call the page
- * opens is asked again while refused (REFUSED), after pauses doubling from
- * START_FIRST_MS to START_MOST_MS, until they add up to START_MS.
+ * `details`, then its own call for the card's history, at most 3.4 s later
+ * in the operator's traces of 2026-12-31, while the adapter's first ask
+ * after the page answered 400. So a call the page opens is asked again while
+ * refused (REFUSED), after pauses doubling from START_FIRST_MS to
+ * START_MOST_MS, as long as they add up to START_MS at most: 250, 500, 1000,
+ * 2000 and 2000 ms, so its last ask comes about 6 s after the page loaded,
+ * past twice the longest start the traces show. Still refused then, the app
+ * has started and EasyWeb refuses the call (the traces: its own call refused
+ * too, and the adapter's 11 more asks over 40 s all 400): the run says so
+ * then, rather than asking on. The adapter can't see the app's own calls;
+ * its pauses are what it can count, and its asks only add to the time.
  */
-const START_MS = 30_000;
+const START_MS = 6000;
 const START_FIRST_MS = 250;
-const START_MOST_MS = 4000;
+const START_MOST_MS = 2000;
 /** What EasyWeb answers a call whose session isn't open: 400 (a card's cycle, 2026-12-31), 401 or 403. */
 const REFUSED = [400, 401, 403];
 const STARTING = "EasyWeb's accounts app is still starting: asking again while it does";
@@ -230,18 +251,30 @@ function bankRecord(txn, account, today) {
 const opens = (ctx) => ctx.extension !== undefined;
 
 /**
+ * Whether the run's tab is on EasyWeb's older pages or their WAW app
+ * (`/waw/`), where a `/waw/api/` call may be asked first: the page the run
+ * started on (`ctx.extension.startedOn`), then where each page it opened
+ * landed. Not on NorthStar, nor on a page the runner doesn't name.
+ */
+const startedInWaw = (ctx) => {
+  const at = ctx.extension && ctx.extension.startedOn;
+  return at !== undefined && at.host === new URL(ORIGIN).host && at.path.startsWith(WAW);
+};
+
+/**
  * Opens EasyWeb's page at `route` (with a card's `identifier`) in the run's
  * tab, as a click on Accounts Overview does, and says so in the log with
  * `said`; EasyWeb takes it on to the WAW app by itself. A page that didn't
- * get there gets LANDING_MS more. Throws SignedOut when EasyWeb sent the tab
- * to sign in.
+ * get there gets LANDING_MS more. `tab.waw` says where it landed. Throws
+ * SignedOut when EasyWeb sent the tab to sign in.
  */
-async function open(ctx, route, identifier, said) {
+async function open(ctx, tab, route, identifier, said) {
   const which = identifier === undefined ? "" : `&accountIdentifier=${encodeURIComponent(identifier)}`;
   const page = await ctx.page.navigate(`${ENTRY}?ezwTargetRoute=${route}${which}`);
   ctx.log(said);
   const at = new URL(page.url);
   if (at.origin !== ORIGIN || page.status === 401 || page.status === 403) throw new SignedOut("EasyWeb wants you to sign in");
+  tab.waw = at.pathname.startsWith(WAW);
   if (!at.pathname.startsWith(LANDED)) {
     ctx.log(`EasyWeb's page stopped at ${at.pathname}, before its accounts`);
     await ctx.extension.wait(LANDING_MS);
@@ -250,12 +283,12 @@ async function open(ctx, route, identifier, said) {
 
 /**
  * `ask()`'s answer once it isn't refused (`refused(answer)`), asked again
- * while EasyWeb's app starts (START_MS), said once in the log; the last
- * answer when it never was.
+ * while EasyWeb's app starts (pauses of START_MS at most), said once in the
+ * log; the last answer when it never was.
  */
 async function started(ctx, ask, refused) {
   let answer = await ask();
-  for (let waited = 0, pause = START_FIRST_MS; refused(answer) && waited < START_MS; pause = Math.min(2 * pause, START_MOST_MS)) {
+  for (let waited = 0, pause = START_FIRST_MS; refused(answer) && waited + pause <= START_MS; pause = Math.min(2 * pause, START_MOST_MS)) {
     if (waited === 0) ctx.log(STARTING);
     await ctx.extension.wait(pause);
     waited += pause;
@@ -292,11 +325,12 @@ async function summaryIdentifiers(ctx) {
 
 /**
  * A card's transactions back to `since` (all cycles without one), or why
- * not. When its first cycle is refused, `reopen()` opens the card's page
+ * not. When its first cycle is refused, or before it is asked when the tab
+ * isn't in the WAW app (`first`), `reopen()` opens the card's page
  * (answering null) or says why it didn't (a reason), and the cycle is asked
- * again.
+ * (again) while the app there starts.
  */
-async function card(ctx, account, since, reopen) {
+async function card(ctx, account, since, first, reopen) {
   const authorized = [];
   const posted = [];
   const cycleOf = (cycle) =>
@@ -304,8 +338,8 @@ async function card(ctx, account, since, reopen) {
       headers: { accept: "application/json, text/plain, */*" },
     });
   for (let cycle = 0; cycle < MAX_CYCLES; cycle += 1) {
-    let response = await cycleOf(cycle);
-    if (!response.ok && cycle === 0) {
+    let response = cycle === 0 && first ? null : await cycleOf(cycle);
+    if (cycle === 0 && (response === null || !response.ok)) {
       const why = await reopen();
       if (why !== null) return { problem: why };
       response = await started(ctx, () => cycleOf(cycle), (r) => REFUSED.includes(r.status));
@@ -686,10 +720,11 @@ async function edelivery(ctx, path) {
 
 /**
  * The accounts EasyWeb has eStatements of. Refused (EasyWeb's older pages
- * not open), Statements & Documents is opened in the run's tab, as a click
- * opens it, and they are asked again.
+ * not open), or before they are asked when the tab isn't in the WAW app
+ * (`tab.waw`), Statements & Documents is opened in the run's tab, as a click
+ * opens it, and they are asked (again) while its app starts.
  */
-async function offeredStatements(ctx) {
+async function offeredStatements(ctx, tab) {
   const ask = async () => {
     try {
       return { list: (await edelivery(ctx, "accountlist")).estatementAccounts || [] };
@@ -698,9 +733,10 @@ async function offeredStatements(ctx) {
     }
   };
   const refused = (asked) => asked.error !== undefined && REFUSED.includes(asked.error.status);
-  let asked = await ask();
-  if (refused(asked) && opens(ctx)) {
-    await open(ctx, STATEMENTS_ROUTE, undefined, "opened Statements & Documents in EasyWeb to read the eStatements");
+  const first = opens(ctx) && !tab.waw;
+  let asked = first ? null : await ask();
+  if (first || (refused(asked) && opens(ctx))) {
+    await open(ctx, tab, STATEMENTS_ROUTE, undefined, "opened Statements & Documents in EasyWeb to read the eStatements");
     asked = await started(ctx, ask, refused);
   }
   if (asked.error !== undefined) throw asked.error;
@@ -898,6 +934,8 @@ defineAdapter(async (ctx) => {
   const online = new Map();
   // The summary's ids of the cards' pages, read once, when a card first needs its page.
   let summary;
+  // Where the run's tab is: in the WAW app (`/waw/`), or not (NorthStar, or not known).
+  const tab = { waw: startedInWaw(ctx) };
   /** Opens the page of card `n` of the list (the summary's id for its `key`): null, or why it didn't. */
   const reopen = async (n, key) => {
     if (!opens(ctx)) return NO_CARD_SESSION;
@@ -907,7 +945,7 @@ defineAdapter(async (ctx) => {
       ctx.log(`account ${n}: EasyWeb's accounts don't say how to open the card's page`);
       return NO_CARD_SESSION;
     }
-    await open(ctx, CARD_ROUTE, id, `opened the card's page in EasyWeb to read it (account ${n})`);
+    await open(ctx, tab, CARD_ROUTE, id, `opened the card's page in EasyWeb to read it (account ${n})`);
     return null;
   };
   try {
@@ -915,7 +953,7 @@ defineAdapter(async (ctx) => {
       ctx.progress({ message: `Account ${done + 1} of ${listed.length}`, done, total: listed.length });
       let read;
       if (BANKING.includes(type)) read = await bank(ctx, account, ctx.since, today);
-      else if (CARDS.includes(type)) read = await card(ctx, account, ctx.since, () => reopen(done + 1, account.account_id));
+      else if (CARDS.includes(type)) read = await card(ctx, account, ctx.since, opens(ctx) && !tab.waw, () => reopen(done + 1, account.account_id));
       else {
         ctx.log(`account ${done + 1} is of a type this adapter doesn't read (${type})`);
         continue;
@@ -940,7 +978,7 @@ defineAdapter(async (ctx) => {
   ctx.progress({ message: "eStatements", done: listed.length, total: listed.length });
   let offered;
   try {
-    offered = await offeredStatements(ctx);
+    offered = await offeredStatements(ctx, tab);
   } catch (error) {
     if (error instanceof SignedOut) {
       ctx.status("signed_out", { reason: error.message });

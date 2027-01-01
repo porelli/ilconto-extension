@@ -1164,8 +1164,12 @@
         await env.pause.ready;
         const where = request.url !== undefined ? String(request.url) : (await env.tab(request.tabId)).url;
         let host = '';
+        // The page it starts on (`ctx.extension.startedOn`): its host and path, never its query.
+        let startedOn;
         try {
-          host = new URL(where).hostname;
+          const at = new URL(where);
+          host = at.hostname;
+          startedOn = { host, path: at.pathname };
         } catch {
           // Refused below, as a page off the adapter's hosts.
         }
@@ -1206,7 +1210,7 @@
           recipe: resolved.recipe,
           about,
           // What its Il Conto takes that the adapter reads more for (`ctx.extension.takes`, ADR-1002 decision 41): capability names only.
-          options: { ...(request.since === undefined ? {} : { since: request.since }), ...(request.kept === undefined ? {} : { kept: request.kept }), ...(request.cached === undefined ? {} : { cached: request.cached }), ...(Array.isArray(request.takes) ? { takes: request.takes.filter((c) => typeof c === 'string') } : {}) },
+          options: { ...(request.since === undefined ? {} : { since: request.since }), ...(request.kept === undefined ? {} : { kept: request.kept }), ...(request.cached === undefined ? {} : { cached: request.cached }), ...(Array.isArray(request.takes) ? { takes: request.takes.filter((c) => typeof c === 'string') } : {}), ...(startedOn === undefined ? {} : { startedOn }) },
           // Told what Il Conto has (ADR-1329): a run whose data goes to Il Conto alone.
           knows: request.known === true,
           known: null,

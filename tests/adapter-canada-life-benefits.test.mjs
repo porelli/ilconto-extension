@@ -225,9 +225,9 @@ test("in the extension, a tab that sends nothing at once: the claim history open
   assert.ok(idle.progress.some((p) => p.needs_you === 'you' && /Press Next page/.test(p.message)));
   assert.equal(idle.result.outcome, 'signed_out');
   assert.match(idle.result.reason, /the Canada Life page sent nothing while the run waited/);
-  // Sent to Canada Life's signed-out landing or its Auth0 sign-in, or refused: signed out.
+  // Sent to Canada Life's signed-out landing or its Auth0 sign-in (secureme.canadalife.com/authorize, the operator's, 2026-12-31), or refused: signed out.
   const landing = (url) => ({ ...text('<html></html>', 200, 'text/html'), url });
-  for (const answer of [landing('https://www.canadalife.com/sign-in.html'), landing('https://secureme.canadalife.com/u/login?SYNTHETIC=1'), text('', 401, 'text/html')]) {
+  for (const answer of [landing('https://www.canadalife.com/sign-in.html'), landing('https://secureme.canadalife.com/u/login?SYNTHETIC=1'), landing('https://secureme.canadalife.com/authorize?SYNTHETIC=1'), text('', 401, 'text/html')]) {
     const out = await run({ extension, pageSource: idleBut('/identity/s/nowhere'), answer: (m, url, body, headers, navigation) => (navigation ? answer : undefined) });
     assert.deepEqual([out.result.outcome, out.result.reason], ['signed_out', 'Canada Life wants you to sign in']);
     assert.ok(!out.progress.some((p) => p.needs_you), 'signed out, not asked to act on the page');
