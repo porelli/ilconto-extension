@@ -187,9 +187,17 @@ for (const name of BROWSERS) {
       const panel = await world.browser.page('sidepanel/panel.html');
       try {
         await until(() => evaluate(panel, "typeof IlContoPanelScreens !== 'undefined'"), 'the panel never loaded');
-        await evaluate(panel, `IlContoPanelScreens.followTab(${otherId}, { activated: true }).then(() => true)`);
-        assert.equal(await evaluate(panel, "document.getElementById('be-build-one').textContent"), 'This site has no site script: build one');
-        await evaluate(panel, `IlContoPanelScreens.followTab(${tabId}, { activated: true }).then(() => true)`);
+        // The panel draws only its latest ask's answer, and its own (a tab's page loading) may come after
+        // this one: follow again until the screen is there (Firefox's release run of 2027-01-01).
+        const follow = (id) => evaluate(panel, `IlContoPanelScreens.followTab(${id}, { activated: true }).then(() => true)`);
+        assert.equal(await until(async () => {
+          await follow(otherId);
+          return evaluate(panel, "(document.getElementById('be-build-one') || {}).textContent");
+        }, 'no build one'), 'This site has no site script: build one');
+        await until(async () => {
+          await follow(tabId);
+          return evaluate(panel, `IlContoPanelScreens.here.tabId === ${tabId} && IlContoPanelScreens.current === ${JSON.stringify(`bundled:${bank.manifest.id}`)}`);
+        }, 'not on the changed site script\'s screen');
         // On the screen of the site script whose site changed.
         await screen(world, panel, `bundled:${bank.manifest.id}`);
         assert.equal(await until(() => evaluate(panel, "(document.querySelector('[data-action=\"repair\"]') || {}).textContent"), 'no repair'), 'Repair this site script');
