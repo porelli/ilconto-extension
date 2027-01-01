@@ -2721,6 +2721,17 @@
       },
       "changes": [
         {
+          "version": "1.3.4",
+          "summary": {
+            "en": "After it opens a card’s page, it waits a few seconds for EasyWeb’s accounts app before asking for the card’s history. When EasyWeb still refuses it, as it can on the first run after signing in, it opens the card’s page once more and asks again before saying what to do.",
+            "fr": "Après avoir ouvert la page d’une carte, il attend quelques secondes l’application de comptes d’EasyWeb avant de demander l’historique de la carte. Quand EasyWeb le refuse encore, comme cela peut arriver à la première exécution après la connexion, il ouvre la page de la carte une fois de plus et redemande avant de dire quoi faire.",
+            "it": "Dopo aver aperto la pagina di una carta, aspetta qualche secondo l’app dei conti di EasyWeb prima di chiedere lo storico della carta. Quando EasyWeb lo rifiuta ancora, come può succedere alla prima esecuzione dopo l’accesso, apre la pagina della carta ancora una volta e chiede di nuovo prima di dire cosa fare.",
+            "de": "Nachdem es die Seite einer Karte geöffnet hat, wartet es einige Sekunden auf EasyWebs Konten-App, bevor es nach dem Verlauf der Karte fragt. Verweigert EasyWeb ihn weiterhin, wie es beim ersten Lauf nach der Anmeldung vorkommen kann, öffnet es die Seite der Karte noch einmal und fragt erneut, bevor es sagt, was zu tun ist.",
+            "es": "Después de abrir la página de una tarjeta, espera unos segundos a la aplicación de cuentas de EasyWeb antes de pedir el historial de la tarjeta. Cuando EasyWeb sigue rechazándolo, como puede pasar en la primera ejecución después de iniciar sesión, abre la página de la tarjeta una vez más y vuelve a pedirlo antes de decir qué hacer.",
+            "pt": "Depois de abrir a página de um cartão, espera alguns segundos pelo aplicativo de contas do EasyWeb antes de pedir o histórico do cartão. Quando o EasyWeb ainda o recusa, como pode acontecer na primeira execução depois de entrar, abre a página do cartão mais uma vez e pede de novo antes de dizer o que fazer."
+          }
+        },
+        {
           "version": "1.3.3",
           "summary": {
             "en": "Run from Accounts Overview, it opens a card’s page or Statements & Documents before asking EasyWeb for them, which could otherwise refuse the card’s history. When EasyWeb still refuses after the page has started, it says so within seconds instead of asking for a minute.",

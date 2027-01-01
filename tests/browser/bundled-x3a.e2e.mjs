@@ -394,7 +394,7 @@ for (const name of BROWSERS) {
       }
     });
 
-    test("td-easyweb, when EasyWeb keeps refusing a card once its app has started, says so within seconds, with what to do", async () => {
+    test("td-easyweb, when EasyWeb keeps refusing a card once its app has started, opens its page once more, then says so within seconds, with what to do", async () => {
       const pkg = adapterPackage('td-easyweb');
       // The card's session broken before the run (as a /waw/api/ call from NorthStar left it): refused after its page too.
       tdReset();
@@ -406,8 +406,10 @@ for (const name of BROWSERS) {
         const said = JSON.stringify({ result: report.result, logs: report.logs, calls: td.calls, took });
         const cycle0 = '/waw/api/account/creditcard/transactions?accountKey=tdk-c4&cycleId=0';
         assert.deepEqual(report.result.accounts.find((a) => a.account_id === 'tdk-c4'), { account_id: 'tdk-c4', reason: "EasyWeb refused the card's history: open the card in EasyWeb, then run again" }, said);
-        // Its page, then six asks (pauses of 0.25 to 2 s, about 6 s in all), not a minute's.
-        assert.equal(td.calls.filter((c) => c.includes(cycle0)).length, 6, said);
+        // Its page twice, each followed by 4 s, then six asks (pauses of 0.25 to 2 s, about 6 s in all), not a minute's.
+        assert.equal(td.calls.filter((c) => c.includes(cycle0)).length, 12, said);
+        assert.equal(td.hops.filter((h) => h.includes('TransferInFromNorthStarServlet (card)')).length, 2, said);
+        assert.ok(report.logs.includes("EasyWeb still refused the card's history, so the run opened the card's page again (account 3)"), said);
         assert.equal(report.result.outcome, 'partial', said);
         assert.ok(report.outputs.statements.length > 0, 'the eStatements are still read');
       } finally {

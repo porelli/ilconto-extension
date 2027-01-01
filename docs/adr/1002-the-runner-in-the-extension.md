@@ -1178,6 +1178,14 @@ chain ends.
      still refused past twice that is refused, and the run says so at once ("EasyWeb refused
      the card's history: open the card in EasyWeb, then run again"). The adapter can't watch
      the app's calls; its own pauses are what it can count.
+     Since 1.3.4 (amended 2027-01-01) it waits 4 s after a card's page before its first ask,
+     past the app's own call for the card's history (at most 3.4 s in the traces), then asks
+     as before; still refused, it opens the card's page once more (said in the log), waits and
+     asks the same way, and only then says what to do: two pages per card and run at most. The
+     operator's trace of 1.3.3, the first run after a sign-in: its first ask after the page
+     came before the app's `accountlist` and the card's `details` and was refused (400), then
+     the app's own call and every ask after it; the next run, started on TD's error page,
+     opened the page again and read the card. It still never reads the app's own calls.
    - **Canada Life (1.2.0, in a copy)**, when no Aura request came within its 15 s, opens the
      portfolio (`/s/savings/your-portfolio`, its `sign_in_url`), whose app sends its requests
      as it loads, and reads the session from them. The operator's trace (2026-12-31): as it

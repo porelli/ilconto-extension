@@ -38,9 +38,13 @@
 // runner opens no pages (Il Conto's harness and apps: no `ctx.extension`),
 // the run says what to open instead, as before. The session the page opens
 // answers only once the WAW app there has started, a second or three after
-// it loads, and refuses (400) before: the call is asked again while it
-// starts (`started()`, START_MS; the operator's retest of 1.0.36), and no
-// longer: past that EasyWeb refused it, and the run says so at once.
+// it loads, and refuses (400) before: after a card's page the adapter first
+// waits for the app's own call for the card's history (OPENED_MS), then the
+// call is asked again while refused (`started()`, START_MS; the operator's
+// retest of 1.0.36). Still refused, the card's page is opened once more and
+// asked the same way (the operator's trace of 1.3.3: the first page after a
+// sign-in can end refused for good, a second one reads); past that EasyWeb
+// refused it, and the run says so.
 //
 // A run started on a NorthStar page (`/ui/ew/...`, Accounts Overview) asks
 // nothing of `/waw/api/` before it opened the older pages: there such a call
@@ -109,6 +113,26 @@ const WAW = "/waw/";
 /** How long a page that didn't reach LANDED gets to go on by itself. */
 const LANDING_MS = 2000;
 /**
+ * How long after a card's page the adapter waits before its first ask. The
+ * WAW app's own call for the card's history came at most 3.4 s after the
+ * page loaded in the operator's traces of 2026-12-31 (START_MS). In the
+ * trace of 1.3.3 (2027-01-01, first run after a sign-in) the adapter's first
+ * ask came right after the app's `features/user`, `init/global`,
+ * `initialize` and `appcontent`, before its `accountlist` and the card's
+ * `details`, and was refused (400); the app's own call for the history was
+ * then refused too, and every ask after it. So the first ask waits past the
+ * longest start the traces show, 4 s; `started()`'s asks follow. The adapter
+ * can't see the app's calls (it never reads them): the pause is what it can
+ * count.
+ */
+const OPENED_MS = 4000;
+/**
+ * The most times a run opens one card's page. In the trace of 1.3.3, a run
+ * whose asks stayed refused after the card's page read the card when the
+ * next run opened the page again; a third page was never needed.
+ */
+const CARD_PAGES = 2;
+/**
  * The WAW app opens the session only once it has started, after LANDED
  * loaded: its own `init/global`, `initialize`, `accountlist` and the card's
  * `details`, then its own call for the card's history, at most 3.4 s later
@@ -116,12 +140,14 @@ const LANDING_MS = 2000;
  * after the page answered 400. So a call the page opens is asked again while
  * refused (REFUSED), after pauses doubling from START_FIRST_MS to
  * START_MOST_MS, as long as they add up to START_MS at most: 250, 500, 1000,
- * 2000 and 2000 ms, so its last ask comes about 6 s after the page loaded,
- * past twice the longest start the traces show. Still refused then, the app
- * has started and EasyWeb refuses the call (the traces: its own call refused
- * too, and the adapter's 11 more asks over 40 s all 400): the run says so
- * then, rather than asking on. The adapter can't see the app's own calls;
- * its pauses are what it can count, and its asks only add to the time.
+ * 2000 and 2000 ms, so after a card's page (OPENED_MS first) its last ask
+ * comes about 10 s after the page loaded, nearly three times the longest
+ * start the traces show. Still refused then, the app has started and EasyWeb
+ * refuses the call (the traces: its own call refused too, and the adapter's
+ * 11 more asks over 40 s all 400): asking on doesn't help, so the card's
+ * page is opened again (CARD_PAGES), else the run says so. The adapter can't
+ * see the app's own calls; its pauses are what it can count, and its asks
+ * only add to the time.
  */
 const START_MS = 6000;
 const START_FIRST_MS = 250;
@@ -326,9 +352,10 @@ async function summaryIdentifiers(ctx) {
 /**
  * A card's transactions back to `since` (all cycles without one), or why
  * not. When its first cycle is refused, or before it is asked when the tab
- * isn't in the WAW app (`first`), `reopen()` opens the card's page
- * (answering null) or says why it didn't (a reason), and the cycle is asked
- * (again) while the app there starts.
+ * isn't in the WAW app (`first`), `reopen(again)` opens the card's page
+ * (answering null) or says why it didn't (a reason), and after OPENED_MS
+ * the cycle is asked (again) while the app there starts. Still refused,
+ * the page is opened again (`again` true), CARD_PAGES times in all.
  */
 async function card(ctx, account, since, first, reopen) {
   const authorized = [];
@@ -340,9 +367,12 @@ async function card(ctx, account, since, first, reopen) {
   for (let cycle = 0; cycle < MAX_CYCLES; cycle += 1) {
     let response = cycle === 0 && first ? null : await cycleOf(cycle);
     if (cycle === 0 && (response === null || !response.ok)) {
-      const why = await reopen();
-      if (why !== null) return { problem: why };
-      response = await started(ctx, () => cycleOf(cycle), (r) => REFUSED.includes(r.status));
+      for (let page = 0; page === 0 || (page < CARD_PAGES && REFUSED.includes(response.status)); page += 1) {
+        const why = await reopen(page > 0);
+        if (why !== null) return { problem: why };
+        await ctx.extension.wait(OPENED_MS);
+        response = await started(ctx, () => cycleOf(cycle), (r) => REFUSED.includes(r.status));
+      }
       if (!response.ok) return { problem: NO_CARD_PAGE };
     }
     if (!response.ok) break;
@@ -936,8 +966,8 @@ defineAdapter(async (ctx) => {
   let summary;
   // Where the run's tab is: in the WAW app (`/waw/`), or not (NorthStar, or not known).
   const tab = { waw: startedInWaw(ctx) };
-  /** Opens the page of card `n` of the list (the summary's id for its `key`): null, or why it didn't. */
-  const reopen = async (n, key) => {
+  /** Opens the page of card `n` of the list (the summary's id for its `key`), `again` after it was refused: null, or why it didn't. */
+  const reopen = async (n, key, again) => {
     if (!opens(ctx)) return NO_CARD_SESSION;
     if (summary === undefined) summary = await summaryIdentifiers(ctx);
     const id = summary.get(key);
@@ -945,7 +975,10 @@ defineAdapter(async (ctx) => {
       ctx.log(`account ${n}: EasyWeb's accounts don't say how to open the card's page`);
       return NO_CARD_SESSION;
     }
-    await open(ctx, tab, CARD_ROUTE, id, `opened the card's page in EasyWeb to read it (account ${n})`);
+    const said = again
+      ? `EasyWeb still refused the card's history, so the run opened the card's page again (account ${n})`
+      : `opened the card's page in EasyWeb to read it (account ${n})`;
+    await open(ctx, tab, CARD_ROUTE, id, said);
     return null;
   };
   try {
@@ -953,7 +986,7 @@ defineAdapter(async (ctx) => {
       ctx.progress({ message: `Account ${done + 1} of ${listed.length}`, done, total: listed.length });
       let read;
       if (BANKING.includes(type)) read = await bank(ctx, account, ctx.since, today);
-      else if (CARDS.includes(type)) read = await card(ctx, account, ctx.since, opens(ctx) && !tab.waw, () => reopen(done + 1, account.account_id));
+      else if (CARDS.includes(type)) read = await card(ctx, account, ctx.since, opens(ctx) && !tab.waw, (again) => reopen(done + 1, account.account_id, again));
       else {
         ctx.log(`account ${done + 1} is of a type this adapter doesn't read (${type})`);
         continue;

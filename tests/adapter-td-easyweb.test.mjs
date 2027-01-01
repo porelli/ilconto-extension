@@ -315,7 +315,7 @@ const pages = (report) => report.requests.filter((r) => r.navigation).map((r) =>
 const card = (report) => report.result.accounts.find((a) => a.account_id === 'tdk-c4');
 
 test("its manifest: it may open EasyWeb's pages in the tab, and the SSO POST and card summary those pages send are declared, by the read-only rules", () => {
-  assert.equal(pkg.manifest.version, '1.3.3');
+  assert.equal(pkg.manifest.version, '1.3.4');
   assert.equal(pkg.manifest.capabilities.navigate, true);
   assert.ok(pkg.manifest.writes.some((w) => w.method === 'POST' && w.url === 'https://easyweb.td.com/waw/api/ssologin'));
   assert.ok(pkg.manifest.writes.some((w) => w.method === 'POST' && w.url === 'https://easyweb.td.com/ms/clty/v1/summary/card'));
@@ -354,7 +354,7 @@ test("started on NorthStar's Accounts Overview: no /waw/api/ call before its pag
   assert.deepEqual(pages(report), [CARD_PAGE('tdi-c4-SYNTHETIC'), STATEMENTS_PAGE]);
   assert.ok(report.logs.includes("opened the card's page in EasyWeb to read it (account 3)"));
   assert.ok(report.logs.includes('opened Statements & Documents in EasyWeb to read the eStatements'));
-  assert.deepEqual(waits, [], 'it landed and answered: nothing waited');
+  assert.deepEqual(waits, [4000], 'it landed and answered: only the wait for the app after the card\'s page');
   const order = report.requests.map((r) => r.url).filter((u) => [SUMMARY, CYCLE(0), CARD_PAGE('tdi-c4-SYNTHETIC')].includes(u));
   assert.deepEqual(order, [SUMMARY, CARD_PAGE('tdi-c4-SYNTHETIC'), CYCLE(0)]);
   assert.deepEqual(report.result.refusals, []);
@@ -379,7 +379,7 @@ test("started in EasyWeb's WAW app (/waw/): each call asked first, its page open
   assert.deepEqual(pages(report), [CARD_PAGE('tdi-c4-SYNTHETIC'), STATEMENTS_PAGE]);
   const order = report.requests.map((r) => r.url).filter((u) => [SUMMARY, CYCLE(0), CARD_PAGE('tdi-c4-SYNTHETIC'), ESTMT('accountlist'), STATEMENTS_PAGE].includes(u));
   assert.deepEqual(order, [CYCLE(0), SUMMARY, CARD_PAGE('tdi-c4-SYNTHETIC'), CYCLE(0), ESTMT('accountlist'), STATEMENTS_PAGE, ESTMT('accountlist')]);
-  assert.deepEqual(waits, []);
+  assert.deepEqual(waits, [4000]);
   // Both open already (the person opened the card last): no page at all.
   const open = await runPackage(pkg, { site: stateful({ from: WAW.path, open: { card: true, statements: true } }).site, extension });
   assert.deepEqual(pages(open), []);
@@ -400,7 +400,7 @@ test("a card's id from the accounts' summary by its accountKey, never the accoun
   assert.deepEqual(pages(report)[0], CARD_PAGE('tdi-c4-SYNTHETIC'));
   assert.ok(!pages(report).some((u) => u.includes('tdi-listed-SYNTHETIC')));
   assert.equal(report.requests.filter((r) => r.url === SUMMARY).length, 1);
-  assert.deepEqual(waits, [2000]);
+  assert.deepEqual(waits, [2000, 4000]);
   assert.ok(report.logs.includes("EasyWeb's page stopped at /waw/ezw/blank.jsp, before its accounts"));
   assert.ok(report.outputs.transactions.some((t) => t.account_id === 'tdk-c4' && t.source === 'td_creditcard'));
   // Stopped off the older pages (a NorthStar page): the eStatements' page is still opened before their call.
@@ -503,29 +503,91 @@ test("a card's session opens once EasyWeb's app has started after its page: refu
   // Its page first (from NorthStar), then refused twice while the app started (and the eStatements' once each), then read.
   const order = report.requests.map((r) => r.url).filter((u) => [CYCLE(0), CARD_PAGE('tdi-c4-SYNTHETIC')].includes(u));
   assert.deepEqual(order, [CARD_PAGE('tdi-c4-SYNTHETIC'), CYCLE(0), CYCLE(0), CYCLE(0)]);
-  assert.deepEqual(waits, [250, 500, 250, 500], 'the card\'s pauses, then the eStatements\'');
+  assert.deepEqual(waits, [4000, 250, 500, 250, 500], 'the card\'s wait and pauses, then the eStatements\'');
   assert.equal(report.logs.filter((l) => l === "EasyWeb's accounts app is still starting: asking again while it does").length, 2);
   assert.deepEqual(pages(report), [CARD_PAGE('tdi-c4-SYNTHETIC'), STATEMENTS_PAGE]);
 });
 
-test("a card EasyWeb refuses once its app has started: asked again for about 6 s of pauses after its page, past the app's start, then said at once", async () => {
+/** A card's page's wait (OPENED_MS) and `started()`'s pauses after it. */
+const HOP = [4000, 250, 500, 1000, 2000, 2000];
+
+test("a card EasyWeb refuses once its app has started: after each page a wait, then about 6 s of pauses; its page opened twice at most, then said", async () => {
   const { waits, extension } = realm();
   const report = await runPackage(pkg, { site: stateful({ starting: 1000, open: { card: false, statements: true } }).site, extension });
   assert.equal(card(report).reason, NO_CARD_PAGE);
-  assert.deepEqual(waits, [250, 500, 1000, 2000, 2000]);
-  assert.equal(report.requests.filter((r) => r.url === CYCLE(0)).length, 6);
+  assert.deepEqual(waits, [...HOP, ...HOP]);
+  assert.deepEqual(pages(report), [CARD_PAGE('tdi-c4-SYNTHETIC'), CARD_PAGE('tdi-c4-SYNTHETIC')], 'two pages, no third');
+  assert.equal(report.requests.filter((r) => r.url === CYCLE(0)).length, 12);
+  assert.ok(report.logs.includes("EasyWeb still refused the card's history, so the run opened the card's page again (account 3)"));
   // From the WAW app the same, after the ask before its page.
   const waw = realm(WAW);
   const after = await runPackage(pkg, { site: stateful({ from: WAW.path, starting: 1000, open: { card: false, statements: true } }).site, extension: waw.extension });
   assert.equal(card(after).reason, NO_CARD_PAGE);
-  assert.deepEqual(waw.waits, [250, 500, 1000, 2000, 2000]);
-  assert.equal(after.requests.filter((r) => r.url === CYCLE(0)).length, 7);
-  // A card's cycle failing otherwise after its page isn't asked again.
+  assert.deepEqual(waw.waits, [...HOP, ...HOP]);
+  assert.equal(pages(after).length, 2);
+  assert.equal(after.requests.filter((r) => r.url === CYCLE(0)).length, 13);
+  // A card's cycle failing otherwise after its page isn't asked again, nor its page opened again.
   const broken = realm();
   const failing = stateful({ over: (m, url) => (url === CYCLE(0) ? { status: 500 } : undefined) });
   const once = await runPackage(pkg, { site: failing.site, extension: broken.extension });
-  assert.deepEqual(broken.waits, []);
+  assert.deepEqual(broken.waits, [4000]);
+  assert.equal(pages(once).filter((u) => u.includes('AccountDetailsServlet')).length, 1);
   assert.equal(card(once).reason, NO_CARD_PAGE);
+});
+
+/**
+ * EasyWeb as the operator's trace of 1.3.3 saw it after a sign-in: the card's
+ * history refused after its first page (`refusedPages` of them), the app's
+ * own call too, and read after the next. `events` keeps the run's waits and
+ * asks in their order.
+ */
+function hops(refusedPages, startedOn = NORTHSTAR) {
+  const events = [];
+  let opened = 0;
+  const { site } = stateful({
+    from: startedOn.path,
+    over: (m, url, body, navigation) => {
+      events.push(url);
+      if (navigation && url === CARD_PAGE('tdi-c4-SYNTHETIC')) opened += 1;
+      return url === CYCLE(0) && opened <= refusedPages ? { status: 400 } : undefined;
+    },
+  });
+  const extension = { startedOn, wait: async (ms) => events.push(ms) };
+  return { site, extension, events };
+}
+
+test("the card's history refused for good after its first page (the trace of 1.3.3, after a sign-in): its page opened again, said, and the card read", async () => {
+  const { site, extension, events } = hops(1);
+  const report = await runPackage(pkg, { site, extension });
+  assert.deepEqual(expectedOf(report).outputs, pkg.expected.outputs);
+  assert.deepEqual([report.result.outcome, report.result.accounts], [pkg.expected.result.outcome, pkg.expected.result.accounts]);
+  assert.deepEqual(pages(report), [CARD_PAGE('tdi-c4-SYNTHETIC'), CARD_PAGE('tdi-c4-SYNTHETIC'), STATEMENTS_PAGE]);
+  const said = report.logs.filter((l) => /the card's page/.test(l));
+  assert.deepEqual(said, ["opened the card's page in EasyWeb to read it (account 3)", "EasyWeb still refused the card's history, so the run opened the card's page again (account 3)"]);
+  // Each page, its wait, then its asks: six refused after the first, one read after the second.
+  const card0 = events.filter((e) => typeof e === 'number' || e === CYCLE(0) || e === CARD_PAGE('tdi-c4-SYNTHETIC'));
+  const first = [CARD_PAGE('tdi-c4-SYNTHETIC'), 4000, CYCLE(0), 250, CYCLE(0), 500, CYCLE(0), 1000, CYCLE(0), 2000, CYCLE(0), 2000, CYCLE(0)];
+  assert.deepEqual(card0.slice(0, first.length + 3), [...first, CARD_PAGE('tdi-c4-SYNTHETIC'), 4000, CYCLE(0)]);
+});
+
+test("both of a card's pages refused: NO_CARD_PAGE after exactly two; from the WAW app the same", async () => {
+  for (const start of [NORTHSTAR, WAW]) {
+    const { site, extension } = hops(2, start);
+    const report = await runPackage(pkg, { site, extension });
+    assert.equal(card(report).reason, NO_CARD_PAGE, start.path);
+    assert.equal(pages(report).filter((u) => u === CARD_PAGE('tdi-c4-SYNTHETIC')).length, 2, start.path);
+    assert.equal(report.result.outcome, 'partial');
+  }
+});
+
+test("after a card's page the run waits before its first ask of the card", async () => {
+  const { site, extension, events } = hops(0);
+  await runPackage(pkg, { site, extension });
+  const page = events.indexOf(CARD_PAGE('tdi-c4-SYNTHETIC'));
+  const ask = events.indexOf(CYCLE(0));
+  assert.ok(page >= 0 && ask > page);
+  assert.deepEqual(events.slice(page + 1, ask).filter((e) => typeof e === 'number'), [4000]);
+  assert.equal(events[ask - 1], 4000, 'the wait comes right before the ask');
 });
 
 test("the eStatements refused with 400, as TD refuses a card: Statements & Documents opened, asked again while its app starts; without the extension's runner, what to do", async () => {
